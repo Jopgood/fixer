@@ -133,6 +133,94 @@ async fn toggle_favorite(state: State<'_, Current>, id: i64) -> Res<bool> {
     Ok(sc.favorite)
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct RollItem {
+    #[serde(flatten)]
+    roll: roll::Roll,
+    count: i64,
+}
+
+#[tauri::command]
+async fn list_rolls(state: State<'_, Current>) -> Res<Vec<RollItem>> {
+    let s = session(&state)?;
+    let counts = index::Index::open(&s.index_dir)?.roll_counts()?;
+    let mut rolls: Vec<_> = roll::load_all(&s.vault.path)?
+        .into_values()
+        .map(|r| RollItem { count: counts.get(&r.id).copied().unwrap_or(0), roll: r })
+        .collect();
+    // Newest first, by when shot, else by folder (which starts with the import date).
+    rolls.sort_by(|a, b| (&b.roll.shot_from, &b.roll.folder).cmp(&(&a.roll.shot_from, &a.roll.folder)));
+    Ok(rolls)
+}
+
+/// Roll file first, then every frame's index row (they inherit from it).
+#[tauri::command]
+async fn update_roll(state: State<'_, Current>, roll: roll::Roll) -> Res<()> {
+    let s = session(&state)?;
+    roll::save(&s.vault.path, &roll)?;
+    let index = index::Index::open(&s.index_dir)?;
+    for p in index.roll_paths(&roll.id)? {
+        index.reindex(&s.vault.path, &s.vault.path.join(p))?;
+    }
+    Ok(())
+}
+
+/// Per-frame overrides; empty clears one back to the roll's value. Sidecar first.
+#[tauri::command]
+async fn update_frame(
+    state: State<'_, Current>,
+    id: i64,
+    shot_date: String,
+    camera: String,
+    lens: String,
+) -> Res<()> {
+    if !roll::valid_date(&shot_date, true) {
+        return Err(format!("“{shot_date}” is not a date. Use 2026-08-14 or 2026-08-14T10:30."));
+    }
+    let s = session(&state)?;
+    let index = index::Index::open(&s.index_dir)?;
+    let photo = s.vault.path.join(index.path_of(id)?);
+    let mut sc = sidecar::read_or_new(&photo)?;
+    (sc.shot_date, sc.camera, sc.lens) = (shot_date, camera.trim().into(), lens.trim().into());
+    sidecar::write(&photo, &sc)?;
+    index.reindex(&s.vault.path, &photo)
+}
+
+/// The import report's "These are film scans": every photo folder of the import becomes a roll.
+#[tauri::command]
+async fn mark_folder_as_roll(state: State<'_, Current>, folder: String) -> Res<usize> {
+    let s = session(&state)?;
+    let index = index::Index::open(&s.index_dir)?;
+    let root = s.vault.path.join(&folder);
+    if !root.starts_with(&s.vault.path) || folder.contains("..") {
+        return Err("Not a vault folder.".into());
+    }
+    let mut dirs: Vec<PathBuf> =
+        vault::walk(&root)?.iter().filter_map(|f| Some(f.parent()?.to_path_buf())).collect();
+    dirs.dedup();
+    let mut made = 0;
+    for d in dirs {
+        let rel = index::rel_path(&s.vault.path, &d);
+        let name = d.file_name().unwrap().to_string_lossy().into_owned();
+        // Folders already on a roll, or with no photos, are skipped.
+        if roll::make(&s.vault.path, &index, &rel, &name, String::new()).is_ok() {
+            made += 1;
+        }
+    }
+    Ok(made)
+}
+
+#[tauri::command]
+async fn get_kit(state: State<'_, Current>) -> Res<kit::Kit> {
+    kit::load(&session(&state)?.vault.path)
+}
+
+#[tauri::command]
+async fn save_kit(state: State<'_, Current>, kit: kit::Kit) -> Res<()> {
+    kit::save(&session(&state)?.vault.path, &kit)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -145,7 +233,13 @@ pub fn run() {
             list_assets,
             import_folder,
             rebuild_index,
-            toggle_favorite
+            toggle_favorite,
+            list_rolls,
+            update_roll,
+            update_frame,
+            mark_folder_as_roll,
+            get_kit,
+            save_kit
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
