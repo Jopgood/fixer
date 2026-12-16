@@ -18,10 +18,18 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = [] }
-tauri-plugin-opener = "2"
+tauri = { version = "2", features = ["protocol-asset"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+tauri-plugin-dialog = "2"
+blake3 = "1.8.9"
+xmp_toolkit = "2"
+uuid = { version = "1.29.3", features = ["v4"] }
+rusqlite = { version = "0.44.0", features = ["bundled"] }
+chrono = { version = "0.4.46", default-features = false, features = ["clock", "std"] }
+objc2-core-foundation = "0.3.2"
+objc2-image-io = "0.3.2"
+objc2-core-graphics = "0.3.2"
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
@@ -31,3 +39,6 @@ lto = true
 opt-level = 3
 panic = "abort"
 strip = true
+
+[dev-dependencies]
+tempfile = "3.27.0"
