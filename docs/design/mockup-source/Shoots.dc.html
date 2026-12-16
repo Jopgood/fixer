@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Split into shoots</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0B0B0C}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace}
+</style>
+</helmet>
+<div style="min-height: 900px; font-family: Inter, system-ui, sans-serif; color: #F2F2F3; background: #0B0B0C; font-size: 13px; padding: 8px; box-sizing: border-box; display: flex">
+<main style="flex: 1; min-width: 0; background: #121214; border: 1px solid #1F1F22; border-radius: 12px; padding: 28px 32px; display: flex; flex-direction: column; gap: 22px">
+
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<a href="Import.dc.html" style="color: #8A8A8F; text-decoration: none; font-size: 12px">← Inbox</a>
+<h1 style="margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.025em">5 shoots found on this card</h1>
+<p style="margin: 0; color: #8A8A8F">SD card · EOS R6 · 1,148 photos · 14 Oct to 2 Nov 2026</p>
+</div>
+<label style="display: flex; align-items: center; gap: 8px; color: #A0A0A5">New shoot after a gap of
+<select style="height: 30px; padding: 0 8px; border: 1px solid #26262A; border-radius: 8px; background: #0B0B0C; color: #F2F2F3; font: inherit"><option>6 hours</option><option>3 hours</option><option>1 day</option></select>
+</label>
+</div>
+
+<section aria-label="Photos per day" style="border: 1px solid #1F1F22; border-radius: 12px; padding: 18px 18px 12px; background: #141416; display: flex; flex-direction: column; gap: 8px">
+<div style="height: 120px; display: flex; align-items: flex-end; gap: 6px">
+<sc-for list="{{days}}" as="d" hint-placeholder-count="20">
+<div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; height: 100%">
+<span class="mono" style="font-size: 10.5px; color: #A0A0A5">{{d.label}}</span>
+<div style="{{d.bar}}"></div>
+</div>
+</sc-for>
+</div>
+<div style="display: flex; gap: 6px; border-top: 1px solid #1F1F22; padding-top: 8px">
+<sc-for list="{{days}}" as="d" hint-placeholder-count="20">
+<span class="mono" style="flex: 1; text-align: center; font-size: 10.5px; color: #8A8A8F">{{d.day}}</span>
+</sc-for>
+</div>
+</section>
+
+<section style="display: flex; flex-direction: column; border: 1px solid #1F1F22; border-radius: 12px; overflow: hidden">
+<sc-for list="{{shoots}}" as="s" hint-placeholder-count="5">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 12px 16px; border-top: 1px solid #1F1F22; background: #141416">
+<span style="{{s.swatch}}" aria-hidden="true"></span>
+<input value="{{s.name}}" placeholder="Name this shoot" aria-label="Shoot name" style="flex: 0 1 240px; height: 30px; padding: 0 10px; border: 1px solid #26262A; border-radius: 8px; background: #0B0B0C; color: #F2F2F3; font: inherit; font-weight: 500">
+<span style="flex: 0 0 120px; color: #A0A0A5">{{s.date}}</span>
+<span class="mono" style="flex: 0 0 90px; font-size: 12px; color: #A0A0A5">{{s.count}}</span>
+<div style="flex: 1 1 220px; display: flex; gap: 4px; min-width: 0; overflow: hidden" aria-hidden="true"><span style="{{s.t1}}"></span><span style="{{s.t2}}"></span><span style="{{s.t3}}"></span><span style="{{s.t4}}"></span><span style="{{s.t5}}"></span></div>
+<div style="display: flex; gap: 6px">
+<button style="height: 28px; padding: 0 10px; border: 1px solid #26262A; border-radius: 6px; background: none; color: #C9C9CC; font: inherit; font-size: 12px">Merge with next</button>
+<button style="height: 28px; padding: 0 10px; border: 1px solid #26262A; border-radius: 6px; background: none; color: #C9C9CC; font: inherit; font-size: 12px">Split</button>
+</div>
+</div>
+</sc-for>
+</section>
+
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-top: auto">
+<span style="color: #8A8A8F">Shoots get a folder in the vault named by date. Names here are display names and can change any time.</span>
+<div style="display: flex; gap: 8px">
+<a href="Import.dc.html" style="display: inline-flex; align-items: center; height: 34px; padding: 0 14px; border: 1px solid #26262A; border-radius: 8px; color: #F2F2F3; text-decoration: none">Cancel</a>
+<a href="Cull.dc.html" style="display: inline-flex; align-items: center; height: 34px; padding: 0 16px; border-radius: 8px; background: #A3B86C; color: #0B0B0C; font-weight: 600; text-decoration: none">Create 5 shoots and start culling</a>
+</div>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const counts = {14: 212, 16: 8, 19: 486, 25: 64, 33: 378};
+    const shootOf = {14: 0, 16: 1, 19: 2, 25: 3, 33: 4};
+    const colours = ['#A3B86C', '#6F7D52', '#A3B86C', '#6F7D52', '#A3B86C'];
+    const days = [];
+    for (let d = 14; d <= 33; d++) {
+      const n = counts[d] || 0;
+      const h = n ? Math.max(6, Math.round(n / 486 * 88)) : 2;
+      days.push({ day: d <= 31 ? String(d) : String(d - 31), label: n ? String(n) : '', bar: 'width: 100%; max-width: 36px; height: ' + h + 'px; border-radius: 3px; background: ' + (n ? colours[shootOf[d]] : '#26262A') });
+    }
+    const t = c => 'flex: 0 0 48px; height: 32px; border-radius: 3px; background: ' + c;
+    const raw = [
+      ['Tech rehearsal', 'Wed 14 Oct', '212 photos', 0, ['#4E5A52','#56606C','#7F6A57','#4A4F57','#66705F']],
+      ['', 'Fri 16 Oct', '8 photos', 1, ['#8E7F70','#958871','#837160','#7D827B','#8B8174']],
+      ['Press night', 'Mon 19 Oct', '486 photos', 2, ['#5D5047','#7A4A3A','#4D5560','#6E5A4E','#564B42']],
+      ['', 'Sun 25 Oct', '64 photos', 3, ['#9A9385','#7C6C5C','#8C7B66','#6A737B','#776757']],
+      ['Matinee', 'Mon 2 Nov', '378 photos', 4, ['#3F4A3D','#5F6B61','#4E5A52','#56606C','#6F7A72']]
+    ];
+    const shoots = raw.map(r => ({ name: r[0], date: r[1], count: r[2], swatch: 'flex: 0 0 10px; height: 10px; border-radius: 5px; background: ' + colours[r[3]], t1: t(r[4][0]), t2: t(r[4][1]), t3: t(r[4][2]), t4: t(r[4][3]), t5: t(r[4][4]) }));
+    return { days, shoots };
+  }
+}
+</script>
+</body>
+</html>

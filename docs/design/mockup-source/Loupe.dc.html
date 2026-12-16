@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fixer loupe</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#121214}
+a{color:#8A8A8F}a:hover{color:#F2F2F3}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace}
+@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes blink{50%{opacity:0}}
+.rise{animation:rise .5s ease-out both}
+.caret{animation:blink 1s steps(1) infinite}
+@media (prefers-reduced-motion: reduce){.rise,.caret{animation:none}}
+</style>
+</helmet>
+<div style="min-height: 900px; display: flex; flex-direction: column; font-family: Inter, system-ui, sans-serif; color: #F2F2F3; background: #121214; font-size: 13px">
+
+<header style="height: 52px; display: flex; align-items: center; gap: 16px; padding: 0 16px; border-bottom: 1px solid #1F1F22; flex-wrap: wrap">
+<div style="display: flex; gap: 8px" aria-hidden="true">
+<span style="width: 12px; height: 12px; border-radius: 6px; background: #1F1F22"></span>
+<span style="width: 12px; height: 12px; border-radius: 6px; background: #1F1F22"></span>
+<span style="width: 12px; height: 12px; border-radius: 6px; background: #1F1F22"></span>
+</div>
+<a href="Main.dc.html" style="margin-left: 8px; font-size: 13px">← Roll 00022673</a>
+<div class="mono" style="flex: 1; text-align: center; font-size: 11px; color: #8A8A8F">Frame 12 of 36</div>
+<div style="display: flex; gap: 6px"><button aria-label="Favourite (F)" title="Favourite (F)" style="width: 32px; height: 32px; border: 1px solid #26262A; border-radius: 8px; background: none; color: #C9C9CC; display: grid; place-items: center"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 13.5 2.6 8.3a3.2 3.2 0 0 1 4.5-4.6L8 4.6l.9-.9a3.2 3.2 0 0 1 4.5 4.6z"/></svg></button><button aria-label="Picked (P)" title="Picked (P)" style="width: 32px; height: 32px; border: 0; border-radius: 8px; background: #1A1D15; color: #A3B86C; display: grid; place-items: center"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m3 8 3.5 3.5L13 5"/></svg></button><button aria-label="Reject (X)" title="Reject (X)" style="width: 32px; height: 32px; border: 1px solid #26262A; border-radius: 8px; background: none; color: #C9C9CC; display: grid; place-items: center"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button><button aria-label="Present (⌘P)" title="Present (⌘P)" style="width: 32px; height: 32px; border: 1px solid #26262A; border-radius: 8px; background: none; color: #C9C9CC; display: grid; place-items: center"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 3h12v8H2zM6 14h4"/></svg></button><button aria-label="Info (I)" title="Info (I)" style="width: 32px; height: 32px; border: 1px solid #26262A; border-radius: 8px; background: none; color: #C9C9CC; display: grid; place-items: center"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 7v4M8 5v.5"/></svg></button></div>
+</header>
+
+<div style="flex: 1; display: flex; flex-wrap: wrap; min-height: 0">
+<main style="flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column; padding: 40px 56px 24px; gap: 24px">
+<div style="flex: 1; display: flex; align-items: center; justify-content: center">
+<div style="position: relative; width: 100%; max-width: 900px">
+<div data-picture-slot style="width: 100%; aspect-ratio: 3 / 2; background: #4A4239; display: flex; align-items: center; justify-content: center; color: #CFC6BA; font-size: 13px">Drop a scan here</div>
+<div class="rise" aria-hidden="true" style="position: absolute; left: 14%; top: 22%; width: 30%; height: 44%; border: 1.5px solid #A3B86C">
+<span style="position: absolute; left: -5px; top: -5px; width: 8px; height: 8px; background: #121214; border: 1.5px solid #A3B86C"></span>
+<span style="position: absolute; right: -5px; top: -5px; width: 8px; height: 8px; background: #121214; border: 1.5px solid #A3B86C"></span>
+<span style="position: absolute; left: -5px; bottom: -5px; width: 8px; height: 8px; background: #121214; border: 1.5px solid #A3B86C"></span>
+<span style="position: absolute; right: -5px; bottom: -5px; width: 8px; height: 8px; background: #121214; border: 1.5px solid #A3B86C"></span>
+<span class="mono" style="position: absolute; left: -1.5px; top: -26px; background: #A3B86C; color: #0B0B0C; font-size: 11px; padding: 3px 6px; white-space: nowrap">gas lamp · 0.91</span>
+</div>
+</div>
+</div>
+<div style="display: flex; gap: 8px; overflow: hidden; padding: 4px">
+<sc-for list="{{strip}}" as="s" hint-placeholder-count="12">
+<div style="{{s.style}}"></div>
+</sc-for>
+</div>
+<div class="mono" style="display: flex; flex-wrap: wrap; gap: 20px; font-size: 11px; color: #8A8A8F">
+<span>← → Move</span><span>1–5 Rate</span><span>P Pick</span><span>X Reject</span><span>T Tag</span><span>A Accept suggestions</span>
+</div>
+</main>
+
+<aside style="flex: 0 0 340px; border-left: 1px solid #1F1F22; background: #17171A; padding: 24px; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="font-size: 16px; font-weight: 500; letter-spacing: -0.03em">Frame 12</div>
+<div class="mono" style="font-size: 11px; color: #8A8A8F">Portra 400 · 35mm · Roll 00022673</div>
+</div>
+<div style="display: flex; gap: 4px; font-size: 20px; color: #A3B86C" aria-label="4 of 5 stars">★★★★<span style="color: #3A3A3F">★</span></div>
+<dl style="margin: 0; display: grid; grid-template-columns: 88px 1fr; row-gap: 10px; font-size: 13px">
+<dt style="color: #8A8A8F">Shot</dt><dd style="margin: 0">Aug 2026 · from roll</dd>
+<dt style="color: #8A8A8F">Collection</dt><dd style="margin: 0">USA 2026</dd>
+<dt style="color: #8A8A8F">Place</dt><dd style="margin: 0">Boston, MA</dd>
+<dt style="color: #8A8A8F">People</dt><dd style="margin: 0; color: #8A8A8F">None</dd>
+</dl>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div class="mono" style="font-size: 11px; color: #8A8A8F">Tags</div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px">
+<span style="font-size: 12px; padding: 4px 8px; background: #1F1F22; border-radius: 4px">street</span>
+<span style="font-size: 12px; padding: 4px 8px; background: #1F1F22; border-radius: 4px">night</span>
+<span style="font-size: 12px; padding: 4px 8px; background: #1F1F22; border-radius: 4px">architecture</span>
+</div>
+</div>
+<section style="border: 1px solid #26262A; border-radius: 8px; padding: 16px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; justify-content: space-between">
+<span class="mono" style="font-size: 11px; color: #A3B86C">Suggested</span>
+<span class="mono" style="font-size: 11px; color: #8A8A8F">Claude · 3 tags</span>
+</div>
+<p style="margin: 0; font-size: 13px; line-height: 1.55; color: #B4B4B8">Wet cobbled street at dusk, gas lamps lit, a church spire behind<span class="caret" style="color: #A3B86C">▍</span></p>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px"><span style="font-size: 13px; padding: 4px 8px; border: 1.5px dashed #A3B86C; border-radius: 4px">gas lamp</span><span style="display: flex; gap: 4px"><button aria-label="Accept gas lamp" style="width: 28px; height: 28px; border: 1px solid #26262A; border-radius: 6px; background: none; color: #F2F2F3">✓</button><button aria-label="Reject gas lamp" style="width: 28px; height: 28px; border: 1px solid #26262A; border-radius: 6px; background: none; color: #8A8A8F">×</button></span></div>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px"><span style="font-size: 13px; padding: 4px 8px; border: 1.5px dashed #A3B86C; border-radius: 4px">cobblestones</span><span style="display: flex; gap: 4px"><button aria-label="Accept cobblestones" style="width: 28px; height: 28px; border: 1px solid #26262A; border-radius: 6px; background: none; color: #F2F2F3">✓</button><button aria-label="Reject cobblestones" style="width: 28px; height: 28px; border: 1px solid #26262A; border-radius: 6px; background: none; color: #8A8A8F">×</button></span></div>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px"><span style="font-size: 13px; padding: 4px 8px; border: 1.5px dashed #A3B86C; border-radius: 4px">Place: Beacon Hill?</span><span style="display: flex; gap: 4px"><button aria-label="Accept Beacon Hill" style="width: 28px; height: 28px; border: 1px solid #26262A; border-radius: 6px; background: none; color: #F2F2F3">✓</button><button aria-label="Reject Beacon Hill" style="width: 28px; height: 28px; border: 1px solid #26262A; border-radius: 6px; background: none; color: #8A8A8F">×</button></span></div>
+</div>
+<button style="font: inherit; font-size: 13px; height: 30px; border: 0; border-radius: 6px; background: #A3B86C; color: #0B0B0C; font-weight: 500">Accept all <span class="mono" style="font-size: 11px; color: #3A3A3F">A</span></button>
+</section>
+</aside>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const tones = ['#5E6B5A','#9AA5AE','#C7A27A','#7D6E62','#B3B9B0','#8E5C4A','#C2B8A8','#4A4239','#6F7F74','#A99583','#D2C3A6','#7A8796','#BBA48E','#8C9A8E'];
+    const strip = tones.map((c, i) => ({ style: 'flex: 0 0 72px; aspect-ratio: 3 / 2; background: ' + c + (i === 7 ? '; outline: 2px solid #A3B86C; outline-offset: 2px' : '; opacity: .7') }));
+    return { strip };
+  }
+}
+</script>
+</body>
+</html>

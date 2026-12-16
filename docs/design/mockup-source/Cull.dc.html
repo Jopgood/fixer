@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cull pass</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0B0B0C}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace}
+.key{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border:1px solid #2E2E33;border-bottom-width:2px;border-radius:5px;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11px;color:#F2F2F3;box-sizing:border-box}
+</style>
+</helmet>
+<div style="min-height: 900px; display: flex; flex-direction: column; font-family: Inter, system-ui, sans-serif; color: #F2F2F3; background: #0B0B0C; font-size: 13px">
+
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 14px 24px">
+<a href="Shoots.dc.html" aria-label="Exit cull" style="width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px; color: #8A8A8F; text-decoration: none"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 3l10 10M13 3 3 13"/></svg></a>
+<div style="display: flex; flex-direction: column; gap: 2px">
+<span style="font-weight: 600">Cull · Press night</span>
+<span style="font-size: 12px; color: #8A8A8F">Mon 19 Oct · 486 photos</span>
+</div>
+<div style="flex: 1 1 240px; display: flex; align-items: center; gap: 10px; max-width: 520px; margin: 0 auto">
+<div style="flex: 1; height: 4px; background: #1F1F22; border-radius: 2px; overflow: hidden"><div style="width: 44%; height: 100%; background: #A3B86C"></div></div>
+<span class="mono" style="font-size: 11px; color: #A0A0A5">214 / 486</span>
+</div>
+<div style="display: flex; gap: 6px">
+<span style="display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 13px; background: #1A1D15; color: #A3B86C; font-size: 12px"><svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m3 8 3.5 3.5L13 5"/></svg>38 picks</span>
+<span style="display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 13px; border: 1px solid #26262A; color: #A0A0A5; font-size: 12px"><svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 3l10 10M13 3 3 13"/></svg>121 rejects</span>
+</div>
+</header>
+
+<main style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 20px; padding: 8px 48px 20px">
+<div style="position: relative; width: 100%; max-width: 780px">
+<div data-picture-slot style="width: 100%; aspect-ratio: 3 / 2; background: #3B3430; border-radius: 4px; display: flex; align-items: center; justify-content: center; color: #CFC6BA; font-size: 12px">Drop a photo here</div>
+<span style="position: absolute; left: 14px; top: 14px; display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px; border-radius: 12px; background: rgba(11,11,12,.78); font-size: 12px"><span style="width: 6px; height: 6px; border-radius: 3px; background: #A3B86C"></span>Sharpest of this burst</span>
+<span class="mono" style="position: absolute; right: 14px; top: 14px; height: 24px; display: inline-flex; align-items: center; padding: 0 9px; border-radius: 12px; background: rgba(11,11,12,.78); font-size: 11px; color: #C9C9CC">DSC_4812 · 1/250 · f/2 · ISO 3200</span>
+</div>
+
+<section aria-label="Burst" style="display: flex; flex-direction: column; align-items: center; gap: 8px">
+<span style="font-size: 12px; color: #8A8A8F">Burst of 6 similar · choose the best, the rest can be rejected together</span>
+<div style="display: flex; gap: 8px">
+<sc-for list="{{burst}}" as="b" hint-placeholder-count="6">
+<div style="{{b.style}}"></div>
+</sc-for>
+</div>
+</section>
+
+<div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; padding-top: 4px">
+<button style="display: inline-flex; align-items: center; gap: 10px; height: 40px; padding: 0 16px; border: 0; border-radius: 10px; background: #A3B86C; color: #0B0B0C; font: inherit; font-weight: 600"><span class="key" style="border-color: rgba(11,11,12,.35); color: #0B0B0C">P</span>Pick</button>
+<button style="display: inline-flex; align-items: center; gap: 10px; height: 40px; padding: 0 16px; border: 1px solid #26262A; border-radius: 10px; background: none; color: #F2F2F3; font: inherit"><span class="key">X</span>Reject</button>
+<button style="display: inline-flex; align-items: center; gap: 10px; height: 40px; padding: 0 16px; border: 1px solid #26262A; border-radius: 10px; background: none; color: #F2F2F3; font: inherit"><span class="key">⇧X</span>Reject rest of burst</button>
+<button style="display: inline-flex; align-items: center; gap: 10px; height: 40px; padding: 0 16px; border: 1px solid #26262A; border-radius: 10px; background: none; color: #F2F2F3; font: inherit"><span class="key">F</span>Favourite</button>
+<button style="display: inline-flex; align-items: center; gap: 10px; height: 40px; padding: 0 16px; border: 1px solid #26262A; border-radius: 10px; background: none; color: #A0A0A5; font: inherit"><span class="key">Space</span>Skip</button>
+</div>
+<div style="display: flex; gap: 18px; font-size: 12px; color: #8A8A8F"><span><span class="key">←</span> <span class="key">→</span> move</span><span><span class="key">Z</span> zoom to 100%</span><span><span class="key">U</span> undo</span></div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const tones = ['#3B3430','#3E3631','#3A332F','#3C3532','#3D3430','#393230'];
+    const burst = tones.map((c, i) => ({ style: 'width: 84px; height: 56px; border-radius: 4px; background: ' + c + (i === 0 ? '; outline: 2px solid #A3B86C; outline-offset: 2px' : '; opacity: .6') }));
+    return { burst };
+  }
+}
+</script>
+</body>
+</html>

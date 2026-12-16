@@ -1,0 +1,252 @@
+# Fixer: photo catalogue app spec
+
+Exported from the living spec on 16 Dec 2026: https://claude.ai/artifact/W2vz5AN8nzA6gF1birAa14
+
+## Overview
+
+Fixer is a Mac app for cataloguing film and digital photography: a local library that records what file names and dates cannot, such as roll, film stock, camera, when a frame was actually shot, trip, people and tags. It runs fully standalone, and syncing between devices is an option you switch on, not a requirement.
+
+The problem it solves: scan files carry the lab’s scan date and a meaningless name (`00022673/…jpg`), so organising them takes a human pass. The app makes that pass fast, keeps the result in one place, and uses AI to suggest tags that a person confirms.
+
+Film and digital share one model: tagging and classification work the same, and only the source of the facts differs. For film, the roll supplies stock, camera and dates; for digital, EXIF supplies camera, lens and capture time, and a shoot (for example a theatre production’s marketing session) is a collection.
+
+**Goals**
+
+- Treat the roll as the main unit: set stock, camera and dates once, apply to every frame
+- Tag a roll of 36 frames in a few minutes using the keyboard
+- Find any frame by structured filters or a plain-language search
+- Keep the catalogue usable without the app: metadata also written to standard XMP sidecars
+
+**Non-goals**
+
+- Editing or developing images (Lightroom, Capture One and others already do this)
+- Being a backup service
+- A browser-based app
+
+## Principles
+
+1. **Local-first.** A library is a vault, a folder the user chooses, that works offline on one machine with no account. Sync is a plug-in layer added later, never a dependency.
+2. **Storage-agnostic.** The app does not care whether photos sit on an internal drive, an external SSD, a NAS or iCloud Drive. A sync target is any folder or bucket, so iCloud is one option among several.
+3. **Your photos stay ordinary files.** Imports are copied into the vault and keep their original names; Fixer never deletes anything unless you ask.
+4. **Files are identified by content, not path.** Each original is hashed, so a moved or renamed file is re-linked automatically.
+5. **AI proposes, a human confirms.** Every AI tag is stored as a suggestion with its source until accepted, so the catalogue stays trustworthy.
+6. **Metadata outlives the app.** Metadata lives in XMP sidecar files beside each photo, which Lightroom, digiKam and others can read.
+
+## Data model
+
+Each photo’s sidecar holds its metadata, indexed in a local SQLite database that can always be rebuilt from the vault, and the model is built around rolls of frames. Digital photos are frames with no roll, their camera, lens and shot date read from EXIF.
+
+| Entity | Key fields | Notes |
+| --- | --- | --- |
+| Asset | id, content hash, path, original filename, display name, format, width, height, raw EXIF | One original file. Hash (BLAKE3) re-links moved files |
+| Roll | film stock, camera, lens, rated ISO, push/pull, shot from/to, lab, developed, scanned, notes | Set once, inherited by every frame |
+| Frame | asset, roll, frame number, shot date, date source | Shot date can be exact, estimated from the roll, or unknown |
+| Film stock | maker, name, format (35mm, 120), type (colour negative, B&W, slide), box ISO | Seeded with common stocks, user-editable |
+| Camera / lens | maker, model, nickname | Your own kit list |
+| Collection | name, kind (shoot, trip, event, project), date range, place | A frame can sit in several |
+| Place | name, optional coordinates | Trips and frames link to places |
+| Person | name | Linked manually, faces later |
+| Tag | name, parent | Hierarchical, e.g. Places > Boston |
+| Frame tag | frame, tag, source (human or AI), confidence, status (suggested, accepted, rejected) | Keeps AI suggestions separate until confirmed |
+| Rating | favourite, stars 0–5, pick/reject flag, colour label | Per frame |
+| Embedding | frame, model, vector | For semantic search (sqlite-vec) |
+| Change log | id, device, timestamp, entity, field, value | Local history for undo; never synced |
+
+## Vault, storage and sync
+
+Fixer works like Obsidian: the library is a vault, a folder the user chooses, and everything that matters is an ordinary file inside it. Put the vault in iCloud Drive and multi-device comes from the folder sync, with no Fixer server.
+
+**Vault layout**
+
+```
+Fixer Vault/                       local disk, external drive or iCloud Drive
+├── 2026/
+│   └── 2026-10-19 Press night/     named once at import, never renamed
+│       ├── DSC_4812.ARW           original filename, never changed
+│       ├── DSC_4812.ARW.xmp       tags, rating, favourite, display name, shoot
+│       └── …
+└── .fixer/                        vault settings, shoot and collection files
+```
+
+**Rules**
+
+- **Imports are copied into the vault.** An option removes the source after a verified copy (useful for Downloads or an SD card)
+- **Files and folders are never renamed.** Renaming a photo or a shoot changes its display name only
+- **Sidecars are the source of truth.** Each photo’s metadata lives in a standard XMP file beside it, which Lightroom and others can read
+- **The database is a local index.** Each Mac keeps its SQLite index and thumbnails outside the vault, builds them from the sidecars, and can rebuild them at any time
+- **Fixer watches the vault.** Files added, changed or removed by another device or by Finder are picked up and reindexed
+
+**Multi-device**
+
+- Local only for now. A vault in iCloud Drive, Dropbox or on a NAS already works across Macs, because the folder sync carries the photos and sidecars
+- Conflicts are rare and small: two devices would have to edit the same photo at once, and only that photo’s sidecar is affected. iCloud conflict copies are detected and merged, or shown to the user
+- An iPhone companion would open the same vault through iCloud Drive
+- A Fixer sync service, in the style of Obsidian Sync, stays a later option
+
+## Sharing (later)
+
+Fixer is a per-photographer tool, and all catalogue logic stays local; sharing is a later, optional layer that never exposes your iCloud Drive or library. When something is shared, Fixer uploads only those photos to storage it controls.
+
+**Share links (first)**
+
+- Select photos or a collection, get a link, as with WeTransfer or Dropbox
+- Upload full-size or web-size copies to object storage (Cloudflare R2), served by a small Worker as a gallery page
+- Options: expiry, password, download one or all as a zip
+- Proofing: viewers mark favourites or comment, and their picks come back into Fixer as tags (for example a producer choosing poster images)
+- Expired links delete their uploads to keep storage costs down
+
+**Shared libraries (much later)**
+
+- Two photographers tag the same photos together
+- Needs a hosted sync service with accounts instead of a shared iCloud folder, which is fragile with two writers
+- Builds on the change log and sync milestone; the local catalogue works unchanged with sharing off
+
+## Screens and workflows
+
+The core loop is import a roll, describe the roll once, then go through its frames with the keyboard.
+
+**Inbox**
+
+- A watched Fixer Inbox folder, plus drag and drop onto the app: a new delivery (a WeTransfer download, an SD card dump, a lab’s scans) appears as an untagged batch waiting to be sorted
+- Each batch arrives as either film rolls or digital shoots, and the first step adapts to that (see Culling and favourites)
+
+**Import**
+
+- Point at a folder; the app hashes, reads EXIF and makes thumbnails in the background
+- Roll detection: each lab folder becomes a draft roll (London Film Lab folders such as `00022673` map one to one); lab info files such as `Info_HD.txt` are read for scan details where present
+- Already-imported files are recognised by hash and skipped
+
+**Splitting a batch into shoots (on hold: not decided yet)**
+
+- A memory card often holds weeks of unrelated photos, so Fixer never assumes one folder is one shoot
+- It proposes shoots by gaps in capture time from EXIF (for example a gap of several hours starts a new shoot), refined by location where photos carry GPS and by camera body
+- Proposed shoots show as a timeline the person can merge, split or rename before tagging
+- Phone photos with no reliable EXIF fall back to file dates, marked as estimated
+
+**Roll view**
+
+- Contact sheet of the roll, with a side panel for stock, camera, lens, dates, lab, collection and notes
+- Fields set here apply to every frame; individual frames can override
+
+**Culling and favourites (culling on hold; favourites stay in)**
+
+- Favourite (heart, F) works everywhere, for any photo, outside any workflow
+- Pick and reject (P / X) live in a separate cull flow: a fast full-screen pass, one key per photo, rejects hidden but never deleted
+- Each batch has a first-step mode: describe and tag (default for film rolls, where most frames are kept) or cull first (default for digital shoots)
+- Bursts of near-identical photos are grouped so the person chooses the best of each group
+- Shortcut presets let each person choose which keys they use (favourites only, picks and rejects, stars, or a mix)
+
+**Present**
+
+- A full-screen, chrome-free show of any collection, shoot, roll or selection, for showing family and friends
+- Black background, one photo at a time with a slow fade, an optional caption (display name, place, date, film stock) that fades in, and a quiet position indicator
+- Controls appear on mouse move: pause, grid view, AirPlay to an Apple TV, close
+- Respects favourites and rejects: by default shows favourites or picks, never rejects
+- Opened from anywhere with Cmd+P; arrow keys and Space work as in the viewer
+
+**Grid and loupe**
+
+- Virtualised grid for thousands of thumbnails, with a filter bar: stock, camera, collection, place, person, tag, rating, date range
+- Loupe for one frame at a time, with shortcuts: arrows to move, 0–5 to rate, P/X to pick or reject, T to tag, C to add to a collection
+- Multi-select to apply tags or collections to many frames at once
+
+**Suggestions queue**
+
+- AI suggestions for a roll in one list, grouped by tag, with accept all, reject all or per frame
+
+**Search**
+
+- One box for structured queries (`stock:portra400 place:boston`) and plain language (“red door in the rain”)
+
+**Settings**
+
+- Vault location, remove-source-after-import option, AI on or off, API key stored in the macOS Keychain
+
+## Design and brand
+
+The look borrows from WeTransfer, Dropbox, Linear and Inspect: photos are the only colour, the interface is quiet, warm and spacious, and motion shows what the app is doing.
+
+| Reference | What Fixer takes from it |
+| --- | --- |
+| WeTransfer | Imagery as the hero, very little chrome, one obvious action per screen; the model for future share galleries |
+| Dropbox | Calm, file-centric layouts with generous white space |
+| Linear | Keyboard-first, a command menu (Cmd+K), dense lists that still feel calm, polished light and dark themes |
+| Inspect | Warm near-black ink and warm greys, one strong accent, a Swiss grotesk with mono uppercase labels, lots of space, and animations that show work happening live |
+
+**Principles**
+
+1. **Photos are the colour.** Neutral warm-grey interface, near-black ink, one accent used only for primary actions and selection. Fixer’s own accent rather than a borrowed one; Moss (#A3B86C), a muted olive green chosen to feel filmic and avoid the orange most AI tools use.
+2. **Two typefaces.** A Swiss grotesk for the interface and a monospace in small uppercase for technical metadata: roll numbers, film stock, EXIF, file names. Font licences to check before release.
+3. **Space outside, density inside.** Generous margins around the grid, a tight grid of photos within it.
+4. **Keyboard-first.** Every action has a shortcut and is reachable from the command menu.
+5. **Motion with a job.** Thumbnails fade in as an import runs; AI suggestions arrive with an Inspect-style selection box and typing effect; quick, subtle transitions that honour macOS Reduce Motion.
+6. **Dark by default for viewing.** A neutral dark loupe shows colour accurately (and suits the darkroom name), and the whole app is dark by default, with a light theme as an option.
+
+## AI assistance
+
+AI is off by default and opt-in per library; search and grouping run locally, and only tagging calls a cloud model, on downsized previews.
+
+| Feature | Runs | How |
+| --- | --- | --- |
+| Tag and caption suggestions | Cloud (Claude API) | Send a small preview per frame plus the roll’s context (stock, collection, place); get back tags, a one-line caption and a guessed place. Batched per roll |
+| Trip and scene grouping | Local | Cluster frames by image embedding and shot date to propose collections |
+| Plain-language search | Local | CLIP-style image and text embeddings via ONNX Runtime, stored in sqlite-vec |
+| Similar frames and duplicates | Local | Nearest neighbours on embeddings; catches re-scans of the same negative |
+| Faces | Local, later | Detect and cluster faces; you name a cluster once |
+
+**Guardrails**
+
+- Suggestions land in the queue with their source and confidence; nothing is written as fact until accepted
+- The app shows how many frames a run will send before it starts
+- Film stock, camera and dates come from you and the roll, not from AI guesses
+
+## Architecture and stack
+
+Tauri 2 with a Rust core and a React front end: a small native app, and real Rust work in the parts that need speed.
+
+![Architecture: photos and their tags live in the vault; the index stays on each Mac](architecture.png)
+
+Everything above the dashed boxes works offline on one machine. Every edit is written to the photo’s sidecar in the vault; the SQLite index and thumbnails stay on each Mac.
+
+**Candidate libraries (to confirm during the skeleton milestone)**
+
+- Rust: `rusqlite` + `sqlite-vec` (catalogue and vectors), `blake3` (hashing), `image` and `fast_image_resize` (thumbnails), an EXIF/XMP crate, `notify` (watch folders), `ort` (ONNX Runtime for embeddings), `reqwest` + `tokio` (Claude API)
+- HEIC and RAW decoding for phone and digital photos: `libheif` and `libraw` bindings, needed from the start, since digital and phone photos are in scope
+- UI: React, TypeScript, Vite, TanStack Virtual (grid), TanStack Query; thumbnails served through a Tauri custom protocol rather than base64
+
+## Build plan
+
+The first usable version is milestones 1–3: a standalone catalogue you can tag your existing scans with. AI and sync come after, on top of a change log that exists from day one.
+
+1. **Skeleton.** Tauri app, create or open a library, import a folder, hashing, thumbnails, virtualised grid. Create a vault; every edit written to the photo’s sidecar.
+2. **Rolls and film metadata.** Roll detection from lab folders, roll panel, film stock / camera / lens lists, inheritance to frames, shot-date handling.
+3. **Tagging workflow.** Loupe with shortcuts, ratings, tags, collections, filter bar, XMP sidecar export. Test it on the London Film Lab and Labyrinth scans.
+4. **AI suggestions.** Claude vision tagging per roll and the suggestions queue.
+5. **Local search.** Embeddings, plain-language search, similar frames and duplicate detection.
+6. **Sync.** Watch the vault for changes made by iCloud Drive or Finder, reindex, handle conflict copies; test a vault shared by two Macs.
+7. **Later.** Share links with proofing, iPhone companion for browsing and quick tagging, duplicate finder and clean-up, shared libraries, faces, map view, a Fixer sync service in the style of Obsidian Sync.
+
+## Decisions
+
+| Question | Decision |
+| --- | --- |
+| Film or digital | Both, in one library; film adds rolls, digital uses EXIF and shoots |
+| Library mode | A vault, Obsidian style: imports are copied into a folder the user chooses (local, external drive or iCloud Drive) |
+| Platforms | Mac only to start |
+| iPhone companion | Planned; opens the same vault through iCloud Drive |
+| A negative scanned twice | Two separate frames for now; a duplicate finder and clean-up comes later |
+
+Also decided (16 Dec):
+
+- **Files are never renamed.** The original filename is stored and kept; renaming in Fixer changes a display name in the catalogue only
+- **Tags over folders.** Organisation lives in tags, collections and shoots, not in folder structure
+- **Open source.** Licence to choose
+- **Later:** file conversion, video and Live Photos, final typefaces (direction: a bold, heavy sans in the style of modern SaaS products)
+- **Domain:** still open; fixer domains look taken, so a variant (for example getfixer.app or fixer.photos) or another name
+
+## Open questions
+
+- [ ] A domain for Fixer, only if it is released publicly (fixer.io is taken; fixer.photos or getfixer.app are options)
+- [ ] Brand details: the two typefaces (accent decided: Moss #A3B86C)
+- [ ] How culling should work: pick and reject flow, burst grouping, first-step modes
+- [ ] How SD card and phone imports are split into shoots

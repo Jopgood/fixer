@@ -1,0 +1,69 @@
+# Fixer
+
+Fixer is an open-source Mac app for cataloguing film and digital photography. It works like Obsidian: the library is a **vault**, a folder the user chooses, and everything that matters is an ordinary file inside it. Organisation lives in tags, collections, favourites and ratings, with AI suggesting tags that a person confirms.
+
+Read these before starting any task:
+
+- `docs/spec.md` — the full spec (export of the living doc). The live version is https://claude.ai/artifact/W2vz5AN8nzA6gF1birAa14 and wins if they disagree.
+- `docs/architecture.png` — how the parts fit together.
+- `docs/design/` — mockup screenshots and their HTML source. Live canvas: https://claude.ai/artifact/Mj97KgvegiaZ8gjuzkDHsg
+
+## Stack
+
+- Tauri 2, Rust core, React + TypeScript + Vite front end
+- SQLite (`rusqlite`) as a local, rebuildable index; `sqlite-vec` later for search
+- Mac only for now
+- Package manager for the front end: pnpm (change here if a different one is chosen)
+
+## Rules that must not be broken
+
+1. **Never rename or move a user's photo after import.** The original filename is kept forever. Renaming in Fixer changes a *display name* stored in metadata only. Shoot and roll folders are named once at import and never renamed.
+2. **Never delete anything** unless the user explicitly asks. Rejects are hidden, not deleted.
+3. **Sidecars are the source of truth.** Each photo's metadata (tags, rating, favourite, display name, collection membership) lives in a standard XMP sidecar beside it (`DSC_4812.ARW.xmp`). The SQLite database is an index built from sidecars and must be rebuildable from the vault alone.
+4. **The index lives outside the vault**, per Mac (e.g. `~/Library/Application Support/Fixer/<vault-id>/`). Never write the database or thumbnails into the vault, which may be synced by iCloud Drive.
+5. **Imports copy into the vault.** Removing the source is an opt-in setting and only happens after a verified copy (hash match).
+6. **AI proposes, people confirm.** AI tags are stored as suggestions with source and confidence until accepted. AI is off by default and never sees anything unless enabled.
+7. Fixer must keep working fully offline with AI off.
+
+## Vault layout
+
+```
+Fixer Vault/
+├── 2026/
+│   └── 2026-10-19 Press night/
+│       ├── DSC_4812.ARW
+│       ├── DSC_4812.ARW.xmp
+│       └── …
+└── .fixer/            vault settings, collection definitions
+```
+
+## Out of scope for now — do not build
+
+- **Culling** (pick/reject flow, burst grouping, first-step modes) — on hold, logic not decided. Favourites *are* in scope.
+- **Splitting imports into shoots** by time gap — on hold. For now one import = one batch.
+- Video and Live Photos (skip on import, report the count), file conversion, sharing, sync services, iPhone app, faces, map view.
+
+## Build order
+
+1. **Skeleton:** Tauri app, create/open a vault, import a folder (copy, hash, EXIF, thumbnails), virtualised grid, sidecar written on every edit.
+2. **Rolls and metadata:** roll detection from lab folders (e.g. London Film Lab `00022673/`), roll panel, film stock / camera / lens lists, inheritance to frames, shot-date handling. Digital photos use EXIF.
+3. **Tagging workflow:** viewer with keyboard shortcuts, favourites, star ratings, tags, collections, filter bar, Present mode (Cmd+P).
+4. **AI suggestions:** Claude vision tagging per batch + suggestions review.
+5. **Local search:** embeddings, plain-language search, similar frames.
+6. **Multi-device:** watch the vault for external changes (iCloud Drive), reindex, handle iCloud conflict copies.
+
+Work one milestone at a time. Write tests for the Rust core (vault, sidecar read/write, import, index rebuild) as you go.
+
+## Design
+
+Follow the mockups in `docs/design/`. Linear-like: dense but calm, small type, icon-led.
+
+- Dark by default; light theme optional
+- Background `#0B0B0C`, panels `#121214`, borders `#1F1F22` / `#26262A`
+- Text `#F2F2F3`, secondary `#8A8A8F`
+- Accent **Moss `#A3B86C`** — primary buttons (with `#0B0B0C` text), favourites, ratings, selection, AI suggestion outlines. Use it sparingly; photos are the colour.
+- Type: Inter for UI (13px body, 12px labels, bold headings), JetBrains Mono for filenames, roll numbers and EXIF. Final typefaces undecided; direction is a bold, heavy sans.
+- Keyboard-first: every action has a shortcut and is in a Cmd+K command menu
+- Motion only with a purpose (import progress, AI suggestions arriving); honour macOS Reduce Motion
+
+`docs/design/mockup-source/*.dc.html` are design-canvas sources: read them for layout, spacing, copy and colours, but don't copy their markup or runtime into the app.

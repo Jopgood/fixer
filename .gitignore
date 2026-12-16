@@ -1,0 +1,19 @@
+# Rust / Tauri
+target/
+src-tauri/target/
+src-tauri/gen/
+
+# Node
+node_modules/
+dist/
+.vite/
+
+# macOS
+.DS_Store
+
+# Local env
+.env
+.env.*
+
+# Test vaults
+/test-vaults/
