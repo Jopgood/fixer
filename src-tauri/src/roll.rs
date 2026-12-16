@@ -99,6 +99,30 @@ pub fn is_lab_folder(name: &str) -> bool {
     name.len() >= 5 && name.bytes().all(|b| b.is_ascii_digit())
 }
 
+/// A folder of lab scans: named with an order number (London Film Lab `00022673/`) or
+/// holding a Noritsu `Info_HD.txt` (Labyrinth).
+pub fn is_lab_dir(dir: &Path) -> bool {
+    dir.file_name().is_some_and(|n| is_lab_folder(&n.to_string_lossy())) || dir.join("Info_HD.txt").is_file()
+}
+
+/// A new roll's name. Labyrinth numbers each delivery's rolls from 1 (`JamesH_120326-35/00000001/`),
+/// so those take their delivery's name: `JamesH_120326-35 #1`.
+pub fn lab_name(dir: &Path) -> String {
+    let name = dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let parent = dir.parent().and_then(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned());
+    match (dir.join("Info_HD.txt").is_file() && is_lab_folder(&name), parent, name.parse::<u64>()) {
+        (true, Some(parent), Ok(n)) => format!("{parent} #{n}"),
+        _ => name,
+    }
+}
+
+/// `DATE=20260312` in a Noritsu `Info_HD.txt` is the scan date.
+fn info_date(info: &str) -> Option<String> {
+    let d = info.lines().find_map(|l| l.trim().strip_prefix("DATE="))?;
+    (d.len() == 8 && d.bytes().all(|b| b.is_ascii_digit()))
+        .then(|| format!("{}-{}-{}", &d[..4], &d[4..6], &d[6..]))
+}
+
 /// `000226730012.jpg` on roll `00022673` is frame 12; any other name gives `None`.
 pub fn frame_number(roll_name: &str, file_name: &str) -> Option<u32> {
     let stem = Path::new(file_name).file_stem()?.to_str()?;
@@ -159,12 +183,16 @@ pub fn make(vault: &Path, index: &Index, folder: &str, name: &str, lab_info: Str
         id: uuid::Uuid::new_v4().to_string(),
         name: name.to_string(),
         folder: folder.to_string(),
-        // The scans' EXIF date is when they were scanned.
-        scanned: photos
-            .iter()
-            .filter_map(|p| media::read(p).ok()?.captured_at.map(|d| d[..10].to_string()))
-            .min()
-            .unwrap_or_default(),
+        // The lab's own record of the scan date wins; otherwise the scans' EXIF date is when they were scanned.
+        scanned: info_date(&lab_info).unwrap_or_else(|| {
+            photos
+                .iter()
+                .filter_map(|p| media::read(p).ok()?.captured_at.map(|d| d[..10].to_string()))
+                .min()
+                .unwrap_or_default()
+        }),
+        // ponytail: only 35mm (`135F`) seen so far; add 120 once a medium-format Info_HD.txt turns up.
+        format: if lab_info.contains(",135F,") { "35mm".into() } else { String::new() },
         lab_info,
         ..Default::default()
     };

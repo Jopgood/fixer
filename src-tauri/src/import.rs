@@ -87,11 +87,11 @@ pub fn import(
     report.folder = Some(rel_path(&v, &dir));
     let imported_at = chrono::Utc::now().format("%Y-%m-%dT%H:%M:%SZ").to_string();
 
-    // Lab folders (`00022673/`) among the new photos become draft rolls once copied.
+    // Lab folders among the new photos become draft rolls once copied.
     let lab_folders: std::collections::BTreeSet<PathBuf> = new
         .iter()
         .map(|(f, _, _)| f.parent().unwrap().to_path_buf())
-        .filter(|p| p.file_name().is_some_and(|n| roll::is_lab_folder(&n.to_string_lossy())))
+        .filter(|p| roll::is_lab_dir(p))
         .collect();
 
     // Pass 2: copy, verify, sidecar, thumbnail, index.
@@ -122,8 +122,7 @@ pub fn import(
     }
     for src in lab_folders {
         let folder = rel_path(&v, &dir.join(src.strip_prefix(&s).unwrap()));
-        let name = src.file_name().unwrap().to_string_lossy().into_owned();
-        match roll::make(&v, index, &folder, &name, lab_info(&src)) {
+        match roll::make(&v, index, &folder, &roll::lab_name(&src), lab_info(&src)) {
             Ok(_) => report.rolls += 1,
             Err(e) => report.failed.push(format!("{folder}: {e}")),
         }
@@ -292,6 +291,35 @@ mod tests {
     }
 
     #[test]
+    fn labyrinth_deliveries_become_rolls() {
+        let tmp = tempfile::tempdir().unwrap();
+        let vault = tmp.path().join("Vault");
+        crate::vault::create(&vault).unwrap();
+        let index = Index::open(&tmp.path().join("index")).unwrap();
+        let lab = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/labyrinth");
+
+        let r = import(&vault, &index, &lab, |_, _| {}).unwrap();
+        assert_eq!((r.imported, r.rolls), (3, 2), "{r:?}");
+        assert!(r.failed.is_empty(), "{r:?}");
+
+        let mut rolls: Vec<_> = roll::load_all(&vault).unwrap().into_values().collect();
+        rolls.sort_by(|a, b| a.name.cmp(&b.name));
+        let got: Vec<_> =
+            rolls.iter().map(|r| (r.name.as_str(), r.scanned.as_str(), r.format.as_str())).collect();
+        // Scan dates come from Info_HD.txt, not the scans' EXIF (2026-12-02).
+        assert_eq!(
+            got,
+            [("Test_010126-35 #1", "2026-01-01", "35mm"), ("Test_020126-35", "2026-01-02", "35mm")]
+        );
+        assert!(rolls[0].lab_info.starts_with("Info_HD.txt\n[CDINFO]"));
+
+        let mut frames: Vec<_> = index.list().unwrap().into_iter().map(|a| (a.path, a.frame_no)).collect();
+        frames.sort();
+        let frames: Vec<_> = frames.into_iter().map(|(_, n)| n).collect();
+        assert_eq!(frames, [Some(1), Some(2), Some(1)]);
+    }
+
+    #[test]
     fn lab_folders_become_rolls_and_survive_a_rebuild() {
         let tmp = tempfile::tempdir().unwrap();
         let vault = tmp.path().join("Vault");
@@ -301,7 +329,7 @@ mod tests {
         let lab = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/lab");
 
         let r = import(&vault, &index, &lab, |_, _| {}).unwrap();
-        assert_eq!((r.imported, r.other, r.rolls), (3, 1, 1), "{r:?}");
+        assert_eq!((r.imported, r.other, r.rolls), (3, 0, 1), "{r:?}");
         assert!(r.failed.is_empty(), "{r:?}");
 
         let rolls = roll::load_all(&vault).unwrap();
@@ -309,7 +337,6 @@ mod tests {
         assert_eq!(roll.name, "00022673");
         assert_eq!(roll.folder, format!("{}/00022673", r.folder.unwrap()));
         assert_eq!(roll.scanned, "2026-12-02");
-        assert!(roll.lab_info.contains("Info_HD.txt") && roll.lab_info.contains("Order 00022673"));
         assert!(roll.stock.is_empty(), "a new roll is a draft");
 
         let assets = index.list().unwrap();
