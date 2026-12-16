@@ -1,0 +1,264 @@
+//! Import a folder: copy its photos into the vault under `YYYY/YYYY-MM-DD <folder name>/`,
+//! keeping original names and subfolders, verified by BLAKE3. Never imports a file twice.
+
+use crate::index::{Index, Row, rel_path};
+use crate::sidecar::{self, Sidecar};
+use crate::vault::{self, Kind};
+use crate::{Res, err, media};
+use serde::Serialize;
+use std::collections::HashSet;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+#[derive(Serialize, Debug, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct Report {
+    /// Vault-relative folder the photos went into; `None` if nothing was new.
+    pub folder: Option<String>,
+    pub imported: usize,
+    pub duplicates: usize,
+    pub videos: usize,
+    pub other: usize,
+    pub failed: Vec<String>,
+}
+
+pub fn hash_file(path: &Path) -> Res<String> {
+    let mut h = blake3::Hasher::new();
+    h.update_reader(fs::File::open(path).map_err(err)?).map_err(err)?;
+    Ok(format!("blake3:{}", h.finalize().to_hex()))
+}
+
+pub fn import(
+    vault_root: &Path,
+    index: &Index,
+    source: &Path,
+    progress: impl Fn(usize, usize),
+) -> Res<Report> {
+    let (v, s) = (vault_root.canonicalize().map_err(err)?, source.canonicalize().map_err(err)?);
+    if s.starts_with(&v) || v.starts_with(&s) {
+        return Err("Pick a folder outside the vault.".into());
+    }
+
+    let mut report = Report::default();
+    let mut photos = Vec::new();
+    for f in vault::walk(&s)? {
+        match vault::kind(&f) {
+            Kind::Photo => photos.push(f),
+            Kind::Video => report.videos += 1,
+            Kind::Other => report.other += 1,
+        }
+    }
+    let total = photos.len() * 2;
+
+    // Pass 1: hash, drop anything already in the vault or earlier in this batch.
+    let mut seen = HashSet::new();
+    let mut new = Vec::new();
+    for (i, f) in photos.into_iter().enumerate() {
+        progress(i + 1, total);
+        let hash = match hash_file(&f) {
+            Ok(h) => h,
+            Err(e) => {
+                report.failed.push(format!("{}: {e}", f.display()));
+                continue;
+            }
+        };
+        if index.has_hash(&hash)? || !seen.insert(hash.clone()) {
+            report.duplicates += 1;
+            continue;
+        }
+        let info = media::read(&f).unwrap_or_default();
+        new.push((f, hash, info));
+    }
+    if new.is_empty() {
+        progress(total, total);
+        return Ok(report);
+    }
+
+    // The batch is dated by its earliest capture date, else today.
+    let date = new
+        .iter()
+        .filter_map(|(_, _, i)| i.captured_at.as_deref().map(|d| d[..10].to_string()))
+        .min()
+        .unwrap_or_else(|| chrono::Local::now().format("%Y-%m-%d").to_string());
+    let name = s.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let dir = new_folder(&v.join(&date[..4]), &format!("{date} {name}"));
+    report.folder = Some(rel_path(&v, &dir));
+    let imported_at = chrono::Utc::now().format("%Y-%m-%dT%H:%M:%SZ").to_string();
+
+    // Pass 2: copy, verify, sidecar, thumbnail, index.
+    let done = total - new.len();
+    for (i, (f, hash, info)) in new.into_iter().enumerate() {
+        progress(done + i + 1, total);
+        let dest = dir.join(f.strip_prefix(&s).unwrap());
+        let original_filename = f.file_name().unwrap().to_string_lossy().into_owned();
+        let res = copy_verified(&f, &dest, &hash).and_then(|_| {
+            sidecar::write(
+                &dest,
+                &Sidecar {
+                    hash: hash.clone(),
+                    original_filename: original_filename.clone(),
+                    imported_at: imported_at.clone(),
+                    favorite: false,
+                },
+            )?;
+            index.ensure_thumb(&dest, &hash);
+            index.upsert(&Row {
+                path: rel_path(&v, &dest),
+                hash,
+                original_filename,
+                imported_at: imported_at.clone(),
+                favorite: false,
+                info,
+            })
+        });
+        match res {
+            Ok(()) => report.imported += 1,
+            Err(e) => report.failed.push(format!("{}: {e}", f.display())),
+        }
+    }
+    Ok(report)
+}
+
+/// `base/name`, or `base/name 2`, `base/name 3`… if taken. Existing folders are never reused.
+fn new_folder(base: &Path, name: &str) -> PathBuf {
+    let mut dir = base.join(name);
+    let mut n = 2;
+    while dir.exists() {
+        dir = base.join(format!("{name} {n}"));
+        n += 1;
+    }
+    dir
+}
+
+/// Copy to a hidden temp name, check the copy's hash, then move it into place.
+fn copy_verified(src: &Path, dest: &Path, hash: &str) -> Res<()> {
+    if dest.exists() {
+        return Err(format!("{} already exists", dest.display()));
+    }
+    fs::create_dir_all(dest.parent().unwrap()).map_err(err)?;
+    let tmp = dest.with_file_name(format!(".{}.fixer-partial", dest.file_name().unwrap().to_string_lossy()));
+    fs::copy(src, &tmp).map_err(err)?;
+    if hash_file(&tmp)? != hash {
+        let _ = fs::remove_file(&tmp); // our own partial copy, never a user file
+        return Err("copy did not match the original".into());
+    }
+    fs::rename(&tmp, dest).map_err(err)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::index::Index;
+
+    fn fixtures() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/source")
+    }
+
+    /// A fresh vault, index dir and a copy of the fixture source folder ("Press night").
+    fn setup() -> (tempfile::TempDir, PathBuf, PathBuf, PathBuf) {
+        let tmp = tempfile::tempdir().unwrap();
+        let vault = tmp.path().join("Vault");
+        crate::vault::create(&vault).unwrap();
+        let source = tmp.path().join("Press night");
+        for f in vault::walk(&fixtures()).unwrap() {
+            let to = source.join(f.strip_prefix(fixtures()).unwrap());
+            fs::create_dir_all(to.parent().unwrap()).unwrap();
+            fs::copy(&f, to).unwrap();
+        }
+        let idx = tmp.path().join("index");
+        (tmp, vault, source, idx)
+    }
+
+    #[test]
+    fn copies_verifies_and_dedupes() {
+        let (_tmp, vault, source, idx) = setup();
+        let index = Index::open(&idx).unwrap();
+        let r = import(&vault, &index, &source, |_, _| {}).unwrap();
+
+        // a.jpg and a-copy.jpg are the same file: one is imported, one is a duplicate.
+        assert_eq!((r.imported, r.duplicates, r.videos, r.other), (3, 1, 1, 1), "{r:?}");
+        assert!(r.failed.is_empty());
+        // Earliest capture date in the batch (b.jpg, 18 Oct) names the folder.
+        let folder = vault.join("2026/2026-10-18 Press night");
+        assert_eq!(r.folder.as_deref(), Some("2026/2026-10-18 Press night"));
+        for name in ["b.jpg", "roll/c.jpg"] {
+            let copy = folder.join(name);
+            assert_eq!(fs::read(&copy).unwrap(), fs::read(source.join(name)).unwrap());
+            let sc = sidecar::read(&copy).unwrap().unwrap();
+            assert_eq!(sc.hash, hash_file(&copy).unwrap());
+            assert_eq!(sc.original_filename, Path::new(name).file_name().unwrap().to_str().unwrap());
+            assert!(index.thumb_path(&sc.hash).exists());
+        }
+        assert!(!folder.join("clip.mov").exists());
+        assert!(!folder.join("notes.txt").exists());
+        // Source untouched.
+        assert!(source.join("a.jpg").exists() && source.join("clip.mov").exists());
+
+        let assets = index.list().unwrap();
+        assert_eq!(assets.len(), 3);
+        let b = assets.iter().find(|a| a.original_filename == "b.jpg").unwrap();
+        assert_eq!(b.camera.as_deref(), Some("Canon EOS R6"));
+        assert_eq!(b.lens.as_deref(), Some("RF35mm F1.8"));
+        assert_eq!(b.captured_at.as_deref(), Some("2026-10-18T09:00:00"));
+        assert_eq!((b.width, b.height), (Some(48), Some(64)));
+
+        // Importing the same folder again brings nothing in and makes no new folder.
+        let again = import(&vault, &index, &source, |_, _| {}).unwrap();
+        assert_eq!((again.imported, again.duplicates, again.folder), (0, 4, None));
+        assert!(!vault.join("2026/2026-10-18 Press night 2").exists());
+    }
+
+    #[test]
+    fn refuses_folders_inside_the_vault() {
+        let (_tmp, vault, _source, idx) = setup();
+        let index = Index::open(&idx).unwrap();
+        assert!(import(&vault, &index, &vault, |_, _| {}).is_err());
+        assert!(import(&vault, &index, &vault.join(".fixer"), |_, _| {}).is_err());
+    }
+
+    #[test]
+    fn rebuild_from_vault_alone() {
+        let (_tmp, vault, source, idx) = setup();
+        let index = Index::open(&idx).unwrap();
+        import(&vault, &index, &source, |_, _| {}).unwrap();
+        let before = index.list().unwrap();
+        // Favourite one photo the way the app does: sidecar first, then index.
+        let fav = before.iter().find(|a| a.original_filename == "b.jpg").unwrap();
+        let photo = vault.join(&fav.path);
+        let mut sc = sidecar::read(&photo).unwrap().unwrap();
+        sc.favorite = true;
+        sidecar::write(&photo, &sc).unwrap();
+        drop(index);
+
+        // Lose the whole index folder, database and thumbnails included.
+        fs::remove_dir_all(&idx).unwrap();
+        let mut index = Index::open(&idx).unwrap();
+        assert_eq!(index.rebuild(&vault).unwrap(), 3);
+
+        let after = index.list().unwrap();
+        let key = |a: &crate::index::Asset| {
+            (
+                a.path.clone(),
+                a.original_filename.clone(),
+                a.favorite,
+                a.captured_at.clone(),
+                a.camera.clone(),
+                a.thumb.is_some(),
+            )
+        };
+        let mut b: Vec<_> = before.iter().map(key).collect();
+        let mut a: Vec<_> = after.iter().map(key).collect();
+        b.sort();
+        a.sort();
+        // Same rows, except the favourite made after the first listing now shows.
+        for row in b.iter_mut().filter(|r| r.1 == "b.jpg") {
+            row.2 = true;
+        }
+        assert_eq!(a, b);
+        // Rebuild writes nothing into the vault: only photos, sidecars and .fixer/.
+        for f in vault::walk(&vault).unwrap() {
+            let n = f.to_string_lossy();
+            assert!(n.ends_with(".jpg") || n.ends_with(".jpg.xmp"), "{n}");
+        }
+    }
+}
