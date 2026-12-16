@@ -17,3 +17,8 @@ dist/
 
 # Test vaults
 /test-vaults/
+
+# Editor
+.vscode/*
+!.vscode/extensions.json
+*.log
