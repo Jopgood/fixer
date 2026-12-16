@@ -5,9 +5,21 @@ export type Asset = {
   id: number; path: string; originalFilename: string; thumb: string | null; favorite: boolean;
   capturedAt: string | null; camera: string | null; lens: string | null;
   width: number | null; height: number | null;
+  rollId: string | null; frameNo: number | null;
+  shotDate: string | null; dateSource: "frame" | "roll" | "exif" | "unknown";
+  setShotDate: string | null; setCamera: string | null; setLens: string | null;
 };
+export type Roll = {
+  id: string; name: string; folder: string; stock: string; format: string; camera: string; lens: string;
+  iso: number | null; push: number; shotFrom: string; shotTo: string; lab: string; developed: string;
+  scanned: string; labInfo: string; notes: string;
+};
+export type RollItem = Roll & { count: number };
+export type Stock = { maker: string; name: string; kind: string; iso: number };
+export type Gear = { maker: string; model: string; nickname: string };
+export type Kit = { stocks: Stock[]; cameras: Gear[]; lenses: Gear[] };
 export type ImportReport = {
-  folder: string | null; imported: number; duplicates: number; videos: number; other: number; failed: string[];
+  folder: string | null; imported: number; duplicates: number; videos: number; other: number; rolls: number; failed: string[];
 };
 
 export const recentVaults = () => invoke<string[]>("recent_vaults");
@@ -17,3 +29,22 @@ export const listAssets = () => invoke<Asset[]>("list_assets");
 export const importFolder = (source: string) => invoke<ImportReport>("import_folder", { source });
 export const toggleFavorite = (id: number) => invoke<boolean>("toggle_favorite", { id });
 export const rebuildIndex = () => invoke<number>("rebuild_index");
+export const listRolls = () => invoke<RollItem[]>("list_rolls");
+export const updateRoll = (roll: Roll) => invoke<void>("update_roll", { roll });
+export const updateFrame = (id: number, shotDate: string, camera: string, lens: string) =>
+  invoke<void>("update_frame", { id, shotDate, camera, lens });
+export const markFolderAsRoll = (folder: string) => invoke<number>("mark_folder_as_roll", { folder });
+export const getKit = () => invoke<Kit>("get_kit");
+export const saveKit = (kit: Kit) => invoke<void>("save_kit", { kit });
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** `2026` → 2026, `2026-08` → Aug 2026, `2026-08-14` → 14 Aug 2026 (time dropped). */
+export const fmtDate = (d: string | null | undefined) => {
+  if (!d) return "";
+  const [y, m, day] = d.slice(0, 10).split("-");
+  return [day && String(+day), m && MONTHS[+m - 1], y].filter(Boolean).join(" ");
+};
+export const fmtRange = (from: string, to: string) =>
+  to && to !== from ? `${fmtDate(from)} – ${fmtDate(to)}` : fmtDate(from);
+export const stockName = (s: Stock) => [s.maker, s.name].filter(Boolean).join(" ");
+export const gearName = (g: Gear) => g.nickname || [g.maker, g.model].filter(Boolean).join(" ");

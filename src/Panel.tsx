@@ -1,0 +1,175 @@
+import { useEffect, useState } from "react";
+import {
+  fmtDate, fmtRange, gearName, saveKit, stockName, updateFrame, updateRoll,
+  type Asset, type Kit, type RollItem,
+} from "./api";
+
+type Props = {
+  roll: RollItem | null;
+  frame: Asset | null;
+  kit: Kit;
+  onKit: (k: Kit) => void;
+  onChanged: () => Promise<void>;
+  onError: (e: string) => void;
+};
+
+/** Right panel: the selected frame, else the roll being viewed. */
+export default function Panel(p: Props) {
+  if (p.frame && p.frame.rollId) return <FramePanel {...p} frame={p.frame} />;
+  if (p.frame) return <DigitalPanel a={p.frame} />;
+  if (p.roll) return <RollPanel {...p} roll={p.roll} />;
+  return <aside className="panel muted small">Select a photo or a roll.</aside>;
+}
+
+/** A text field that saves on blur or Enter, and only if it changed. */
+function Field(p: {
+  label: string; value: string; onSave: (v: string) => void; placeholder?: string; list?: string;
+  mono?: boolean; hint?: React.ReactNode; multiline?: boolean;
+}) {
+  const [v, setV] = useState(p.value);
+  useEffect(() => setV(p.value), [p.value]);
+  const save = () => { if (v.trim() !== p.value) p.onSave(v.trim()); };
+  const common = {
+    value: v, placeholder: p.placeholder, className: p.mono ? "mono" : undefined,
+    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setV(e.target.value),
+    onBlur: save,
+  };
+  return (
+    <label className="field">
+      <span className="flabel">{p.label}{p.hint && <span className="hint">{p.hint}</span>}</span>
+      {p.multiline
+        ? <textarea rows={3} {...common} />
+        : <input list={p.list} {...common} onKeyDown={(e) => {
+            if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+            if (e.key === "Escape") { setV(p.value); setTimeout(() => (e.target as HTMLInputElement).blur()); }
+          }} />}
+    </label>
+  );
+}
+
+function KitLists({ kit }: { kit: Kit }) {
+  return (
+    <>
+      <datalist id="kit-stocks">{kit.stocks.map((s, i) => <option key={i} value={stockName(s)} />)}</datalist>
+      <datalist id="kit-cameras">{kit.cameras.map((g, i) => <option key={i} value={gearName(g)} />)}</datalist>
+      <datalist id="kit-lenses">{kit.lenses.map((g, i) => <option key={i} value={gearName(g)} />)}</datalist>
+      <datalist id="formats">{["35mm", "Half frame", "120", "220", "4×5", "Instant"].map((f) => <option key={f} value={f} />)}</datalist>
+    </>
+  );
+}
+
+/** Anything typed into a picker that isn't in the kit yet is added to it. */
+function remember(kit: Kit, field: "stock" | "camera" | "lens", value: string): Kit | null {
+  if (!value) return null;
+  if (field === "stock") {
+    return kit.stocks.some((s) => stockName(s) === value) ? null
+      : { ...kit, stocks: [...kit.stocks, { maker: "", name: value, kind: "", iso: 0 }] };
+  }
+  const key = field === "camera" ? "cameras" : "lenses";
+  return kit[key].some((g) => gearName(g) === value) ? null
+    : { ...kit, [key]: [...kit[key], { maker: "", model: value, nickname: "" }] };
+}
+
+function RollPanel(p: Props & { roll: RollItem }) {
+  const { roll, kit } = p;
+  const save = (patch: Partial<RollItem>) =>
+    updateRoll({ ...roll, ...patch }).then(p.onChanged).catch((e) => p.onError(String(e)));
+  const pick = (field: "stock" | "camera" | "lens") => (v: string) => {
+    const patch: Partial<RollItem> = { [field]: v };
+    const stock = field === "stock" && kit.stocks.find((s) => stockName(s) === v);
+    if (stock && stock.iso && roll.iso == null) patch.iso = stock.iso; // box speed unless already rated
+    save(patch);
+    const k = remember(kit, field, v);
+    if (k) saveKit(k).then(() => p.onKit(k)).catch((e) => p.onError(String(e)));
+  };
+  const date = "2026, 2026-08 or 2026-08-14";
+  return (
+    <aside className="panel">
+      <KitLists kit={kit} />
+      <div className="phead">
+        <span className="small muted">Roll · {roll.count} frames</span>
+        <span className="mono small muted" title={roll.folder}>{roll.folder.split("/").pop()}</span>
+      </div>
+      <Field label="Name" value={roll.name} mono onSave={(name) => save({ name: name || roll.name })} />
+      <Field label="Film stock" value={roll.stock} list="kit-stocks" placeholder="Kodak Portra 400" onSave={pick("stock")} />
+      <div className="pair">
+        <Field label="Format" value={roll.format} list="formats" placeholder="35mm" onSave={(format) => save({ format })} />
+        <Field label="Rated ISO" value={roll.iso?.toString() ?? ""} mono placeholder="400"
+          onSave={(v) => save({ iso: v ? Math.max(1, parseInt(v) || 0) || null : null })} />
+      </div>
+      <label className="field">
+        <span className="flabel">Push / pull</span>
+        <select value={roll.push} onChange={(e) => save({ push: +e.target.value })}>
+          {[-2, -1, 0, 1, 2, 3].map((n) => <option key={n} value={n}>{n === 0 ? "Box speed" : `${n > 0 ? "Push +" : "Pull "}${n}`}</option>)}
+        </select>
+      </label>
+      <Field label="Camera" value={roll.camera} list="kit-cameras" onSave={pick("camera")} />
+      <Field label="Lens" value={roll.lens} list="kit-lenses" onSave={pick("lens")} />
+      <div className="pair">
+        <Field label="Shot from" value={roll.shotFrom} mono placeholder={date} onSave={(shotFrom) => save({ shotFrom })} />
+        <Field label="to" value={roll.shotTo} mono placeholder="optional" onSave={(shotTo) => save({ shotTo })} />
+      </div>
+      <Field label="Lab" value={roll.lab} onSave={(lab) => save({ lab })} />
+      <div className="pair">
+        <Field label="Developed" value={roll.developed} mono placeholder={date} onSave={(developed) => save({ developed })} />
+        <Field label="Scanned" value={roll.scanned} mono placeholder={date} onSave={(scanned) => save({ scanned })} />
+      </div>
+      <Field label="Notes" value={roll.notes} multiline onSave={(notes) => save({ notes })} />
+      {roll.labInfo && (
+        <div className="field">
+          <span className="flabel">Lab info</span>
+          <pre className="mono labinfo">{roll.labInfo}</pre>
+        </div>
+      )}
+    </aside>
+  );
+}
+
+function FramePanel(p: Props & { frame: Asset }) {
+  const { frame: a, roll } = p;
+  const save = (shotDate: string | null, camera: string | null, lens: string | null) =>
+    updateFrame(a.id, shotDate ?? "", camera ?? "", lens ?? "").then(p.onChanged).catch((e) => p.onError(String(e)));
+  const cur = [a.setShotDate, a.setCamera, a.setLens] as const;
+  const hint = (own: string | null, clear: () => void) =>
+    own ? <>this frame <button className="link clear" title="Use the roll's value" onClick={clear}>×</button></> : "from roll";
+  return (
+    <aside className="panel">
+      <KitLists kit={p.kit} />
+      <div className="phead">
+        <strong>Frame {a.frameNo ?? "?"}{roll ? ` of ${roll.count}` : ""}</strong>
+        <span className="mono small muted">{a.originalFilename}</span>
+      </div>
+      <Field label="Shot" value={a.setShotDate ?? ""} mono
+        placeholder={roll?.shotFrom ? fmtRange(roll.shotFrom, roll.shotTo) : "2026-08-14 or 2026-08-14T10:30"}
+        hint={hint(a.setShotDate, () => save(null, cur[1], cur[2]))}
+        onSave={(v) => save(v, cur[1], cur[2])} />
+      <Field label="Camera" value={a.setCamera ?? ""} list="kit-cameras" placeholder={roll?.camera}
+        hint={hint(a.setCamera, () => save(cur[0], null, cur[2]))}
+        onSave={(v) => save(cur[0], v, cur[2])} />
+      <Field label="Lens" value={a.setLens ?? ""} list="kit-lenses" placeholder={roll?.lens}
+        hint={hint(a.setLens, () => save(cur[0], cur[1], null))}
+        onSave={(v) => save(cur[0], cur[1], v)} />
+      <dl className="facts">
+        <dt>Film stock</dt><dd>{roll?.stock || "—"} <span className="hint">from roll</span></dd>
+        <dt>Format</dt><dd>{roll?.format || "—"} <span className="hint">from roll</span></dd>
+        <dt>Roll</dt><dd className="mono">{roll?.name}</dd>
+      </dl>
+    </aside>
+  );
+}
+
+function DigitalPanel({ a }: { a: Asset }) {
+  return (
+    <aside className="panel">
+      <div className="phead">
+        <strong className="mono">{a.originalFilename}</strong>
+        <span className="small muted">{a.width && `${a.width} × ${a.height}`}</span>
+      </div>
+      <dl className="facts">
+        <dt>Shot</dt><dd>{a.capturedAt ? `${fmtDate(a.capturedAt)} ${a.capturedAt.slice(11, 16)}` : "Unknown"} <span className="hint">EXIF</span></dd>
+        <dt>Camera</dt><dd>{a.camera || "—"}</dd>
+        <dt>Lens</dt><dd>{a.lens || "—"}</dd>
+      </dl>
+    </aside>
+  );
+}
