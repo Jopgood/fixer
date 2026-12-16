@@ -16,6 +16,13 @@ pub struct Sidecar {
     pub original_filename: String,
     pub imported_at: String,
     pub favorite: bool,
+    /// Film only: the roll this frame belongs to (`.fixer/rolls/<id>.json`).
+    pub roll_id: String,
+    pub frame_number: Option<u32>,
+    /// Per-frame overrides; empty means "inherit" (from the roll, or EXIF for digital).
+    pub shot_date: String,
+    pub camera: String,
+    pub lens: String,
 }
 
 pub fn path_for(photo: &Path) -> PathBuf {
@@ -42,7 +49,24 @@ pub fn read(photo: &Path) -> Res<Option<Sidecar>> {
         original_filename: s("OriginalFilename"),
         imported_at: s("ImportedAt"),
         favorite: meta.property_bool(NS, "Favorite").is_some_and(|v| v.value),
+        roll_id: s("RollID"),
+        frame_number: meta.property_i32(NS, "FrameNumber").and_then(|v| u32::try_from(v.value).ok()),
+        shot_date: s("ShotDate"),
+        camera: s("Camera"),
+        lens: s("Lens"),
     }))
+}
+
+/// The sidecar, or a fresh one for a photo added outside Fixer (nothing is written).
+pub fn read_or_new(photo: &Path) -> Res<Sidecar> {
+    Ok(match read(photo)? {
+        Some(sc) => sc,
+        None => Sidecar {
+            hash: crate::import::hash_file(photo)?,
+            original_filename: photo.file_name().unwrap().to_string_lossy().into_owned(),
+            ..Default::default()
+        },
+    })
 }
 
 pub fn write(photo: &Path, sc: &Sidecar) -> Res<()> {
@@ -59,12 +83,22 @@ pub fn write(photo: &Path, sc: &Sidecar) -> Res<()> {
     set(&mut meta, "OriginalFilename", &sc.original_filename)?;
     set(&mut meta, "ImportedAt", &sc.imported_at)?;
     meta.set_property_bool(NS, "Favorite", &XmpValue::new(sc.favorite)).map_err(err)?;
+    // Optional fields are left out of the file entirely when empty.
+    for (name, v) in
+        [("RollID", &sc.roll_id), ("ShotDate", &sc.shot_date), ("Camera", &sc.camera), ("Lens", &sc.lens)]
+    {
+        if v.is_empty() {
+            meta.delete_property(NS, name).map_err(err)?;
+        } else {
+            set(&mut meta, name, v)?;
+        }
+    }
+    match sc.frame_number {
+        Some(n) => meta.set_property_i32(NS, "FrameNumber", &XmpValue::new(n as i32)).map_err(err)?,
+        None => meta.delete_property(NS, "FrameNumber").map_err(err)?,
+    }
     let xml = meta.to_string_with_options(ToStringOptions::default()).map_err(err)?;
-
-    // Write beside it then swap in, so a crash never leaves a half-written sidecar.
-    let tmp = path.with_file_name(format!(".{}.fixer-tmp", path.file_name().unwrap().to_string_lossy()));
-    fs::write(&tmp, xml).map_err(err)?;
-    fs::rename(&tmp, &path).map_err(err)
+    crate::vault::write_atomic(&path, xml.as_bytes())
 }
 
 #[cfg(test)]
@@ -92,16 +126,32 @@ mod tests {
             original_filename: "DSC_4812.ARW".into(),
             imported_at: "2026-12-16T14:02:11Z".into(),
             favorite: true,
+            ..Default::default()
         };
         write(&photo, &sc).unwrap();
         assert_eq!(read(&photo).unwrap(), Some(sc.clone()));
 
         sc.favorite = false;
         write(&photo, &sc).unwrap();
+        assert_eq!(read(&photo).unwrap(), Some(sc.clone()));
+
+        // Film fields round-trip, and clearing them removes them from the file.
+        sc.roll_id = "7f3c".into();
+        sc.frame_number = Some(12);
+        sc.shot_date = "2026-08-14".into();
+        sc.lens = "Nikkor 105mm f/2.5".into();
+        write(&photo, &sc).unwrap();
+        assert_eq!(read(&photo).unwrap(), Some(sc.clone()));
+        sc.roll_id.clear();
+        sc.frame_number = None;
+        sc.shot_date.clear();
+        sc.lens.clear();
+        write(&photo, &sc).unwrap();
         assert_eq!(read(&photo).unwrap(), Some(sc));
 
         let xml = fs::read_to_string(path_for(&photo)).unwrap();
         assert!(xml.contains("xmp:Rating=\"4\"") || xml.contains("<xmp:Rating>4</xmp:Rating>"), "{xml}");
+        assert!(!xml.contains("RollID") && !xml.contains("FrameNumber"), "{xml}");
         assert!(!dir.path().join(".DSC_4812.ARW.xmp.fixer-tmp").exists());
     }
 }

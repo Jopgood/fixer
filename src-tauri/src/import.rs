@@ -4,7 +4,7 @@
 use crate::index::{Index, Row, rel_path};
 use crate::sidecar::{self, Sidecar};
 use crate::vault::{self, Kind};
-use crate::{Res, err, media};
+use crate::{Res, err, media, roll};
 use serde::Serialize;
 use std::collections::HashSet;
 use std::fs;
@@ -19,6 +19,8 @@ pub struct Report {
     pub duplicates: usize,
     pub videos: usize,
     pub other: usize,
+    /// Lab folders that became draft rolls.
+    pub rolls: usize,
     pub failed: Vec<String>,
 }
 
@@ -85,6 +87,13 @@ pub fn import(
     report.folder = Some(rel_path(&v, &dir));
     let imported_at = chrono::Utc::now().format("%Y-%m-%dT%H:%M:%SZ").to_string();
 
+    // Lab folders (`00022673/`) among the new photos become draft rolls once copied.
+    let lab_folders: std::collections::BTreeSet<PathBuf> = new
+        .iter()
+        .map(|(f, _, _)| f.parent().unwrap().to_path_buf())
+        .filter(|p| p.file_name().is_some_and(|n| roll::is_lab_folder(&n.to_string_lossy())))
+        .collect();
+
     // Pass 2: copy, verify, sidecar, thumbnail, index.
     let done = total - new.len();
     for (i, (f, hash, info)) in new.into_iter().enumerate() {
@@ -98,25 +107,45 @@ pub fn import(
                     hash: hash.clone(),
                     original_filename: original_filename.clone(),
                     imported_at: imported_at.clone(),
-                    favorite: false,
+                    ..Default::default()
                 },
             )?;
             index.ensure_thumb(&dest, &hash);
-            index.upsert(&Row {
-                path: rel_path(&v, &dest),
-                hash,
-                original_filename,
-                imported_at: imported_at.clone(),
-                favorite: false,
-                info,
-            })
+            let sc =
+                Sidecar { hash, original_filename, imported_at: imported_at.clone(), ..Default::default() };
+            index.upsert(&Row::new(rel_path(&v, &dest), sc, info, None))
         });
         match res {
             Ok(()) => report.imported += 1,
             Err(e) => report.failed.push(format!("{}: {e}", f.display())),
         }
     }
+    for src in lab_folders {
+        let folder = rel_path(&v, &dir.join(src.strip_prefix(&s).unwrap()));
+        let name = src.file_name().unwrap().to_string_lossy().into_owned();
+        match roll::make(&v, index, &folder, &name, lab_info(&src)) {
+            Ok(_) => report.rolls += 1,
+            Err(e) => report.failed.push(format!("{folder}: {e}")),
+        }
+    }
     Ok(report)
+}
+
+/// The text of a lab's `.txt` files (e.g. `Info_HD.txt`), kept on the roll as delivered.
+fn lab_info(folder: &Path) -> String {
+    let mut txts: Vec<PathBuf> = fs::read_dir(folder)
+        .into_iter()
+        .flatten()
+        .filter_map(|e| Some(e.ok()?.path()))
+        .filter(|p| p.extension().is_some_and(|x| x.eq_ignore_ascii_case("txt")))
+        .collect();
+    txts.sort();
+    txts.iter()
+        .filter_map(|p| {
+            Some(format!("{}\n{}", p.file_name()?.to_string_lossy(), fs::read_to_string(p).ok()?))
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 /// `base/name`, or `base/name 2`, `base/name 3`… if taken. Existing folders are never reused.
@@ -260,5 +289,86 @@ mod tests {
             let n = f.to_string_lossy();
             assert!(n.ends_with(".jpg") || n.ends_with(".jpg.xmp"), "{n}");
         }
+    }
+
+    #[test]
+    fn lab_folders_become_rolls_and_survive_a_rebuild() {
+        let tmp = tempfile::tempdir().unwrap();
+        let vault = tmp.path().join("Vault");
+        crate::vault::create(&vault).unwrap();
+        let idx = tmp.path().join("index");
+        let index = Index::open(&idx).unwrap();
+        let lab = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/lab");
+
+        let r = import(&vault, &index, &lab, |_, _| {}).unwrap();
+        assert_eq!((r.imported, r.other, r.rolls), (3, 1, 1), "{r:?}");
+        assert!(r.failed.is_empty(), "{r:?}");
+
+        let rolls = roll::load_all(&vault).unwrap();
+        let mut roll = rolls.values().next().unwrap().clone();
+        assert_eq!(roll.name, "00022673");
+        assert_eq!(roll.folder, format!("{}/00022673", r.folder.unwrap()));
+        assert_eq!(roll.scanned, "2026-12-02");
+        assert!(roll.lab_info.contains("Info_HD.txt") && roll.lab_info.contains("Order 00022673"));
+        assert!(roll.stock.is_empty(), "a new roll is a draft");
+
+        let assets = index.list().unwrap();
+        let frames: Vec<_> = assets.iter().map(|a| (a.frame_no, a.date_source.as_str())).collect();
+        // The scans' EXIF dates are scan dates, so the shot date is unknown until the roll says.
+        assert_eq!(frames, [(Some(1), "unknown"), (Some(2), "unknown"), (Some(3), "unknown")]);
+        assert!(assets.iter().all(|a| a.roll_id.as_deref() == Some(roll.id.as_str())));
+
+        // Fill the roll in and override one frame, the way the app does: files first.
+        roll.stock = "Kodak Portra 400".into();
+        roll.shot_from = "2026-08".into();
+        roll::save(&vault, &roll).unwrap();
+        let two = vault.join(&assets[1].path);
+        let mut sc = sidecar::read(&two).unwrap().unwrap();
+        sc.shot_date = "2026-08-14".into();
+        sidecar::write(&two, &sc).unwrap();
+        drop(index);
+
+        fs::remove_dir_all(&idx).unwrap();
+        let mut index = Index::open(&idx).unwrap();
+        assert!(index.stale);
+        assert_eq!(index.rebuild(&vault).unwrap(), 3);
+        let got: Vec<_> = index
+            .list()
+            .unwrap()
+            .into_iter()
+            .map(|a| (a.frame_no, a.shot_date, a.date_source, a.set_shot_date))
+            .collect();
+        let d = |s: &str| Some(s.to_string());
+        assert_eq!(
+            got,
+            [
+                (Some(1), d("2026-08"), "roll".into(), None),
+                (Some(3), d("2026-08"), "roll".into(), None),
+                (Some(2), d("2026-08-14"), "frame".into(), d("2026-08-14")),
+            ]
+        );
+    }
+
+    #[test]
+    fn any_folder_can_be_marked_as_a_roll() {
+        let (_tmp, vault, source, idx) = setup();
+        let index = Index::open(&idx).unwrap();
+        let r = import(&vault, &index, &source, |_, _| {}).unwrap();
+        assert_eq!(r.rolls, 0, "Press night is not a lab folder");
+        let folder = r.folder.unwrap();
+
+        let roll = roll::make(&vault, &index, &folder, "Press night", String::new()).unwrap();
+        // a-copy.jpg (a.jpg's twin, imported first) and b.jpg don't carry the roll's name, so they're numbered in name order.
+        let mut frames: Vec<_> = index
+            .list()
+            .unwrap()
+            .into_iter()
+            .filter(|a| a.roll_id.as_deref() == Some(roll.id.as_str()))
+            .map(|a| (a.original_filename, a.frame_no))
+            .collect();
+        frames.sort();
+        assert_eq!(frames, [("a-copy.jpg".into(), Some(1)), ("b.jpg".into(), Some(2))]);
+        // Only photos directly in the folder; and a folder can't be made a roll twice.
+        assert!(roll::make(&vault, &index, &folder, "again", String::new()).is_err());
     }
 }

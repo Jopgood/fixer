@@ -45,3 +45,9 @@ jpeg("source/roll/c.jpg", 32, 32, (40, 40, 60))
 open("source/a-copy.jpg", "wb").write(open("source/a.jpg", "rb").read())
 open("source/clip.mov", "wb").write(b"not really a video")
 open("source/notes.txt", "w").write("lab notes\n")
+
+# A made-up lab delivery: order-number folder, frame-numbered scans dated by the scanner.
+os.makedirs("lab/00022673", exist_ok=True)
+for i, rgb in enumerate([(200, 150, 120), (120, 150, 200), (150, 200, 120)], 1):
+    jpeg(f"lab/00022673/00022673{i:04}.jpg", 48, 32, rgb, ("Test", "Lab Scanner", f"2026:12:0{i + 1} 10:00:00", ""))
+open("lab/00022673/Info_HD.txt", "w").write("Order 00022673\nScan: HD\nMade up for tests\n")

@@ -1,6 +1,8 @@
 mod import;
 mod index;
+mod kit;
 mod media;
+mod roll;
 mod sidecar;
 mod vault;
 
@@ -58,7 +60,11 @@ fn session(state: &State<Current>) -> Res<Session> {
 
 fn start(app: &AppHandle, state: &State<Current>, v: vault::Vault) -> Res<vault::Vault> {
     let index_dir = app_dir(app)?.join(&v.id);
-    index::Index::open(&index_dir)?;
+    let mut index = index::Index::open(&index_dir)?;
+    if index.stale {
+        // ponytail: rebuilds on the main thread; move to a background task if big vaults stall here.
+        index.rebuild(&v.path)?;
+    }
     remember_vault(app, &v.path)?;
     *state.lock().unwrap() = Some(Session { vault: v.clone(), index_dir });
     Ok(v)
@@ -120,14 +126,7 @@ async fn toggle_favorite(state: State<'_, Current>, id: i64) -> Res<bool> {
     let s = session(&state)?;
     let index = index::Index::open(&s.index_dir)?;
     let photo = s.vault.path.join(index.path_of(id)?);
-    let mut sc = match sidecar::read(&photo)? {
-        Some(sc) => sc,
-        None => sidecar::Sidecar {
-            hash: import::hash_file(&photo)?,
-            original_filename: photo.file_name().unwrap().to_string_lossy().into_owned(),
-            ..Default::default()
-        },
-    };
+    let mut sc = sidecar::read_or_new(&photo)?;
     sc.favorite = !sc.favorite;
     sidecar::write(&photo, &sc)?;
     index.set_favorite(id, sc.favorite)?;

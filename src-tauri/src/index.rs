@@ -1,25 +1,39 @@
 //! The local SQLite index and thumbnails for one vault on this Mac. Lives outside the
 //! vault and can always be rebuilt from it.
 
-use crate::{Res, err, media, sidecar, vault};
+use crate::roll::{self, Roll};
+use crate::sidecar::{self, Sidecar};
+use crate::{Res, err, media, vault};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+
+/// Bump when the tables change: an older index is dropped and rebuilt from the vault.
+const SCHEMA: i32 = 2;
 
 pub struct Index {
     conn: Connection,
     dir: PathBuf,
+    /// True when the index was just created or its schema was out of date: rebuild it.
+    pub stale: bool,
 }
 
-#[derive(Debug, Clone, Default)]
+/// One photo as the index stores it.
 pub struct Row {
     /// Relative to the vault, `/`-separated.
     pub path: String,
-    pub hash: String,
-    pub original_filename: String,
-    pub imported_at: String,
-    pub favorite: bool,
+    pub sc: Sidecar,
     pub info: media::Info,
+    pub shot_date: Option<String>,
+    pub date_source: &'static str,
+}
+
+impl Row {
+    pub fn new(path: String, sc: Sidecar, info: media::Info, roll: Option<&Roll>) -> Row {
+        let (shot_date, date_source) = roll::shot_date(&sc, roll, info.captured_at.as_deref());
+        Row { path, sc, info, shot_date, date_source }
+    }
 }
 
 #[derive(Serialize, Debug)]
@@ -30,37 +44,68 @@ pub struct Asset {
     pub original_filename: String,
     pub thumb: Option<String>,
     pub favorite: bool,
+    /// From EXIF.
     pub captured_at: Option<String>,
     pub camera: Option<String>,
     pub lens: Option<String>,
     pub width: Option<i64>,
     pub height: Option<i64>,
+    pub roll_id: Option<String>,
+    pub frame_no: Option<i64>,
+    /// Effective shot date and where it came from (`frame`, `roll`, `exif`, `unknown`).
+    pub shot_date: Option<String>,
+    pub date_source: String,
+    /// What this frame overrides; `None` means it inherits.
+    pub set_shot_date: Option<String>,
+    pub set_camera: Option<String>,
+    pub set_lens: Option<String>,
+}
+
+fn opt(s: &str) -> Option<&str> {
+    (!s.is_empty()).then_some(s)
 }
 
 impl Index {
     pub fn open(dir: &Path) -> Res<Index> {
         std::fs::create_dir_all(dir.join("thumbs")).map_err(err)?;
         let conn = Connection::open(dir.join("index.sqlite")).map_err(err)?;
-        conn.execute_batch(
-            "PRAGMA journal_mode = WAL;
-             PRAGMA busy_timeout = 5000;
-             CREATE TABLE IF NOT EXISTS assets (
-               id INTEGER PRIMARY KEY,
-               path TEXT NOT NULL UNIQUE,
-               hash TEXT NOT NULL,
-               original_filename TEXT NOT NULL,
-               imported_at TEXT NOT NULL,
-               favorite INTEGER NOT NULL DEFAULT 0,
-               width INTEGER, height INTEGER,
-               captured_at TEXT, camera TEXT, lens TEXT);
-             CREATE INDEX IF NOT EXISTS assets_hash ON assets(hash);",
-        )
-        .map_err(err)?;
-        Ok(Index { conn, dir: dir.to_path_buf() })
+        conn.execute_batch("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;").map_err(err)?;
+        let version: i32 = conn.pragma_query_value(None, "user_version", |r| r.get(0)).map_err(err)?;
+        let stale = version != SCHEMA;
+        if stale {
+            conn.execute_batch(&format!(
+                "DROP TABLE IF EXISTS assets;
+                 CREATE TABLE assets (
+                   id INTEGER PRIMARY KEY,
+                   path TEXT NOT NULL UNIQUE,
+                   hash TEXT NOT NULL,
+                   original_filename TEXT NOT NULL,
+                   imported_at TEXT NOT NULL,
+                   favorite INTEGER NOT NULL DEFAULT 0,
+                   width INTEGER, height INTEGER,
+                   captured_at TEXT, camera TEXT, lens TEXT,
+                   roll_id TEXT, frame_no INTEGER,
+                   shot_date TEXT, date_source TEXT NOT NULL,
+                   set_shot_date TEXT, set_camera TEXT, set_lens TEXT);
+                 CREATE INDEX assets_hash ON assets(hash);
+                 CREATE INDEX assets_roll ON assets(roll_id);
+                 PRAGMA user_version = {SCHEMA};"
+            ))
+            .map_err(err)?;
+        }
+        Ok(Index { conn, dir: dir.to_path_buf(), stale })
     }
 
     pub fn upsert(&self, r: &Row) -> Res<()> {
         upsert(&self.conn, r)
+    }
+
+    /// Re-read one photo's sidecar, EXIF and roll into the index.
+    pub fn reindex(&self, vault_root: &Path, photo: &Path) -> Res<()> {
+        let sc = sidecar::read_or_new(photo)?;
+        let roll = if sc.roll_id.is_empty() { None } else { roll::load(vault_root, &sc.roll_id)? };
+        let info = media::read(photo).unwrap_or_default();
+        self.upsert(&Row::new(rel_path(vault_root, photo), sc, info, roll.as_ref()))
     }
 
     pub fn has_hash(&self, hash: &str) -> Res<bool> {
@@ -82,13 +127,29 @@ impl Index {
             .map_err(err)
     }
 
+    pub fn roll_paths(&self, roll_id: &str) -> Res<Vec<String>> {
+        let mut stmt = self.conn.prepare("SELECT path FROM assets WHERE roll_id = ?1").map_err(err)?;
+        let rows = stmt.query_map([roll_id], |r| r.get(0)).map_err(err)?;
+        rows.collect::<Result<_, _>>().map_err(err)
+    }
+
+    pub fn roll_counts(&self) -> Res<HashMap<String, i64>> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT roll_id, COUNT(*) FROM assets WHERE roll_id IS NOT NULL GROUP BY roll_id")
+            .map_err(err)?;
+        let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).map_err(err)?;
+        rows.collect::<Result<_, _>>().map_err(err)
+    }
+
     pub fn list(&self) -> Res<Vec<Asset>> {
         let mut stmt = self
             .conn
             .prepare(
                 "SELECT id, path, original_filename, hash, favorite, captured_at, camera, lens,
-                        width, height
-                 FROM assets ORDER BY COALESCE(captured_at, imported_at), path",
+                        width, height, roll_id, frame_no, shot_date, date_source,
+                        set_shot_date, set_camera, set_lens
+                 FROM assets ORDER BY COALESCE(shot_date, imported_at), frame_no, path",
             )
             .map_err(err)?;
         let rows = stmt
@@ -106,6 +167,13 @@ impl Index {
                     lens: r.get(7)?,
                     width: r.get(8)?,
                     height: r.get(9)?,
+                    roll_id: r.get(10)?,
+                    frame_no: r.get(11)?,
+                    shot_date: r.get(12)?,
+                    date_source: r.get(13)?,
+                    set_shot_date: r.get(14)?,
+                    set_camera: r.get(15)?,
+                    set_lens: r.get(16)?,
                 })
             })
             .map_err(err)?;
@@ -132,27 +200,21 @@ impl Index {
         }
     }
 
-    /// Throw the index away and rebuild it from the vault's photos and sidecars.
+    /// Throw the index away and rebuild it from the vault's photos, sidecars and roll files.
     /// Writes nothing to the vault. Returns the number of photos indexed.
     pub fn rebuild(&mut self, vault_root: &Path) -> Res<usize> {
+        let rolls = roll::load_all(vault_root)?;
         let mut rows = Vec::new();
         for file in vault::walk(vault_root)? {
             if vault::kind(&file) != vault::Kind::Photo {
                 continue;
             }
-            let sc = sidecar::read(&file)?.unwrap_or_default();
             // A photo added outside Fixer has no sidecar yet: hash it, but leave the vault alone.
-            let hash = if sc.hash.is_empty() { crate::import::hash_file(&file)? } else { sc.hash };
-            self.ensure_thumb(&file, &hash);
-            let name = file.file_name().unwrap().to_string_lossy().into_owned();
-            rows.push(Row {
-                path: rel_path(vault_root, &file),
-                hash,
-                original_filename: if sc.original_filename.is_empty() { name } else { sc.original_filename },
-                imported_at: sc.imported_at,
-                favorite: sc.favorite,
-                info: media::read(&file).unwrap_or_default(),
-            });
+            let sc = sidecar::read_or_new(&file)?;
+            self.ensure_thumb(&file, &sc.hash);
+            let roll = rolls.get(&sc.roll_id);
+            let info = media::read(&file).unwrap_or_default();
+            rows.push(Row::new(rel_path(vault_root, &file), sc, info, roll));
         }
         let tx = self.conn.transaction().map_err(err)?;
         tx.execute("DELETE FROM assets", []).map_err(err)?;
@@ -160,29 +222,42 @@ impl Index {
             upsert(&tx, r)?;
         }
         tx.commit().map_err(err)?;
+        self.stale = false;
         Ok(rows.len())
     }
 }
 
 fn upsert(conn: &Connection, r: &Row) -> Res<()> {
+    let (sc, i) = (&r.sc, &r.info);
     conn.execute(
         "INSERT INTO assets (path, hash, original_filename, imported_at, favorite,
-                                 width, height, captured_at, camera, lens)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+                             width, height, captured_at, camera, lens,
+                             roll_id, frame_no, shot_date, date_source,
+                             set_shot_date, set_camera, set_lens)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)
              ON CONFLICT(path) DO UPDATE SET hash = ?2, original_filename = ?3,
                imported_at = ?4, favorite = ?5, width = ?6, height = ?7,
-               captured_at = ?8, camera = ?9, lens = ?10",
+               captured_at = ?8, camera = ?9, lens = ?10, roll_id = ?11, frame_no = ?12,
+               shot_date = ?13, date_source = ?14, set_shot_date = ?15, set_camera = ?16,
+               set_lens = ?17",
         params![
             r.path,
-            r.hash,
-            r.original_filename,
-            r.imported_at,
-            r.favorite,
-            r.info.width,
-            r.info.height,
-            r.info.captured_at,
-            r.info.camera,
-            r.info.lens
+            sc.hash,
+            sc.original_filename,
+            sc.imported_at,
+            sc.favorite,
+            i.width,
+            i.height,
+            i.captured_at,
+            i.camera,
+            i.lens,
+            opt(&sc.roll_id),
+            sc.frame_number,
+            r.shot_date,
+            r.date_source,
+            opt(&sc.shot_date),
+            opt(&sc.camera),
+            opt(&sc.lens),
         ],
     )
     .map(|_| ())

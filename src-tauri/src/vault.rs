@@ -92,3 +92,10 @@ pub fn walk(root: &Path) -> Res<Vec<PathBuf>> {
     out.sort();
     Ok(out)
 }
+
+/// Write beside the target then swap it in, so a crash never leaves a half-written file.
+pub fn write_atomic(path: &Path, bytes: &[u8]) -> Res<()> {
+    let tmp = path.with_file_name(format!(".{}.fixer-tmp", path.file_name().unwrap().to_string_lossy()));
+    fs::write(&tmp, bytes).map_err(err)?;
+    fs::rename(&tmp, path).map_err(err)
+}
