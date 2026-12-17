@@ -119,4 +119,15 @@ input::placeholder, textarea::placeholder { color: #6A6A70; }
 .filters select, .filters input { width: auto; height: 26px; padding: 0 8px; border: 1px solid var(--b2); border-radius: 6px; background: var(--panel); color: #D4D4D7; font-size: 12px; }
 .filters input { width: 104px; }
 
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+.present { position: fixed; inset: 0; z-index: 50; background: #000; cursor: none; }
+.present.awake { cursor: default; }
+.present-photo { position: absolute; inset: 0; padding: 40px; display: flex; align-items: center; justify-content: center; animation: present-in 900ms ease both; }
+.present-photo img { width: 100%; height: 100%; object-fit: contain; }
+@keyframes present-in { from { opacity: 0; } }
+.present-bar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 8px; padding: 16px 24px; background: linear-gradient(transparent, rgba(0,0,0,.7)); opacity: 0; transition: opacity 300ms; }
+.present.awake .present-bar { opacity: 1; }
+.present-caption { display: flex; flex-direction: column; gap: 2px; }
+.present-caption .mono { font-size: 11px; color: var(--dim); }
+.present-bar button { height: 28px; padding: 0 12px; border: 1px solid var(--b2); border-radius: 6px; background: rgba(18,18,20,.8); color: var(--text); }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

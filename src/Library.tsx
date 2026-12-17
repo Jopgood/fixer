@@ -11,6 +11,7 @@ import Icon, { type IconName } from "./Icon";
 import Panel from "./Panel";
 import KitScreen from "./Kit";
 import Loupe from "./Loupe";
+import Present from "./Present";
 import FilterBar, { applyFilter, NO_FILTER, type Filter } from "./Filters";
 import Commands, { type Command } from "./Commands";
 
@@ -55,6 +56,7 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loupe, setLoupe] = useState(false);
+  const [present, setPresent] = useState<{ list: Asset[]; start: number } | null>(null);
   const [cmdk, setCmdk] = useState<string | null>(null); // open, with this starting query
   const [width, setWidth] = useState(0);
   const [headH, setHeadH] = useState(0);
@@ -150,8 +152,16 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
   const focus = (id: string) => setTimeout(() => document.getElementById(id)?.focus());
 
   // Handlers read latest state via a ref so the key listener is registered once.
-  const live = useRef({ assets, selected, cols, busy, doRebuild, toggleFav, edit, loupe, ids, toggleFilter: () => {} });
-  live.current = { assets, selected, cols, busy, doRebuild, toggleFav, edit, loupe, ids, toggleFilter: () => setFilter((f) => (f ? null : NO_FILTER)) };
+  // Present shows what's on screen: its favourites, or all of it if none are favourites.
+  const startPresent = () => {
+    const favs = assets.filter((a) => a.favorite);
+    const list = favs.length ? favs : assets;
+    if (!list.length) return;
+    const at = sel ? list.findIndex((a) => a.id === sel.id) : -1;
+    setPresent({ list, start: Math.max(0, at) });
+  };
+  const live = useRef({ assets, selected, cols, busy, doRebuild, toggleFav, edit, loupe, ids, toggleFilter: () => {}, startPresent: () => {} });
+  live.current = { assets, selected, cols, busy, doRebuild, toggleFav, edit, loupe, ids, toggleFilter: () => setFilter((f) => (f ? null : NO_FILTER)), startPresent };
 
   useEffect(() => {
     const un = listen("select-all", () => {
@@ -170,6 +180,7 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
       const { assets, selected, busy, doRebuild, loupe, ids } = live.current;
       const cols = loupe ? 1 : live.current.cols; // in the loupe, up and down move like left and right
       if (e.metaKey && e.key.toLowerCase() === "k") { e.preventDefault(); setCmdk(""); return; }
+      if (e.metaKey && e.key.toLowerCase() === "p") { e.preventDefault(); live.current.startPresent(); return; }
       if (e.metaKey && e.shiftKey && e.key.toLowerCase() === "r") {
         e.preventDefault(); if (!busy) doRebuild(); return;
       }
@@ -267,6 +278,7 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
       })),
       { label: "Add to a new collection…", run: () => newCollection(ids) },
     ] : []),
+    ...(assets.length ? [{ label: "Present", keys: "⌘P", run: startPresent }] : []),
     { label: filter ? "Hide filters" : "Filter…", keys: "⇧F", run: toggleFilter },
     { label: "Import folder…", run: doImport },
     { label: "New collection", run: () => newCollection([]) },
@@ -339,6 +351,7 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
             </div>
           )}
           {loupe && sel && <Loupe a={sel} />}
+          {present && <Present {...present} onClose={() => setPresent(null)} />}
           <div className="scroll" ref={scrollRef} hidden={loupe && !!sel}>
             <header className="head" ref={headRef}>
               <h1>{title}</h1>
