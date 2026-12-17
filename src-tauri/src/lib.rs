@@ -212,7 +212,7 @@ async fn review_suggestions(
 }
 
 /// ` Places | Boston ` → `Places|Boston`.
-fn tag_path(t: &str) -> String {
+pub(crate) fn tag_path(t: &str) -> String {
     t.split('|').map(str::trim).filter(|p| !p.is_empty()).collect::<Vec<_>>().join("|")
 }
 
