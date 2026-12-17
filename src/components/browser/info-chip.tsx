@@ -3,7 +3,6 @@ import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
-/** A fact about a roll or collection, under its title: `Portra 400`, `35mm`. */
 export function InfoChip({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <Badge

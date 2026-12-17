@@ -96,7 +96,6 @@ fn every_command_answers_the_page() {
     assert_eq!(page.ok("recent_vaults", json!({})), json!([vault_path]));
     assert_eq!(page.ok("open_vault", json!({ "path": vault_path }))["id"], vault["id"]);
 
-    // Import.
     let source = crate::library::test_support::copy_fixture("source", &tmp.path().join("Press night"));
     let report = page.ok("import_folder", json!({ "source": source }));
     assert_eq!(keys(&report), set(&["folder", "imported", "duplicates", "videos", "other", "failed"]));
@@ -136,7 +135,9 @@ fn every_command_answers_the_page() {
     let id = asset["id"].as_i64().unwrap();
     let ids: Vec<i64> = assets.as_array().unwrap().iter().map(|a| a["id"].as_i64().unwrap()).collect();
 
-    // Edits, as `Edit` in assets.ts: `{ kind, value }` with camelCase kinds.
+    // Edits, as `Edit` in assets.ts: `{ kind, value }` with camelCase kinds. Each returns the
+    // photos as they now are, which the page puts straight into its cache.
+    let mut edited = Value::Null;
     for edit in [
         json!({ "kind": "rating", "value": 4 }),
         json!({ "kind": "favorite", "value": true }),
@@ -144,16 +145,17 @@ fn every_command_answers_the_page() {
         json!({ "kind": "addTags", "value": ["Stage", "Places|Leeds"] }),
         json!({ "kind": "addToCollection", "value": "c1" }),
     ] {
-        assert_eq!(page.ok("edit_assets", json!({ "ids": [id], "edit": edit })), Value::Null);
+        edited = page.ok("edit_assets", json!({ "ids": [id], "edit": edit }))[0].take();
     }
-    let edited = page.ok("list_assets", json!({}));
-    let edited = edited.as_array().unwrap().iter().find(|a| a["id"] == id).unwrap();
+    assert_eq!(keys(&edited), keys(asset));
     assert_eq!(
         (&edited["rating"], &edited["favorite"], &edited["title"]),
         (&json!(4), &json!(true), &json!("Curtain call"))
     );
     assert_eq!(edited["tags"], json!(["Stage", "Places|Leeds"]));
     assert_eq!(edited["collections"], json!(["c1"]));
+    let listed = page.ok("list_assets", json!({}));
+    assert_eq!(listed.as_array().unwrap().iter().find(|a| a["id"] == id), Some(&edited));
 
     // Frames: the page spreads the frame, so `shotDate` arrives camelCase.
     let frame = json!({ "id": id, "shotDate": "2026-10-19", "camera": " Nikon FM2 ", "lens": "" });
@@ -166,10 +168,11 @@ fn every_command_answers_the_page() {
         page.err("update_frame", json!({ "id": id, "shotDate": "19/10/2026", "camera": "", "lens": "" }));
     assert!(bad.contains("19/10/2026"), "{bad}");
 
-    page.ok("review_suggestions", json!({ "ids": ids, "accept": true, "kind": null, "value": null }));
+    let reviewed =
+        page.ok("review_suggestions", json!({ "ids": ids, "accept": true, "kind": null, "value": null }));
+    assert_eq!(reviewed.as_array().unwrap().len(), ids.len());
     page.ok("review_suggestions", json!({ "ids": ids, "accept": false, "kind": "tag", "value": "Stage" }));
 
-    // Rolls.
     assert_eq!(page.ok("mark_folder_as_roll", json!({ "folder": folder })), 2);
     let rolls = page.ok("list_rolls", json!({}));
     let mut roll_keys = set(ROLL_KEYS);
@@ -185,14 +188,12 @@ fn every_command_answers_the_page() {
     roll["shotFrom"] = json!("October");
     assert!(page.err("update_roll", json!({ "roll": roll })).contains("October"));
 
-    // Collections.
     let saved =
         page.ok("save_collection", json!({ "collection": { "id": "", "name": " Press ", "kind": "event" } }));
     assert_eq!(keys(&saved), set(&["id", "name", "kind", "from", "to", "place"]));
     assert_eq!(saved["name"], "Press");
     assert_eq!(page.ok("list_collections", json!({})), json!([saved]));
 
-    // Kit.
     let kit = page.ok("get_kit", json!({}));
     assert_eq!(keys(&kit), set(&["stocks", "cameras", "lenses"]));
     assert_eq!(keys(&kit["stocks"][0]), set(&["maker", "name", "kind", "iso"]));

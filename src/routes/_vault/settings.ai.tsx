@@ -12,7 +12,6 @@ export const Route = createFileRoute("/_vault/settings/ai")({
   component: AiSettingsPage,
 });
 
-/** AI settings for this vault on this Mac. Off until the person turns it on. */
 function AiSettingsPage() {
   const settings = useAiSettings();
   const saveSettings = useSaveAiSettings();

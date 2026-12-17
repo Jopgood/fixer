@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 
-import { FilterSelect } from "@/components/browser/filter-select";
+import { OptionSelect } from "@/components/option-select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useUpdateBrowseSearch } from "@/hooks/use-browse-search";
@@ -19,7 +19,11 @@ const RATING_OPTIONS = [1, 2, 3, 4, 5].map((n) => ({
   label: `${"★".repeat(n)}${n < 5 ? " or more" : ""}`,
 }));
 
-/** ⇧F: narrow the view by stock, camera, collection, tag, rating and dates. */
+const DATE_FIELDS = [
+  { key: "from", label: "From date", placeholder: "From 2026-08" },
+  { key: "to", label: "To date", placeholder: "to 2026-09" },
+] as const;
+
 export function FilterBar({ filter }: { filter: Filter }) {
   const { inView } = useViewAssets();
   const rollsById = useRollsById();
@@ -28,39 +32,38 @@ export function FilterBar({ filter }: { filter: Filter }) {
   const options = useMemo(() => filterOptions(inView, rollsById), [inView, rollsById]);
 
   const set = (patch: Partial<Filter>) => void updateSearch({ filter: compactFilter({ ...filter, ...patch }) });
-  const dateClass = (value: string) => cn("w-26 bg-panel font-mono dark:bg-panel", value && "border-primary");
+  // Moss-edged while it's narrowing the grid.
+  const narrowing = (value: string | number) => cn("bg-panel", Boolean(value) && "border-primary");
 
   return (
     <div className="flex flex-wrap items-center gap-1.5 border-b px-5 py-2.5">
-      <FilterSelect anyLabel="Any stock" value={filter.stock} options={asOptions(options.stocks)} onValueChange={(stock) => set({ stock })} />
-      <FilterSelect anyLabel="Any camera" value={filter.camera} options={asOptions(options.cameras)} onValueChange={(camera) => set({ camera })} />
-      <FilterSelect
-        anyLabel="Any collection"
+      <OptionSelect emptyLabel="Any stock" value={filter.stock} options={asOptions(options.stocks)} onValueChange={(stock) => set({ stock })} className={narrowing(filter.stock)} />
+      <OptionSelect emptyLabel="Any camera" value={filter.camera} options={asOptions(options.cameras)} onValueChange={(camera) => set({ camera })} className={narrowing(filter.camera)} />
+      <OptionSelect
+        emptyLabel="Any collection"
         value={filter.collection}
         options={collections.map((c) => ({ value: c.id, label: c.name }))}
         onValueChange={(collection) => set({ collection })}
+        className={narrowing(filter.collection)}
       />
-      <FilterSelect anyLabel="Any tag" value={filter.tag} options={asOptions(options.tags, tagLabel)} onValueChange={(tag) => set({ tag })} />
-      <FilterSelect
-        anyLabel="Any rating"
+      <OptionSelect emptyLabel="Any tag" value={filter.tag} options={asOptions(options.tags, tagLabel)} onValueChange={(tag) => set({ tag })} className={narrowing(filter.tag)} />
+      <OptionSelect
+        emptyLabel="Any rating"
         value={filter.rating ? String(filter.rating) : ""}
         options={RATING_OPTIONS}
         onValueChange={(rating) => set({ rating: Number(rating) })}
+        className={narrowing(filter.rating)}
       />
-      <Input
-        aria-label="From date"
-        placeholder="From 2026-08"
-        value={filter.from}
-        onChange={(e) => set({ from: e.target.value.trim() })}
-        className={dateClass(filter.from)}
-      />
-      <Input
-        aria-label="To date"
-        placeholder="to 2026-09"
-        value={filter.to}
-        onChange={(e) => set({ to: e.target.value.trim() })}
-        className={dateClass(filter.to)}
-      />
+      {DATE_FIELDS.map(({ key, label, placeholder }) => (
+        <Input
+          key={key}
+          aria-label={label}
+          placeholder={placeholder}
+          value={filter[key]}
+          onChange={(e) => set({ [key]: e.target.value.trim() })}
+          className={cn(narrowing(filter[key]), "w-26 font-mono")}
+        />
+      ))}
       <Button variant="link" size="xs" className="text-muted-foreground" onClick={() => void updateSearch({ filter: {} })}>
         Clear
       </Button>

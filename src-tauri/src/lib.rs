@@ -40,7 +40,6 @@ pub fn run() {
         .expect("error while running tauri application");
 }
 
-/// Every command the page can call.
 fn handler<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + Sync + 'static {
     tauri::generate_handler![
         commands::vault::recent_vaults,

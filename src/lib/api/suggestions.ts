@@ -1,9 +1,11 @@
 import { invoke } from "@tauri-apps/api/core";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { updateCachedAssets, type Suggestion } from "@/lib/api/assets";
-import { applyReview, type SuggestionPick } from "@/lib/asset-edits";
+import { replaceCachedAssets, updateCachedAssets, type Asset, type Suggestion } from "@/lib/api/assets";
+import type { Progress } from "@/lib/api/library";
 import { withEvents } from "@/lib/tauri";
+
+const SUGGEST_RUN = ["suggest"];
 
 /** What sending these frames would cost, or why it can't happen. */
 export type SuggestEstimate = {
@@ -15,13 +17,14 @@ export type SuggestEstimate = {
 };
 
 /** One frame's answer, emitted as `suggest-progress`. */
-export type SuggestProgress = {
-  done: number;
-  total: number;
+type SuggestProgress = Progress & {
   id: number;
   suggestions: Suggestion[];
   error: string | null;
 };
+
+/** One waiting suggestion, by what it says rather than where it sits in a list. */
+export type SuggestionPick = Pick<Suggestion, "kind" | "value">;
 
 export type SuggestReport = { done: number; failed: number; error: string | null; cancelled: boolean };
 
@@ -41,6 +44,7 @@ export function useRunSuggestions() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    mutationKey: SUGGEST_RUN,
     mutationFn: ({
       ids,
       again,
@@ -66,6 +70,11 @@ export function useRunSuggestions() {
   });
 }
 
+/** A batch is out with Claude and can be stopped. */
+export function useSuggesting(): boolean {
+  return useIsMutating({ mutationKey: SUGGEST_RUN }) > 0;
+}
+
 /** Stop a batch: frames already sent finish, nothing more goes out. */
 export function cancelSuggestions() {
   return invoke<void>("cancel_suggest");
@@ -77,13 +86,12 @@ export function useReviewSuggestions() {
 
   return useMutation({
     mutationFn: ({ ids, accept, pick }: { ids: number[]; accept: boolean; pick?: SuggestionPick }) =>
-      invoke<void>("review_suggestions", {
+      invoke<Asset[]>("review_suggestions", {
         ids,
         accept,
         kind: pick?.kind ?? null,
         value: pick?.value ?? null,
       }),
-    onSuccess: (_, { ids, accept, pick }) =>
-      updateCachedAssets(queryClient, ids, (asset) => applyReview(asset, accept, pick)),
+    onSuccess: (updated) => replaceCachedAssets(queryClient, updated),
   });
 }

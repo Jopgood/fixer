@@ -13,8 +13,7 @@ function AllPhotos() {
   return (
     <PhotoBrowser
       crumbs={{ section: "Library", page: "All photos" }}
-      title="All photos"
-      emptyMessage={empty ? "No photos yet. Import a folder to start." : "Nothing here."}
+      emptyMessage={empty ? "No photos yet. Import a folder to start." : undefined}
     />
   );
 }

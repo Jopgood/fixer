@@ -16,7 +16,7 @@ export function useOpenVault() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ path, create = false }: { path: string; create?: boolean }) =>
+    mutationFn: ({ path, create }: { path: string; create: boolean }) =>
       invoke<Vault>(create ? "create_vault" : "open_vault", { path }),
     onSuccess: (vault) => {
       // Everything cached belongs to the previous vault.

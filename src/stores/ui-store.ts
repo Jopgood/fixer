@@ -5,7 +5,7 @@ import type { SuggestEstimate } from "@/lib/api/suggestions";
 /** Fields a shortcut or command can send the cursor to. */
 export type FocusTarget = "title" | "tag" | "collection-name";
 
-export type UiState = {
+type UiState = {
   /** The focused photo is shown large in place of the grid. */
   loupe: boolean;
   commandMenu: { open: boolean; query: string };
@@ -28,7 +28,6 @@ const initialUi: UiState = {
   focusRequest: null,
 };
 
-/** Overlays and modes the whole vault window shares. */
 export const uiStore = createStore(initialUi, ({ setState }) => ({
   setLoupe: (loupe: boolean) => setState((s) => ({ ...s, loupe })),
   openCommandMenu: (query = "") => setState((s) => ({ ...s, commandMenu: { open: true, query } })),

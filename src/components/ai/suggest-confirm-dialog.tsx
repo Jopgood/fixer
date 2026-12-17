@@ -24,63 +24,60 @@ export function SuggestConfirmDialog() {
   const navigate = useNavigate();
   const close = uiStore.actions.dismissSuggestRequest;
 
-  const estimate = request?.estimate;
-  const dollars = estimate && (estimate.dollars < 0.01 ? "0.01" : estimate.dollars.toFixed(2));
+  // A notice (blocked, or nothing to send) shows only its text; the question itself has a title.
+  const dialog = (() => {
+    if (!request) return null;
+    const { estimate } = request;
+    if (estimate.blocked) {
+      return {
+        confirm: false,
+        title: "AI suggestions are unavailable",
+        text: estimate.blocked,
+        action: "Open AI settings",
+        run: () => {
+          close();
+          void navigate({ to: "/settings/ai" });
+        },
+      };
+    }
+    if (estimate.frames === 0) {
+      return {
+        confirm: false,
+        title: "Already suggested",
+        text: "These frames already have suggestions.",
+        action: "Ask again",
+        run: () => void ask(request.ids, true),
+      };
+    }
+    const dollars = estimate.dollars < 0.01 ? "0.01" : estimate.dollars.toFixed(2);
+    return {
+      confirm: true,
+      title: `Send ${pluralize(estimate.frames, "frame")} to ${estimate.model}?`,
+      text: `A 1024-pixel copy of each, without metadata, plus the roll's film stock and collection names. About $${dollars} on your API key. Suggestions wait for you to accept them.`,
+      action: "Send",
+      run: () => void send(request.ids, request.again),
+    };
+  })();
 
   return (
-    <Dialog open={request !== null} onOpenChange={(open) => !open && close()}>
+    <Dialog open={dialog !== null} onOpenChange={(open) => !open && close()}>
       <DialogContent showCloseButton={false} className="gap-2.5 bg-popover p-5 sm:max-w-[440px]">
         <HotkeysProvider scope="suggest-confirm" exclusive>
-          {estimate?.blocked ? (
+          {dialog && (
             <>
-              <DialogTitle className="sr-only">AI suggestions are unavailable</DialogTitle>
-              <DialogDescription className="text-foreground">{estimate.blocked}</DialogDescription>
+              <DialogTitle className={dialog.confirm ? "text-sm" : "sr-only"}>{dialog.title}</DialogTitle>
+              <DialogDescription className={dialog.confirm ? "text-[11px] leading-normal" : "text-foreground"}>
+                {dialog.text}
+              </DialogDescription>
               <DialogFooter>
-                <Button variant="secondary" className="border border-input" onClick={close}>
-                  Close
+                <Button variant="secondary" onClick={close}>
+                  {dialog.confirm ? "Cancel" : "Close"}
                 </Button>
-                <Button
-                  onClick={() => {
-                    close();
-                    void navigate({ to: "/settings/ai" });
-                  }}
-                >
-                  Open AI settings
+                <Button autoFocus={dialog.confirm} onClick={dialog.run}>
+                  {dialog.action}
                 </Button>
               </DialogFooter>
             </>
-          ) : estimate?.frames === 0 ? (
-            <>
-              <DialogTitle className="sr-only">Already suggested</DialogTitle>
-              <DialogDescription className="text-foreground">These frames already have suggestions.</DialogDescription>
-              <DialogFooter>
-                <Button variant="secondary" className="border border-input" onClick={close}>
-                  Close
-                </Button>
-                <Button onClick={() => request && void ask(request.ids, true)}>Ask again</Button>
-              </DialogFooter>
-            </>
-          ) : (
-            estimate &&
-            request && (
-              <>
-                <DialogTitle className="text-sm">
-                  Send {pluralize(estimate.frames, "frame")} to {estimate.model}?
-                </DialogTitle>
-                <DialogDescription className="text-[11px] leading-normal">
-                  A 1024-pixel copy of each, without metadata, plus the roll's film stock and collection
-                  names. About ${dollars} on your API key. Suggestions wait for you to accept them.
-                </DialogDescription>
-                <DialogFooter>
-                  <Button variant="secondary" className="border border-input" onClick={close}>
-                    Cancel
-                  </Button>
-                  <Button autoFocus onClick={() => void send(request.ids, request.again)}>
-                    Send
-                  </Button>
-                </DialogFooter>
-              </>
-            )
           )}
         </HotkeysProvider>
       </DialogContent>

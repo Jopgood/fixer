@@ -23,7 +23,7 @@ export const EMPTY_FILTER: Filter = { stock: "", camera: "", collection: "", tag
 export type RollsById = ReadonlyMap<string, RollWithCount>;
 
 /** A photo's facts as the filters see them: a frame takes stock and camera from its roll. */
-export function filterFacts(asset: Asset, rolls: RollsById) {
+function filterFacts(asset: Asset, rolls: RollsById) {
   const roll = asset.rollId ? rolls.get(asset.rollId) : undefined;
   return {
     stock: roll?.stock ?? "",

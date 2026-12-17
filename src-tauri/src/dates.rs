@@ -52,9 +52,7 @@ pub fn today() -> String {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum DateSource {
-    /// Set on the frame itself.
     Frame,
-    /// Inherited from its roll.
     Roll,
     /// The camera's EXIF date (digital photos only).
     Exif,

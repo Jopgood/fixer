@@ -7,7 +7,6 @@ export const Route = createFileRoute("/_vault/kit")({
   component: KitPage,
 });
 
-/** Film stocks, cameras and lenses offered when filling in a roll. */
 function KitPage() {
   return (
     <div className="flex flex-1 flex-col items-start gap-2.5 overflow-y-auto px-6 py-5">

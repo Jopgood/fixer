@@ -1,15 +1,14 @@
 import { useHotkeys } from "@tanstack/react-hotkeys";
-import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useRef, useState } from "react";
 
 import { Loupe } from "@/components/browser/loupe";
 import { PresentBar } from "@/components/present/present-bar";
+import { useFullscreen } from "@/hooks/use-fullscreen";
 import type { Asset } from "@/lib/api/assets";
 import { SHORTCUTS } from "@/lib/shortcuts";
 import { cn } from "@/lib/utils";
 import { uiStore } from "@/stores/ui-store";
 
-/** How long each photo stays up while playing. */
 const SLIDE_MS = 6000;
 /** Controls hide after the mouse has been still this long. */
 const IDLE_MS = 2000;
@@ -24,11 +23,7 @@ export function PresentSlideshow({ assets, startIndex }: { assets: Asset[]; star
   const move = (delta: number) => setIndex((i) => (i + delta + assets.length) % assets.length);
   const close = uiStore.actions.stopPresenting;
 
-  useEffect(() => {
-    const window = getCurrentWindow();
-    void window.setFullscreen(true).catch(() => {});
-    return () => void window.setFullscreen(false).catch(() => {});
-  }, []);
+  useFullscreen();
 
   useEffect(() => {
     if (!playing || assets.length < 2) return;
@@ -49,9 +44,9 @@ export function PresentSlideshow({ assets, startIndex }: { assets: Asset[]; star
   useHotkeys([
     { hotkey: SHORTCUTS.back, callback: close },
     { hotkey: SHORTCUTS.present, callback: close },
-    { hotkey: "ArrowRight", callback: () => move(1) },
-    { hotkey: "ArrowLeft", callback: () => move(-1) },
-    { hotkey: "Space", callback: () => setPlaying((p) => !p) },
+    { hotkey: SHORTCUTS.next, callback: () => move(1) },
+    { hotkey: SHORTCUTS.previous, callback: () => move(-1) },
+    { hotkey: SHORTCUTS.playPause, callback: () => setPlaying((p) => !p) },
   ]);
 
   const asset = assets[index];

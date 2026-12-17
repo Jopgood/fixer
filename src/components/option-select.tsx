@@ -1,0 +1,37 @@
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+
+/** Radix Select can't hold an empty value, so the empty option travels as this. */
+const EMPTY = "__empty__";
+
+/** A Select over fixed options, with `emptyLabel` as the choice that means "none" or "any". */
+export function OptionSelect({
+  value,
+  options,
+  onValueChange,
+  emptyLabel,
+  label,
+  className,
+}: {
+  value: string;
+  options: { value: string; label: string }[];
+  onValueChange: (value: string) => void;
+  emptyLabel?: string;
+  label?: string;
+  className?: string;
+}) {
+  return (
+    <Select value={value || EMPTY} onValueChange={(next) => onValueChange(next === EMPTY ? "" : next)}>
+      <SelectTrigger size="sm" aria-label={label} className={className}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {emptyLabel !== undefined && <SelectItem value={EMPTY}>{emptyLabel}</SelectItem>}
+        {options.map((option) => (
+          <SelectItem key={option.value} value={option.value}>
+            {option.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}

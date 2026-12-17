@@ -4,6 +4,7 @@ import {
   useMutation,
   useQueryClient,
   useSuspenseQuery,
+  type QueryClient,
 } from "@tanstack/react-query";
 
 import { assetsQueryOptions } from "@/lib/api/assets";
@@ -39,16 +40,20 @@ export function useRolls() {
   return useSuspenseQuery(rollsQueryOptions).data;
 }
 
-/** A frame inherits stock, camera, lens and dates, so its photos change too. */
+/** Frames inherit from their roll, so a roll's photos change with it. */
+export function invalidateRolls(queryClient: QueryClient) {
+  return Promise.all([
+    queryClient.invalidateQueries(rollsQueryOptions),
+    queryClient.invalidateQueries(assetsQueryOptions),
+  ]);
+}
+
 export function useUpdateRoll() {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: (roll: Roll) => invoke<void>("update_roll", { roll }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries(rollsQueryOptions);
-      void queryClient.invalidateQueries(assetsQueryOptions);
-    },
+    onSuccess: () => invalidateRolls(queryClient),
   });
 }
 
@@ -60,19 +65,5 @@ export function useUpdateFrame() {
     mutationFn: (frame: { id: number; shotDate: string; camera: string; lens: string }) =>
       invoke<void>("update_frame", frame),
     onSuccess: () => queryClient.invalidateQueries(assetsQueryOptions),
-  });
-}
-
-/** Make a roll of each folder of an import. Resolves to how many were made. */
-export function useMarkFolderAsRoll() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationKey: ["library", "mark-roll"],
-    mutationFn: (folder: string) => invoke<number>("mark_folder_as_roll", { folder }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries(rollsQueryOptions);
-      void queryClient.invalidateQueries(assetsQueryOptions);
-    },
   });
 }

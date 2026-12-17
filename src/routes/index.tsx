@@ -39,7 +39,7 @@ function Welcome() {
       <p className="text-muted-foreground">Your photos live in a vault: a folder you choose.</p>
       <div className="mt-2 flex gap-2">
         <Button onClick={() => void choose(true)}>Create a new vault</Button>
-        <Button variant="secondary" className="border border-input" onClick={() => void choose(false)}>
+        <Button variant="secondary" onClick={() => void choose(false)}>
           Open an existing vault
         </Button>
       </div>
@@ -50,7 +50,7 @@ function Welcome() {
             <Button
               key={path}
               variant="outline"
-              className="justify-start truncate border-border bg-panel font-mono text-[11px] font-normal dark:bg-panel"
+              className="justify-start truncate border-border bg-panel font-mono text-[11px] font-normal"
               onClick={() => void open(path)}
             >
               {path}

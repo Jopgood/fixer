@@ -57,7 +57,6 @@ pub fn read_json_dir<T: DeserializeOwned>(dir: &Path) -> Result<Vec<T>> {
     Ok(records)
 }
 
-/// A new record id.
 pub fn new_id() -> String {
     uuid::Uuid::new_v4().to_string()
 }

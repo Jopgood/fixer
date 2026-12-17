@@ -1,12 +1,15 @@
 import { AutosaveField } from "@/components/autosave-field";
 import { DetailHeading } from "@/components/detail/detail-heading";
 import { FieldRow } from "@/components/field-row";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { OptionSelect } from "@/components/option-select";
 import { useKit, useSaveKit } from "@/lib/api/kit";
 import { useUpdateRoll, type RollWithCount } from "@/lib/api/rolls";
-import { PUSH_STEPS, pushLabel } from "@/lib/film";
+import { INLINE_CONTROL } from "@/lib/field-styles";
+import { parseIso, PUSH_STEPS, pushLabel } from "@/lib/film";
 import { PARTIAL_DATE_HINT, pluralize } from "@/lib/format";
 import { KIT_LISTS, rememberInKit, stockName, type KitField } from "@/lib/kit";
+
+const PUSH_OPTIONS = PUSH_STEPS.map((stops) => ({ value: String(stops), label: pushLabel(stops) }));
 
 /**
  * Everything about a roll, set once for all its frames. Stock, camera and
@@ -46,21 +49,15 @@ export function RollDetail({ roll }: { roll: RollWithCount }) {
         mono
         value={roll.iso?.toString() ?? ""}
         placeholder="400"
-        onSave={(value) => save({ iso: value ? Math.max(1, parseInt(value) || 0) || null : null })}
+        onSave={(value) => save({ iso: parseIso(value) })}
       />
       <FieldRow label="Push / pull">
-        <Select value={String(roll.push)} onValueChange={(value) => save({ push: Number(value) })}>
-          <SelectTrigger size="sm" className="-ml-2 w-[calc(100%+0.5rem)] border-transparent bg-transparent shadow-none hover:border-input dark:bg-transparent">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {PUSH_STEPS.map((stops) => (
-              <SelectItem key={stops} value={String(stops)}>
-                {pushLabel(stops)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <OptionSelect
+          value={String(roll.push)}
+          options={PUSH_OPTIONS}
+          onValueChange={(value) => save({ push: Number(value) })}
+          className={INLINE_CONTROL}
+        />
       </FieldRow>
       <AutosaveField label="Camera" list={KIT_LISTS.cameras} value={roll.camera} onSave={pickFromKit("camera")} />
       <AutosaveField label="Lens" list={KIT_LISTS.lenses} value={roll.lens} onSave={pickFromKit("lens")} />

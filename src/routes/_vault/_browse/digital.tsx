@@ -9,6 +9,6 @@ export const Route = createFileRoute("/_vault/_browse/digital")({
 
 function Digital() {
   return (
-    <PhotoBrowser crumbs={{ section: "Library", page: "Digital" }} title="Digital" emptyMessage="Nothing here." />
+    <PhotoBrowser crumbs={{ section: "Library", page: "Digital" }} />
   );
 }

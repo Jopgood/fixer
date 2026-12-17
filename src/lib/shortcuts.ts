@@ -15,6 +15,9 @@ export const SHORTCUTS = {
   addTag: "T",
   openLarge: "Enter",
   back: "Escape",
+  previous: "ArrowLeft",
+  next: "ArrowRight",
+  playPause: "Space",
 } as const;
 
 /** Number keys set the rating; 0 clears it. */

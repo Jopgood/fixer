@@ -6,7 +6,6 @@ use crate::vault::{Vault, files};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
-/// How many are remembered.
 const LIMIT: usize = 10;
 
 #[derive(Serialize, Deserialize, Default)]
@@ -28,7 +27,6 @@ pub fn list(app_dir: &Path) -> Vec<String> {
     load(app_dir).recent_vaults.into_iter().filter(|path| Vault::exists_at(Path::new(path))).collect()
 }
 
-/// Put `vault` at the top of the list.
 pub fn remember(app_dir: &Path, vault: &Path) -> Result<()> {
     let mut settings = load(app_dir);
     let path = vault.to_string_lossy().into_owned();

@@ -14,7 +14,7 @@ Read these before starting any task:
 - SQLite (`rusqlite`) as a local, rebuildable index; `sqlite-vec` later for search
 - Mac only for now
 - Package manager for the front end: pnpm (change here if a different one is chosen)
-- Front end: Tailwind v4, shadcn/ui (new-york, `radix-ui`), lucide icons, TanStack Router (file routes, hash history), Query, Table, Hotkeys, Store and Virtual, zod for search params, Vitest
+- Front end: Tailwind v4, shadcn/ui (new-york, `radix-ui`), lucide icons, TanStack Router (file routes, hash history), Query, Hotkeys, Store and Virtual, zod for search params, Vitest
 
 ## Front-end conventions
 
@@ -44,7 +44,7 @@ src/
 - Selection is by asset id, never by grid position.
 - Every shortcut is defined once in `lib/shortcuts.ts` and registered with TanStack Hotkeys. Every action is also in the ⌘K menu (`hooks/use-commands.ts`). Dialogs and Present mode use an exclusive `HotkeysProvider` scope.
 - Use shadcn components and Tailwind theme tokens (`bg-panel`, `text-muted-foreground`, `border-border`, `text-primary`), not hex values or global element CSS. Add a shadcn component by copying it from the new-york-v4 registry into `components/ui/` and adapting its imports.
-- Comments say why, not what.
+- Comments say what the code can't: a constraint, a format, a rule, a reason. Describe behaviour once, where it lives, not on every wrapper it passes through. No comment that restates a name.
 
 ## Rust core conventions
 
@@ -67,9 +67,11 @@ src-tauri/src/
 - One error type, `error::Error`, with `Result<T>` everywhere. It reaches the page as its message, so messages are written for people.
 - Use enums for anything with a fixed set of values (date source, suggestion kind and status). Kinds that come from files keep an `Other(String)` so unknown values survive a round trip.
 - Every edit goes through `Library::update_sidecar`: write the sidecar first, then reindex from it. Never write the index alone.
+- A command that changes photos returns them as the index now has them, and the page puts those in its cache. What an edit does is written once, in Rust.
 - File and SQLite work runs on a blocking thread (`on_library`), never on the async runtime or the main thread.
 - macOS-only code (ImageIO, Keychain) sits behind `#[cfg(target_os = "macos")]`, so the core builds and tests on any OS. Tests that need ImageIO are marked the same way.
 - Tests live beside the code (`mod tests`); shared fixtures are in `library::test_support` and `tests/fixtures/`.
+- Doc comments follow the front-end rule: what the name can't say, once, where the behaviour lives. Command wrappers need none.
 
 ## Rules that must not be broken
 

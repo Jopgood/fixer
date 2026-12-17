@@ -37,7 +37,7 @@ export function ApiKeyField({ hasKey }: { hasKey: boolean }) {
         onChange={(e) => setKey(e.target.value)}
         className="w-80"
       />
-      <Button type="submit" variant="secondary" className="border border-input" disabled={!key.trim() || setApiKey.isPending}>
+      <Button type="submit" variant="secondary" disabled={!key.trim() || setApiKey.isPending}>
         Save key
       </Button>
     </form>

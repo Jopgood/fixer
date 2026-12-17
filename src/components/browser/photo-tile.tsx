@@ -1,15 +1,15 @@
-import { convertFileSrc } from "@tauri-apps/api/core";
 import { HeartIcon } from "lucide-react";
 import { memo, type MouseEvent } from "react";
 
 import type { Asset } from "@/lib/api/assets";
+import { displayName } from "@/lib/format";
+import { fileSrc } from "@/lib/tauri";
 import { cn } from "@/lib/utils";
 import { useActivity } from "@/stores/activity-store";
 import { useIsSelected } from "@/stores/selection-store";
 
 type PhotoTileProps = {
   asset: Asset;
-  /** In a roll, label tiles by frame number rather than name. */
   frameNumbers: boolean;
   onSelect: (id: number, event: MouseEvent) => void;
   onOpen: (id: number) => void;
@@ -19,7 +19,7 @@ type PhotoTileProps = {
 export const PhotoTile = memo(function PhotoTile({ asset, frameNumbers, onSelect, onOpen }: PhotoTileProps) {
   const selected = useIsSelected(asset.id);
   const arriving = useActivity((s) => s.arrivingIds.has(asset.id));
-  const name = asset.title || asset.originalFilename;
+  const name = displayName(asset);
 
   return (
     <div className="min-w-0" onClick={(e) => onSelect(asset.id, e)} onDoubleClick={() => onOpen(asset.id)}>
@@ -34,7 +34,7 @@ export const PhotoTile = memo(function PhotoTile({ asset, frameNumbers, onSelect
       >
         {asset.thumb && (
           <img
-            src={convertFileSrc(asset.thumb)}
+            src={fileSrc(asset.thumb)}
             alt=""
             loading="lazy"
             decoding="async"

@@ -14,7 +14,6 @@ export function useBrowseSearch() {
   return { tab, filter, group };
 }
 
-/** Change some of the grid's search params, keeping the rest. */
 export function useUpdateBrowseSearch() {
   const navigate = useNavigate();
 

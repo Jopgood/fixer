@@ -40,7 +40,6 @@ pub async fn rebuild_index(state: State<'_, AppState>) -> Result<usize> {
     on_library(&state, |library| library.rebuild()).await
 }
 
-/// The path of a screen-sized copy of the photo, for the loupe.
 #[tauri::command]
 pub async fn preview(state: State<'_, AppState>, id: i64) -> Result<String> {
     on_library(&state, move |library| Ok(library.preview(id)?.to_string_lossy().into_owned())).await

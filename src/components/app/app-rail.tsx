@@ -5,13 +5,9 @@ import { RailButton } from "@/components/app/rail-button";
 import { useCloseVault } from "@/hooks/use-close-vault";
 import { useCurrentView } from "@/hooks/use-current-view";
 import { useImportPhotos } from "@/hooks/use-import-photos";
-import { useLibraryBusy } from "@/hooks/use-library-busy";
+import { useLibraryBusy } from "@/lib/api/library";
 import { useRebuild } from "@/hooks/use-rebuild";
 
-/**
- * The column of icons at the far left, under the window's traffic lights:
- * library-wide actions, as opposed to the sidebar's places.
- */
 export function AppRail() {
   const navigate = useNavigate();
   const inLibrary = useCurrentView() !== null;

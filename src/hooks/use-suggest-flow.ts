@@ -31,7 +31,6 @@ export function useSuggestFlow() {
 
   const send = (ids: number[], again: boolean) => {
     uiStore.actions.dismissSuggestRequest();
-    activityStore.actions.startSuggesting();
     return runSuggestions
       .mutateAsync({
         ids,
@@ -43,7 +42,7 @@ export function useSuggestFlow() {
       })
       .then(announce)
       .catch(reported)
-      .finally(activityStore.actions.finishSuggesting);
+      .finally(() => activityStore.actions.setProgress(null));
   };
 
   return { ask, send };

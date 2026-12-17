@@ -7,12 +7,8 @@ import {
   type QueryClient,
 } from "@tanstack/react-query";
 
-import { applyEdit } from "@/lib/asset-edits";
+type DateSource = "frame" | "roll" | "exif" | "unknown";
 
-/** Where a photo's shot date came from: its own, its roll's, EXIF, or nowhere. */
-export type DateSource = "frame" | "roll" | "exif" | "unknown";
-
-/** An AI suggestion waiting for a person to accept or reject it. */
 export type Suggestion = {
   kind: "tag" | "caption" | "place";
   value: string;
@@ -88,15 +84,19 @@ export function updateCachedAssets(
   );
 }
 
+/** Put photos the backend sent back after writing their sidecars into the cache. */
+export function replaceCachedAssets(queryClient: QueryClient, updated: Asset[]) {
+  const byId = new Map(updated.map((asset) => [asset.id, asset]));
+  updateCachedAssets(queryClient, byId.keys(), (asset) => byId.get(asset.id) ?? asset);
+}
+
 export function useEditAssets() {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: ({ ids, edit }: { ids: number[]; edit: AssetEdit }) =>
-      invoke<void>("edit_assets", { ids, edit }),
-    // Sidecars are written first; the grid changes once they have been.
-    onSuccess: (_, { ids, edit }) =>
-      updateCachedAssets(queryClient, ids, (asset) => applyEdit(asset, edit)),
+      invoke<Asset[]>("edit_assets", { ids, edit }),
+    onSuccess: (updated) => replaceCachedAssets(queryClient, updated),
   });
 }
 

@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link, type LinkProps } from "@tanstack/react-router";
 import { useSelector } from "@tanstack/react-store";
 import {
   CameraIcon,
@@ -11,6 +11,7 @@ import {
   PlusIcon,
   SlidersHorizontalIcon,
   SparkleIcon,
+  type LucideIcon,
 } from "lucide-react";
 
 import { SidebarNavItem } from "@/components/app/sidebar-nav-item";
@@ -32,13 +33,37 @@ import { useRolls } from "@/lib/api/rolls";
 import { uiStore } from "@/stores/ui-store";
 import { vaultStore } from "@/stores/vault-store";
 
-/** The places in a vault: library views, rolls, collections, settings. */
+type NavLink = { to: LinkProps["to"]; Icon: LucideIcon; label: string; count?: number; iconClass?: string };
+
+const navItem = ({ to, Icon, label, count, iconClass }: NavLink) => (
+  <SidebarNavItem key={to} count={count}>
+    <Link to={to}>
+      <Icon className={iconClass} />
+      <span>{label}</span>
+    </Link>
+  </SidebarNavItem>
+);
+
+const SETTINGS: NavLink[] = [
+  { to: "/kit", Icon: PackageIcon, label: "Kit" },
+  { to: "/settings/ai", Icon: SlidersHorizontalIcon, label: "AI settings" },
+];
+
 export function AppSidebar() {
   const vault = useSelector(vaultStore, (s) => s.vault);
   const rolls = useRolls();
   const collections = useCollections();
   const counts = useLibraryCounts();
   const newCollection = useNewCollection();
+
+  const views: NavLink[] = [
+    { to: "/photos", Icon: ImagesIcon, label: "All photos", count: counts.all },
+    { to: "/favourites", Icon: HeartIcon, label: "Favourites", count: counts.favourites },
+    { to: "/digital", Icon: CameraIcon, label: "Digital", count: counts.digital },
+  ];
+  if (counts.waiting > 0) {
+    views.push({ to: "/suggestions", Icon: SparkleIcon, label: "Suggestions", count: counts.waiting, iconClass: "text-primary!" });
+  }
 
   return (
     <Sidebar collapsible="none" className="bg-transparent pr-3">
@@ -59,33 +84,7 @@ export function AppSidebar() {
 
       <SidebarContent className="gap-0">
         <SidebarGroup>
-          <SidebarMenu className="gap-0.5">
-            <SidebarNavItem count={counts.all}>
-              <Link to="/photos">
-                <ImagesIcon />
-                <span>All photos</span>
-              </Link>
-            </SidebarNavItem>
-            <SidebarNavItem count={counts.favourites}>
-              <Link to="/favourites">
-                <HeartIcon />
-                <span>Favourites</span>
-              </Link>
-            </SidebarNavItem>
-            <SidebarNavItem count={counts.digital}>
-              <Link to="/digital">
-                <CameraIcon />
-                <span>Digital</span>
-              </Link>
-            </SidebarNavItem>
-            {counts.waiting > 0 && (
-              <SidebarNavItem count={counts.waiting}>
-                <Link to="/suggestions">
-                  <SparkleIcon className="text-primary!" />
-                  <span>Suggestions</span>
-                </Link>
-              </SidebarNavItem>
-            )}
+          <SidebarMenu className="gap-0.5">{views.map(navItem)}
           </SidebarMenu>
         </SidebarGroup>
 
@@ -128,20 +127,7 @@ export function AppSidebar() {
       </SidebarContent>
 
       <SidebarFooter>
-        <SidebarMenu className="gap-0.5">
-          <SidebarNavItem>
-            <Link to="/kit">
-              <PackageIcon />
-              <span>Kit</span>
-            </Link>
-          </SidebarNavItem>
-          <SidebarNavItem>
-            <Link to="/settings/ai">
-              <SlidersHorizontalIcon />
-              <span>AI settings</span>
-            </Link>
-          </SidebarNavItem>
-        </SidebarMenu>
+        <SidebarMenu className="gap-0.5">{SETTINGS.map(navItem)}</SidebarMenu>
       </SidebarFooter>
     </Sidebar>
   );

@@ -18,7 +18,6 @@ pub enum Error {
     #[cfg_attr(not(target_os = "macos"), allow(dead_code, reason = "made by ImageIO"))]
     #[error("{0}")]
     Media(String),
-    /// Anything to do with asking Claude.
     #[error("{0}")]
     Ai(String),
     #[error("{}: {source}", path.display())]

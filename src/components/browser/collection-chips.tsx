@@ -17,7 +17,7 @@ export function CollectionChips({ collection }: { collection: Collection }) {
         </InfoChip>
       )}
       {collection.place && <InfoChip>{collection.place}</InfoChip>}
-      <InfoChip className="text-muted-foreground">{collection.kind}</InfoChip>
+      <InfoChip className="text-muted-foreground capitalize">{collection.kind}</InfoChip>
     </div>
   );
 }

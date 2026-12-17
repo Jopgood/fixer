@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
 
-/** How long each character takes to appear. */
 const CHARACTER_MS = 18;
 
 /**

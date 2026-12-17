@@ -4,6 +4,7 @@
 use super::Library;
 use crate::dates;
 use crate::error::Result;
+use crate::index::Asset;
 use crate::vault::edit::Edit;
 use crate::vault::suggestion::Pick;
 
@@ -16,15 +17,16 @@ pub struct FrameOverrides {
 }
 
 impl Library {
-    pub fn edit_assets(&self, ids: &[i64], edit: &Edit) -> Result<()> {
+    /// Returns the photos as the index now has them, so the page shows what was written.
+    pub fn edit_assets(&self, ids: &[i64], edit: &Edit) -> Result<Vec<Asset>> {
         for &id in ids {
             self.update_sidecar(&self.photo(id)?, |sidecar| sidecar.apply(edit))?;
         }
-        Ok(())
+        self.index.get(ids, &self.cache)
     }
 
     /// Accept or reject the waiting suggestions `pick` matches on every photo in `ids`.
-    pub fn review_suggestions(&self, ids: &[i64], accept: bool, pick: &Pick) -> Result<()> {
+    pub fn review_suggestions(&self, ids: &[i64], accept: bool, pick: &Pick) -> Result<Vec<Asset>> {
         for &id in ids {
             self.update_sidecar(&self.photo(id)?, |sidecar| {
                 if accept {
@@ -34,7 +36,7 @@ impl Library {
                 }
             })?;
         }
-        Ok(())
+        self.index.get(ids, &self.cache)
     }
 
     pub fn update_frame(&self, id: i64, frame: FrameOverrides) -> Result<()> {

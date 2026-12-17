@@ -1,4 +1,6 @@
+import { convertFileSrc } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open } from "@tauri-apps/plugin-dialog";
 
 /**
@@ -24,4 +26,14 @@ export async function withEvents<TResult, TPayload>(
 export async function pickFolder(title: string): Promise<string | null> {
   const folder = await open({ directory: true, title });
   return typeof folder === "string" ? folder : null;
+}
+
+/** A file on disk (a thumbnail or preview) as a URL the page can load. */
+export function fileSrc(path: string): string {
+  return convertFileSrc(path);
+}
+
+export function setFullscreen(on: boolean): Promise<void> {
+  // Not worth an error toast if the window refuses; the slideshow works either way.
+  return getCurrentWindow().setFullscreen(on).catch(() => {});
 }

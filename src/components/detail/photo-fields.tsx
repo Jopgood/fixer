@@ -20,24 +20,24 @@ export function PhotoFields({ asset, many = false }: { asset: Asset; many?: bool
 
   return (
     <>
-      {!many && <SuggestionsCard asset={asset} />}
       {!many && (
-        <AutosaveField
-          label="Name"
-          value={asset.title ?? ""}
-          placeholder={asset.originalFilename}
-          focusTarget="title"
-          onSave={(value) => edit({ kind: "title", value })}
-        />
-      )}
-      {!many && (
-        <AutosaveField
-          label="Caption"
-          value={asset.caption ?? ""}
-          placeholder="What's in the frame"
-          multiline
-          onSave={(value) => edit({ kind: "caption", value })}
-        />
+        <>
+          <SuggestionsCard asset={asset} />
+          <AutosaveField
+            label="Name"
+            value={asset.title ?? ""}
+            placeholder={asset.originalFilename}
+            focusTarget="title"
+            onSave={(value) => edit({ kind: "title", value })}
+          />
+          <AutosaveField
+            label="Caption"
+            value={asset.caption ?? ""}
+            placeholder="What's in the frame"
+            multiline
+            onSave={(value) => edit({ kind: "caption", value })}
+          />
+        </>
       )}
       <FieldRow label="Rating">
         <Rating aria-label="Rating" value={asset.rating} onValueChange={(value) => edit({ kind: "rating", value })} />

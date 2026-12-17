@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 
 import { RemovableBadge } from "@/components/removable-badge";
+import { Input } from "@/components/ui/input";
 import { useAllTags } from "@/hooks/use-all-tags";
 import { useFocusRequest } from "@/hooks/use-focus-request";
 import { tagLeaf } from "@/lib/tags";
@@ -35,7 +36,7 @@ export function TagEditor({
       <datalist id={ALL_TAGS_LIST}>
         {allTags.map((tag) => <option key={tag} value={tag} />)}
       </datalist>
-      <input
+      <Input
         ref={inputRef}
         list={ALL_TAGS_LIST}
         placeholder="+ Tag"
@@ -51,7 +52,7 @@ export function TagEditor({
             e.currentTarget.blur();
           }
         }}
-        className="h-[22px] w-20 rounded-full border border-dashed border-input bg-transparent px-2 text-xs outline-none placeholder:text-muted-foreground focus:w-40 focus:border-solid focus:border-primary"
+        className="h-[22px] w-20 rounded-full border-dashed py-0 shadow-none focus-visible:w-40 focus-visible:border-solid focus-visible:border-primary focus-visible:ring-0"
       />
     </div>
   );

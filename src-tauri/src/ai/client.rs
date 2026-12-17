@@ -1,5 +1,3 @@
-//! Talking to the Messages API.
-
 use crate::error::{Error, Result};
 use serde_json::Value;
 use std::time::Duration;

@@ -1,13 +1,20 @@
 import { invoke } from "@tauri-apps/api/core";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { assetsQueryOptions } from "@/lib/api/assets";
-import { rollsQueryOptions } from "@/lib/api/rolls";
+import { invalidateRolls } from "@/lib/api/rolls";
 import { withEvents } from "@/lib/tauri";
 
 export type Progress = { done: number; total: number };
 
-/** What an import did (mirrors `import::Report`). */
+/** The key long-running library work shares, so the app can tell when any of it is running. */
+const LIBRARY_WORK = ["library"];
+
+/** An import, rebuild or roll-making is running: other library work waits. */
+export function useLibraryBusy(): boolean {
+  return useIsMutating({ mutationKey: LIBRARY_WORK }) > 0;
+}
+
+/** What an import did (mirrors `ImportReport` in Rust). */
 export type ImportReport = {
   /** The folder it copied into, offered as a roll afterwards. */
   folder: string | null;
@@ -18,23 +25,16 @@ export type ImportReport = {
   failed: string[];
 };
 
-/**
- * Copy a folder of photos into the vault. Long-running work in the library
- * shares the `library` mutation key, so the app can tell when any is busy.
- */
 export function useImportFolder() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationKey: ["library", "import"],
+    mutationKey: [...LIBRARY_WORK, "import"],
     mutationFn: ({ source, onProgress }: { source: string; onProgress: (p: Progress) => void }) =>
       withEvents("import-progress", onProgress, () =>
         invoke<ImportReport>("import_folder", { source }),
       ),
-    onSuccess: () => {
-      void queryClient.invalidateQueries(assetsQueryOptions);
-      void queryClient.invalidateQueries(rollsQueryOptions);
-    },
+    onSuccess: () => invalidateRolls(queryClient),
   });
 }
 
@@ -43,8 +43,19 @@ export function useRebuildIndex() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationKey: ["library", "rebuild"],
+    mutationKey: [...LIBRARY_WORK, "rebuild"],
     mutationFn: () => invoke<number>("rebuild_index"),
     onSuccess: () => queryClient.invalidateQueries(),
+  });
+}
+
+/** Make a roll of each folder of an import. Resolves to how many were made. */
+export function useMarkFolderAsRoll() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationKey: [...LIBRARY_WORK, "mark-roll"],
+    mutationFn: (folder: string) => invoke<number>("mark_folder_as_roll", { folder }),
+    onSuccess: () => invalidateRolls(queryClient),
   });
 }

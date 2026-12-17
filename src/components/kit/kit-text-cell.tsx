@@ -22,7 +22,7 @@ export function KitTextCell({
       onChange={(e) => onChange(e.target.value)}
       onBlur={onCommit}
       onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-      className={cn("bg-background dark:bg-background", mono && "font-mono")}
+      className={cn("bg-background", mono && "font-mono")}
     />
   );
 }

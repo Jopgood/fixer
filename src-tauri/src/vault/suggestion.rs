@@ -13,7 +13,6 @@ pub struct Suggestion {
     pub value: String,
     pub confidence: f64,
     pub status: Status,
-    /// The model that made it.
     pub model: String,
     pub created: String,
 }
@@ -34,7 +33,6 @@ pub enum SuggestionKind {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(from = "String", into = "String")]
 pub enum Status {
-    /// Waiting for a person.
     #[default]
     Suggested,
     Accepted,
@@ -115,7 +113,6 @@ impl Pick {
 }
 
 impl Sidecar {
-    /// The suggestions still waiting for a person.
     pub fn pending(&self) -> impl Iterator<Item = &Suggestion> {
         self.suggestions.iter().filter(|s| s.status == Status::Suggested)
     }

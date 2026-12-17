@@ -31,7 +31,6 @@ async fn start(
     let app_dir = state.app_dir().to_path_buf();
     let library = spawn_blocking(move || {
         let vault = make(&path)?;
-        // One folder per vault on this Mac, named by the vault's id, outside the vault.
         let library = Library::open(vault.clone(), &app_dir.join(&vault.id))?;
         recent_vaults::remember(&app_dir, &vault.path)?;
         Ok::<_, crate::error::Error>(library)

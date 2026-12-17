@@ -2,10 +2,10 @@ import { useMemo } from "react";
 
 import { Button } from "@/components/ui/button";
 import { useBrowseSearch, useUpdateBrowseSearch } from "@/hooks/use-browse-search";
-import { useSelectionActions } from "@/hooks/use-selection-actions";
 import { useAssets } from "@/lib/api/assets";
+import { useReviewSuggestions } from "@/lib/api/suggestions";
 import { pluralize } from "@/lib/format";
-import { suggestionGroups } from "@/lib/views";
+import { suggestionGroups, type SuggestionGroup } from "@/lib/views";
 import { cn } from "@/lib/utils";
 import { selectionStore } from "@/stores/selection-store";
 
@@ -18,7 +18,9 @@ export function SuggestionGroups() {
   const groups = useMemo(() => suggestionGroups(assets), [assets]);
   const { group: openGroup } = useBrowseSearch();
   const updateSearch = useUpdateBrowseSearch();
-  const { review } = useSelectionActions();
+  const reviewSuggestions = useReviewSuggestions();
+  const review = (accept: boolean, group: SuggestionGroup) =>
+    reviewSuggestions.mutate({ ids: group.ids, accept, pick: group });
 
   const toggle = (key: string) => {
     selectionStore.actions.clear();
@@ -31,9 +33,7 @@ export function SuggestionGroups() {
         Frames with suggestions waiting. Accept or reject a whole group here, or select a frame to go
         one by one (A accepts, ⇧A rejects).
       </p>
-      {groups.map((group) => {
-        const frames = assets.filter((asset) => group.ids.includes(asset.id));
-        return (
+      {groups.map((group) => (
           <div
             key={group.key}
             className={cn(
@@ -45,15 +45,14 @@ export function SuggestionGroups() {
               {group.kind === "place" ? `${group.value}?` : group.value}{" "}
               <span className="text-muted-foreground">· {pluralize(group.ids.length, "frame")}</span>
             </button>
-            <Button variant="link" size="xs" className="text-muted-foreground" onClick={() => review(true, group, frames)}>
+            <Button variant="link" size="xs" className="text-muted-foreground" onClick={() => review(true, group)}>
               Accept all
             </Button>
-            <Button variant="link" size="xs" className="text-muted-foreground" onClick={() => review(false, group, frames)}>
+            <Button variant="link" size="xs" className="text-muted-foreground" onClick={() => review(false, group)}>
               Reject all
             </Button>
           </div>
-        );
-      })}
+      ))}
     </div>
   );
 }

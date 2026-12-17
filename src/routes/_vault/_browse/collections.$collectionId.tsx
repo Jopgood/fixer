@@ -20,7 +20,6 @@ function CollectionPage() {
   return (
     <PhotoBrowser
       crumbs={{ section: "Collections", page: collection.name }}
-      title={collection.name}
       header={<CollectionChips collection={collection} />}
       emptyMessage={
         inView.length ? "Nothing here." : "Empty. Select photos anywhere and press C to add them here."

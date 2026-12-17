@@ -30,3 +30,8 @@ export function formatRelativeTime(iso: string, now = Date.now()): string {
 export function pluralize(count: number, singular: string, plural = `${singular}s`): string {
   return `${count.toLocaleString()} ${count === 1 ? singular : plural}`;
 }
+
+/** The name a person gave the photo, else its file name. */
+export function displayName(asset: { title: string | null; originalFilename: string }): string {
+  return asset.title || asset.originalFilename;
+}

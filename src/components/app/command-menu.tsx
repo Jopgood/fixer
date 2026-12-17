@@ -10,10 +10,10 @@ import {
   CommandList,
   CommandShortcut,
 } from "@/components/ui/command";
-import { useCommands, type Command } from "@/hooks/use-commands";
+import type { Command } from "@/lib/commands";
+import { useCommands } from "@/hooks/use-commands";
 import { uiStore, useUi } from "@/stores/ui-store";
 
-/** ⌘K: type to filter, arrows to move, Return to run, Escape to close. */
 export function CommandMenu() {
   const { open, query } = useUi((s) => s.commandMenu);
 

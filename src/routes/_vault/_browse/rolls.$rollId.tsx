@@ -22,7 +22,6 @@ function RollPage() {
       title={`Roll ${roll.name}`}
       header={<RollChips roll={roll} />}
       frameNumbers
-      emptyMessage="Nothing here."
       idlePanel={<RollDetail roll={roll} />}
     />
   );

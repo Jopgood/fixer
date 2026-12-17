@@ -1,6 +1,6 @@
 import { createStore, useSelector } from "@tanstack/react-store";
 
-export type SelectionState = {
+type SelectionState = {
   /** The photo in focus: the panel shows it and arrow keys move from it. */
   focusedId: number | null;
   /** Extra photos picked with ⇧-click, ⌘-click or ⌘A. Edits go to all of them. */

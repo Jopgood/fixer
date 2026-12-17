@@ -11,7 +11,6 @@ pub struct Context {
     pub stock: String,
     /// "Name (place)" of each collection the frame is in.
     pub collections: Vec<String>,
-    /// Tags the frame already has.
     pub tags: Vec<String>,
     /// Values already suggested or rejected: don't offer them again.
     pub avoid: Vec<String>,

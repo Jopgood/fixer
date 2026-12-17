@@ -11,9 +11,7 @@ function Favourites() {
   return (
     <PhotoBrowser
       crumbs={{ section: "Library", page: "Favourites" }}
-      title="Favourites"
       showTabs={false}
-      emptyMessage="Nothing here."
     />
   );
 }

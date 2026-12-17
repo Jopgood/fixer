@@ -7,11 +7,11 @@ import {
 } from "@tanstack/react-query";
 
 /** Per vault, on this Mac. AI is off until the person turns it on. */
-export type AiSettings = { enabled: boolean; model: string; sendTags: boolean };
+type AiSettings = { enabled: boolean; model: string; sendTags: boolean };
 
 export type AiModel = { id: string; label: string; perRoll: number };
 
-export type AiInfo = AiSettings & { hasKey: boolean; models: AiModel[] };
+type AiInfo = AiSettings & { hasKey: boolean; models: AiModel[] };
 
 export const aiSettingsQueryOptions = queryOptions({
   queryKey: ["ai-settings"],

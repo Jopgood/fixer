@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
-export type Fact = { label: string; value: ReactNode; source?: string; mono?: boolean };
+type Fact = { label: string; value: ReactNode; source?: string; mono?: boolean };
 
 /** Read-only facts under the fields: EXIF, or what a frame takes from its roll. */
 export function DetailFacts({ facts }: { facts: Fact[] }) {

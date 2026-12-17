@@ -1,23 +1,21 @@
 import type { Asset, Suggestion } from "@/lib/api/assets";
 import type { BrowseTab } from "@/lib/browse-search";
 
-/** The grid views in the sidebar. Each browse route declares one in `staticData`. */
-export type ViewKind = "all" | "favourites" | "digital" | "suggestions" | "roll" | "collection";
-
-declare module "@tanstack/react-router" {
-  interface StaticDataRouteOption {
-    view?: ViewKind;
-  }
-}
-
 export type View =
   | { kind: "all" | "favourites" | "digital" }
   | { kind: "suggestions"; group: string | null }
   | { kind: "roll"; rollId: string }
   | { kind: "collection"; collectionId: string };
 
+declare module "@tanstack/react-router" {
+  interface StaticDataRouteOption {
+    /** Each browse route names its grid view here. */
+    view?: View["kind"];
+  }
+}
+
 /** A suggestion's group key: `tag:dusk`, `place:Beacon Hill`. */
-export function suggestionKey(s: { kind: string; value: string }) {
+function suggestionKey(s: { kind: string; value: string }) {
   return `${s.kind}:${s.value}`;
 }
 

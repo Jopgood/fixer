@@ -1,10 +1,9 @@
 import { Button } from "@/components/ui/button";
-import { cancelSuggestions } from "@/lib/api/suggestions";
+import { cancelSuggestions, useSuggesting } from "@/lib/api/suggestions";
 import { useActivity } from "@/stores/activity-store";
 
-/** While a batch is out with Claude: how far it has got, and a way to stop it. */
 export function SuggestBanner() {
-  const suggesting = useActivity((s) => s.suggesting);
+  const suggesting = useSuggesting();
   const progress = useActivity((s) => s.progress);
   if (!suggesting) return null;
 

@@ -35,7 +35,7 @@ export function BrowserTopbar({ crumbs }: { crumbs: Crumbs }) {
         size="sm"
         title="Filter (⇧F)"
         onClick={() => void updateSearch({ filter: filter ? undefined : {} })}
-        className={cn("rounded-full bg-transparent dark:bg-transparent", filter && "border-primary dark:border-primary")}
+        className={cn("rounded-full bg-transparent", filter && "border-primary")}
       >
         <ListFilterIcon />
         Filter

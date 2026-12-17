@@ -9,7 +9,6 @@ use tauri::{AppHandle, Emitter, Runtime, State};
 
 const SUGGEST_PROGRESS: &str = "suggest-progress";
 
-/// AI settings as the settings page shows them.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AiInfo {
@@ -44,7 +43,6 @@ pub async fn save_ai(state: State<'_, AppState>, settings: ai::Settings) -> Resu
     on_library(&state, move |library| library.save_ai_settings(&settings)).await
 }
 
-/// Save the API key in the Keychain; an empty key removes it.
 #[tauri::command]
 pub async fn set_api_key(key: String) -> Result<()> {
     keychain::set_key(&key)
@@ -59,7 +57,6 @@ pub async fn suggest_estimate(
     on_library(&state, move |library| library.suggest_estimate(&ids, again)).await
 }
 
-/// Ask Claude about the frames, sending `suggest-progress` as each one comes back.
 #[tauri::command]
 pub async fn suggest<R: Runtime>(
     app: AppHandle<R>,
@@ -74,7 +71,6 @@ pub async fn suggest<R: Runtime>(
     .await
 }
 
-/// Stop the run: frames not yet sent are skipped, those in flight finish.
 #[tauri::command]
 pub fn cancel_suggest(state: State<AppState>) {
     state.cancel_suggest.store(true, Ordering::Relaxed);

@@ -118,7 +118,6 @@ impl Index {
         Ok(paths)
     }
 
-    /// How many frames each roll has.
     pub fn roll_counts(&self) -> Result<HashMap<String, i64>> {
         let conn = self.conn();
         let mut stmt =
@@ -133,6 +132,16 @@ impl Index {
         let mut stmt =
             conn.prepare("SELECT * FROM assets ORDER BY COALESCE(shot_date, imported_at), frame_no, path")?;
         let assets = stmt.query_map([], |row| asset(row, cache))?.collect::<rusqlite::Result<_>>()?;
+        Ok(assets)
+    }
+
+    pub fn get(&self, ids: &[i64], cache: &Cache) -> Result<Vec<Asset>> {
+        let conn = self.conn();
+        let mut stmt = conn.prepare_cached("SELECT * FROM assets WHERE id = ?1")?;
+        let mut assets = Vec::with_capacity(ids.len());
+        for id in ids {
+            assets.push(stmt.query_row([id], |row| asset(row, cache))?);
+        }
         Ok(assets)
     }
 

@@ -81,7 +81,6 @@ impl Library {
         settings.save(&self.dir)
     }
 
-    /// The photo file for an index id.
     fn photo(&self, id: i64) -> Result<PathBuf> {
         Ok(self.vault.path.join(self.index.path_of(id)?))
     }

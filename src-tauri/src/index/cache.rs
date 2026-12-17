@@ -26,7 +26,6 @@ impl Cache {
         self.sharded("thumbs", hash)
     }
 
-    /// The grid thumbnail, if it has been made.
     pub fn thumb(&self, hash: &str) -> Option<PathBuf> {
         Some(self.thumb_path(hash)).filter(|path| path.exists())
     }

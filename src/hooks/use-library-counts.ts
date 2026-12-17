@@ -2,7 +2,6 @@ import { useMemo } from "react";
 
 import { useAssets } from "@/lib/api/assets";
 
-/** The numbers beside each sidebar item. */
 export function useLibraryCounts() {
   const assets = useAssets();
 

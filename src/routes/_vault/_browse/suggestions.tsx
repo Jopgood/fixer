@@ -12,7 +12,6 @@ function Suggestions() {
   return (
     <PhotoBrowser
       crumbs={{ section: "Library", page: "Suggestions" }}
-      title="Suggestions"
       header={<SuggestionGroups />}
       showTabs={false}
       emptyMessage="Nothing waiting. Suggest tags for a roll from ⌘K."

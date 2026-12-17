@@ -1,13 +1,14 @@
 import { AutosaveField } from "@/components/autosave-field";
 import { DetailHeading } from "@/components/detail/detail-heading";
 import { FieldRow } from "@/components/field-row";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { OptionSelect } from "@/components/option-select";
+import { cn } from "@/lib/utils";
 import { COLLECTION_KINDS, useSaveCollection, type Collection } from "@/lib/api/collections";
+import { INLINE_CONTROL } from "@/lib/field-styles";
 import { PARTIAL_DATE_HINT } from "@/lib/format";
 
-const capitalise = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
+const KIND_OPTIONS = COLLECTION_KINDS.map((kind) => ({ value: kind, label: kind }));
 
-/** A collection's name, kind, dates and place. */
 export function CollectionDetail({ collection }: { collection: Collection }) {
   const saveCollection = useSaveCollection();
   const save = (patch: Partial<Collection>) => saveCollection.mutate({ ...collection, ...patch });
@@ -22,18 +23,12 @@ export function CollectionDetail({ collection }: { collection: Collection }) {
         onSave={(name) => save({ name: name || collection.name })}
       />
       <FieldRow label="Kind">
-        <Select value={collection.kind} onValueChange={(kind) => save({ kind })}>
-          <SelectTrigger size="sm" className="-ml-2 w-[calc(100%+0.5rem)] border-transparent bg-transparent shadow-none hover:border-input dark:bg-transparent">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {COLLECTION_KINDS.map((kind) => (
-              <SelectItem key={kind} value={kind}>
-                {capitalise(kind)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <OptionSelect
+          value={collection.kind}
+          options={KIND_OPTIONS}
+          onValueChange={(kind) => save({ kind })}
+          className={cn(INLINE_CONTROL, "capitalize")}
+        />
       </FieldRow>
       <AutosaveField label="From" mono value={collection.from} placeholder={PARTIAL_DATE_HINT} onSave={(from) => save({ from })} />
       <AutosaveField label="to" mono value={collection.to} placeholder="optional" onSave={(to) => save({ to })} />

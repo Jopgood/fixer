@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
-/** One icon in the narrow rail at the far left, named in a tooltip. */
 export function RailButton({
   icon: Icon,
   label,

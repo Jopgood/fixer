@@ -1,7 +1,7 @@
 import { useLocation } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
-import { BrowserHeader } from "@/components/browser/browser-header";
+import { BrowserTabs } from "@/components/browser/browser-tabs";
 import { BrowserTopbar, type Crumbs } from "@/components/browser/browser-topbar";
 import { FilterBar } from "@/components/browser/filter-bar";
 import { Loupe } from "@/components/browser/loupe";
@@ -16,14 +16,15 @@ import { useUi } from "@/stores/ui-store";
 
 type PhotoBrowserProps = {
   crumbs: Crumbs;
-  title: ReactNode;
-  /** Under the title. */
+  /** The crumb's page unless given. */
+  title?: ReactNode;
+  /** Under the title: a roll's chips, the suggestion groups. */
   header?: ReactNode;
   /** All · Favourites · Untagged. Off where it would repeat the view. */
   showTabs?: boolean;
   /** Label tiles by frame number (a roll). */
   frameNumbers?: boolean;
-  emptyMessage: string;
+  emptyMessage?: string;
   /** The detail panel while nothing is selected: the roll or collection itself. */
   idlePanel?: ReactNode;
 };
@@ -35,11 +36,11 @@ type PhotoBrowserProps = {
  */
 export function PhotoBrowser({
   crumbs,
-  title,
+  title = crumbs.page,
   header,
   showTabs = true,
   frameNumbers = false,
-  emptyMessage,
+  emptyMessage = "Nothing here.",
   idlePanel,
 }: PhotoBrowserProps) {
   useBrowserHotkeys();
@@ -60,9 +61,15 @@ export function PhotoBrowser({
         <PhotoGrid
           assets={visible}
           header={
-            <BrowserHeader title={title} showTabs={showTabs}>
+            <header className="flex flex-col gap-3.5 px-5 pt-5">
+              <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
               {header}
-            </BrowserHeader>
+              {showTabs && (
+                <div className="border-b pb-3">
+                  <BrowserTabs />
+                </div>
+              )}
+            </header>
           }
           emptyMessage={emptyMessage}
           frameNumbers={frameNumbers}

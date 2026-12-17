@@ -11,7 +11,6 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::PathBuf;
 
-/// A roll in the sidebar, with how many frames it has.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RollWithCount {

@@ -29,7 +29,6 @@ pub struct ImportReport {
     pub failed: Vec<String>,
 }
 
-/// A photo that isn't in the vault yet.
 struct NewPhoto {
     source: PathBuf,
     hash: String,
@@ -208,7 +207,6 @@ mod tests {
         }
         assert!(!folder.join("clip.mov").exists());
         assert!(!folder.join("notes.txt").exists());
-        // The source is untouched.
         assert!(source.join("a.jpg").exists() && source.join("clip.mov").exists());
         assert_eq!(library.assets().unwrap().len(), 3);
 

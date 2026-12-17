@@ -2,9 +2,10 @@ import { ArrowLeftIcon, ArrowRightIcon, PauseIcon, PlayIcon } from "lucide-react
 
 import { Button } from "@/components/ui/button";
 import type { Asset } from "@/lib/api/assets";
+import { displayName } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-const controlClass = "bg-panel/80 dark:bg-panel/80";
+const controlClass = "bg-panel/80";
 
 /** Present mode's caption and controls, along the bottom; shown while the mouse moves. */
 export function PresentBar({
@@ -37,7 +38,7 @@ export function PresentBar({
       )}
     >
       <div className="flex flex-col gap-0.5">
-        <b>{asset.title || asset.originalFilename}</b>
+        <b>{displayName(asset)}</b>
         <span className="font-mono text-[11px] text-muted-foreground">{details}</span>
       </div>
       <span className="flex-1" />
