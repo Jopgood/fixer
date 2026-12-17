@@ -5,7 +5,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   applyEdit, editAssets, fmtRange, getKit, importFolder, listAssets, listCollections, listRolls, markFolderAsRoll,
-  rebuildIndex, saveCollection, type Asset, type Collection, type Edit, type Kit, type RollItem, type Vault,
+  rebuildIndex, saveCollection, suggestEstimate, suggest, cancelSuggest, type Estimate, type SuggestProgress, type Asset, type Collection, type Edit, type Kit, type RollItem, type Vault,
 } from "./api";
 import Icon, { type IconName } from "./Icon";
 import Panel from "./Panel";
@@ -59,6 +59,8 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
   const [loupe, setLoupe] = useState(false);
   const [present, setPresent] = useState<{ list: Asset[]; start: number } | null>(null);
   const [cmdk, setCmdk] = useState<string | null>(null); // open, with this starting query
+  const [ask, setAsk] = useState<{ ids: number[]; again: boolean; est: Estimate } | null>(null); // confirm before sending
+  const [suggesting, setSuggesting] = useState(false);
   const [width, setWidth] = useState(0);
   const [headH, setHeadH] = useState(0);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -133,6 +135,28 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
     setNotice(`Made ${n} ${n === 1 ? "roll" : "rolls"}. Fill in the film stock to finish ${n === 1 ? "it" : "them"}.`);
     await reload();
   });
+
+  // AI: nothing is sent until the user has seen the count and cost and said yes.
+  const askSuggest = (ids: number[], again = false) =>
+    suggestEstimate(ids, again).then((est) => setAsk({ ids, again, est })).catch((e) => setError(String(e)));
+  const doSuggest = (ids: number[], again: boolean) => {
+    setAsk(null); setSuggesting(true); setError(null); setNotice(null);
+    let unlisten = () => {};
+    listen<SuggestProgress>("suggest-progress", (e) => {
+      const p = e.payload;
+      setProgress({ done: p.done, total: p.total });
+      if (!p.error) setAll((xs) => xs.map((x) => (x.id === p.id ? { ...x, suggestions: p.suggestions } : x)));
+    }).then((u) => (unlisten = u));
+    suggest(ids, again)
+      .then((r) => {
+        const parts = [`Suggestions ready for ${r.done} ${r.done === 1 ? "frame" : "frames"}`];
+        if (r.failed) parts.push(`${r.failed} failed: ${r.error}`);
+        if (r.cancelled) parts.push("stopped");
+        (r.failed && !r.done ? setError : setNotice)(parts.join(" · "));
+      })
+      .catch((e) => setError(String(e)))
+      .finally(() => { unlisten(); setSuggesting(false); setProgress(null); });
+  };
 
   const doRebuild = () => run(async () => {
     const n = await rebuildIndex();
@@ -281,6 +305,9 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
     ] : []),
     ...(assets.length ? [{ label: "Present", keys: "⌘P", run: startPresent }] : []),
     { label: filter ? "Hide filters" : "Filter…", keys: "⇧F", run: toggleFilter },
+    ...(roll ? [{ label: "Suggest tags for this roll", run: () => askSuggest(inView.map((a) => a.id)) }] : []),
+    ...(ids.length ? [{ label: many ? "Suggest tags for selection" : "Suggest tags for this frame", run: () => askSuggest(ids) },
+      { label: "Suggest again for " + (many ? "selection" : "this frame"), run: () => askSuggest(ids, true) }] : []),
     { label: "Import folder…", run: doImport },
     { label: "New collection", run: () => newCollection([]) },
     { label: "Go to All photos", run: () => go("all") },
@@ -297,6 +324,26 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
 
   return (
     <div className="library">
+      {ask && (
+        <div className="overlay" onMouseDown={() => setAsk(null)}>
+          <div className="cmdk dialog" onMouseDown={(e) => e.stopPropagation()}>
+            {ask.est.blocked ? <>
+              <p>{ask.est.blocked}</p>
+              <div className="row end"><button onClick={() => setAsk(null)}>Close</button>
+                <button className="primary" onClick={() => { setAsk(null); go("ai"); }}>Open AI settings</button></div>
+            </> : ask.est.frames === 0 ? <>
+              <p>These frames already have suggestions.</p>
+              <div className="row end"><button onClick={() => setAsk(null)}>Close</button>
+                <button className="primary" onClick={() => askSuggest(ask.ids, true)}>Ask again</button></div>
+            </> : <>
+              <h2 className="plain">Send {ask.est.frames} {ask.est.frames === 1 ? "frame" : "frames"} to {ask.est.model}?</h2>
+              <p className="muted small">A 1024-pixel copy of each, without metadata, plus the roll's film stock and collection names. About ${ask.est.dollars < 0.01 ? "0.01" : ask.est.dollars.toFixed(2)} on your API key. Suggestions wait for you to accept them.</p>
+              <div className="row end"><button onClick={() => setAsk(null)}>Cancel</button>
+                <button className="primary" autoFocus onClick={() => doSuggest(ask.ids, ask.again)}>Send</button></div>
+            </>}
+          </div>
+        </div>
+      )}
       {cmdk !== null && <Commands commands={commands} initial={cmdk} onClose={() => setCmdk(null)} />}
       <div className="rail" data-tauri-drag-region>
         {railBtn("library", "Library", () => go("all"), view !== "kit" && view !== "ai")}
@@ -345,6 +392,10 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
           </div>
           {filter && <FilterBar f={filter} onChange={(f) => { setFilter(f); setSelected(null); setPicked(new Set()); }}
             inView={inView} rolls={rollMap} collections={collections} />}
+          {suggesting && !notice && !error && (
+            <div className="note"><span>Asking Claude… {progress ? `${progress.done} of ${progress.total}` : ""}</span><span className="spacer" />
+              <button onClick={() => cancelSuggest()}>Stop</button></div>
+          )}
           {(notice || error) && (
             <div className={"note" + (error ? " error" : "")}>
               <span>{error ?? notice}</span>

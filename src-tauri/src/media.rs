@@ -124,4 +124,21 @@ mod tests {
         assert_eq!(super::exif_date("0000:00:00 00:00:00"), None);
         assert_eq!(super::exif_date("garbage"), None);
     }
+
+    /// The copy sent to Claude is drawn from pixels only: no EXIF, so no GPS, camera or date.
+    #[test]
+    fn small_copy_has_no_metadata() {
+        let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/source/b.jpg");
+        let orig = super::read(&src).unwrap();
+        let (date, camera) = (orig.captured_at.expect("fixture has a date"), orig.camera.expect("fixture has a camera"));
+        let dir = tempfile::tempdir().unwrap();
+        let out = dir.path().join("small.jpg");
+        super::thumbnail(&src, &out, 1024).unwrap();
+        let i = super::read(&out).unwrap();
+        assert_eq!((i.captured_at, i.camera, i.lens), (None, None, None));
+        // ImageIO writes its own colour space and pixel size; nothing from the original survives.
+        let bytes = std::fs::read(&out).unwrap();
+        let has = |s: &str| bytes.windows(s.len()).any(|w| w == s.as_bytes());
+        assert!(!has(&camera) && !has(&date[..10].replace('-', ":")), "original metadata left in the copy");
+    }
 }

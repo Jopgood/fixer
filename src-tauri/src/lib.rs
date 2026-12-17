@@ -11,6 +11,7 @@ mod vault;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{AppHandle, Emitter, Manager, State};
 
 pub type Res<T> = Result<T, String>;
@@ -342,6 +343,176 @@ async fn set_api_key(key: String) -> Res<()> {
     ai::set_key(&key)
 }
 
+/// Frames a run would send: those with no suggestions yet, or all of them with `again`.
+fn to_suggest(s: &Session, ids: &[i64], again: bool) -> Res<Vec<(i64, PathBuf)>> {
+    let index = index::Index::open(&s.index_dir)?;
+    let mut out = Vec::new();
+    for &id in ids {
+        let photo = s.vault.path.join(index.path_of(id)?);
+        if again || sidecar::read_or_new(&photo)?.suggestions.is_empty() {
+            out.push((id, photo));
+        }
+    }
+    Ok(out)
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Estimate {
+    frames: usize,
+    dollars: f64,
+    model: &'static str,
+    /// Why a run can't start yet, if it can't.
+    blocked: Option<&'static str>,
+}
+
+#[tauri::command]
+async fn suggest_estimate(state: State<'_, Current>, ids: Vec<i64>, again: bool) -> Res<Estimate> {
+    let s = session(&state)?;
+    let ai = ai::load(&s.index_dir);
+    let frames = to_suggest(&s, &ids, again)?.len();
+    let blocked = if !ai.enabled {
+        Some("AI suggestions are off. Turn them on in AI settings.")
+    } else if ai::key().is_none() {
+        Some("No API key yet. Add one in AI settings.")
+    } else {
+        None
+    };
+    Ok(Estimate { frames, dollars: ai::estimate(&ai.model, frames), model: ai::model(&ai.model).label, blocked })
+}
+
+static CANCEL: AtomicBool = AtomicBool::new(false);
+
+#[tauri::command]
+fn cancel_suggest() {
+    CANCEL.store(true, Ordering::Relaxed);
+}
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+struct SuggestProgress {
+    done: usize,
+    total: usize,
+    id: i64,
+    /// The frame's waiting suggestions after this run.
+    suggestions: Vec<sidecar::Suggestion>,
+    error: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SuggestReport {
+    done: usize,
+    failed: usize,
+    /// The first error, as an example.
+    error: Option<String>,
+    cancelled: bool,
+}
+
+/// Ask Claude about each frame, four at a time. Each answer goes into the frame's
+/// sidecar as waiting suggestions, then the index.
+#[tauri::command]
+async fn suggest(app: AppHandle, state: State<'_, Current>, ids: Vec<i64>, again: bool) -> Res<SuggestReport> {
+    let s = session(&state)?;
+    let settings = ai::load(&s.index_dir);
+    if !settings.enabled {
+        return Err("AI suggestions are off.".into());
+    }
+    let key = ai::key().ok_or("No API key yet. Add one in AI settings.")?;
+    let frames = to_suggest(&s, &ids, again)?;
+    let collections = collection::load_all(&s.vault.path)?;
+    let vocabulary = if settings.send_tags {
+        let mut counts = std::collections::HashMap::<String, usize>::new();
+        for a in index::Index::open(&s.index_dir)?.list()? {
+            for t in a.tags {
+                *counts.entry(t).or_default() += 1;
+            }
+        }
+        let mut v: Vec<_> = counts.into_iter().collect();
+        v.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+        v.into_iter().take(200).map(|(t, _)| t).collect()
+    } else {
+        Vec::new()
+    };
+    CANCEL.store(false, Ordering::Relaxed);
+    let shared = std::sync::Arc::new((s, settings, key, collections, vocabulary, reqwest::Client::new()));
+    let limit = std::sync::Arc::new(tokio::sync::Semaphore::new(4));
+    let total = frames.len();
+    let done = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let mut tasks = Vec::new();
+    for (id, photo) in frames {
+        let (shared, limit, done, app) = (shared.clone(), limit.clone(), done.clone(), app.clone());
+        tasks.push(tauri::async_runtime::spawn(async move {
+            let _slot = limit.acquire().await.unwrap();
+            if CANCEL.load(Ordering::Relaxed) {
+                return None;
+            }
+            let (s, settings, key, collections, vocabulary, client) = &*shared;
+            let r = suggest_one(s, settings, key, collections, vocabulary, client, &photo).await;
+            let n = done.fetch_add(1, Ordering::Relaxed) + 1;
+            let (suggestions, error) = match r {
+                Ok(list) => (list, None),
+                Err(e) => (Vec::new(), Some(e)),
+            };
+            let _ = app.emit("suggest-progress", SuggestProgress { done: n, total, id, suggestions, error: error.clone() });
+            Some(error)
+        }));
+    }
+    let mut report = SuggestReport { done: 0, failed: 0, error: None, cancelled: false };
+    for t in tasks {
+        match t.await.map_err(err)? {
+            None => report.cancelled = true,
+            Some(None) => report.done += 1,
+            Some(Some(e)) => {
+                report.failed += 1;
+                report.error.get_or_insert(e);
+            }
+        }
+    }
+    Ok(report)
+}
+
+async fn suggest_one(
+    s: &Session,
+    settings: &ai::Settings,
+    key: &str,
+    collections: &[collection::Collection],
+    vocabulary: &[String],
+    client: &reqwest::Client,
+    photo: &Path,
+) -> Res<Vec<sidecar::Suggestion>> {
+    let sc = sidecar::read_or_new(photo)?;
+    let roll = if sc.roll_id.is_empty() { None } else { roll::load(&s.vault.path, &sc.roll_id)? };
+    let ctx = ai::Context {
+        stock: roll.map(|r| r.stock).unwrap_or_default(),
+        collections: collections
+            .iter()
+            .filter(|c| sc.collections.contains(&c.id))
+            .map(|c| if c.place.is_empty() { c.name.clone() } else { format!("{} ({})", c.name, c.place) })
+            .collect(),
+        tags: sc.tags.clone(),
+        avoid: sc.suggestions.iter().map(|x| x.value.clone()).collect(),
+        vocabulary: vocabulary.to_vec(),
+    };
+    // A small copy with no metadata: ImageIO writes only the pixels.
+    let hex = sc.hash.trim_start_matches("blake3:");
+    let jpeg = s.index_dir.join("ai").join(format!("{hex}.jpg"));
+    if !jpeg.exists() {
+        std::fs::create_dir_all(jpeg.parent().unwrap()).map_err(err)?;
+        media::thumbnail(photo, &jpeg, 1024)?;
+    }
+    let bytes = std::fs::read(&jpeg).map_err(err)?;
+    let body = ai::call(client, key, &ai::request(&settings.model, &bytes, &ctx)).await?;
+    let now = chrono::Utc::now().format("%Y-%m-%dT%H:%M:%SZ").to_string();
+    let new = ai::parse(&body, &settings.model, &now, &ctx)?;
+    // Re-read: the user may have edited the frame while Claude was looking at it.
+    let mut sc = sidecar::read_or_new(photo)?;
+    sc.suggestions.extend(new);
+    sidecar::write(photo, &sc)?;
+    index::Index::open(&s.index_dir)?.reindex(&s.vault.path, photo)?;
+    Ok(sc.pending().cloned().collect())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -388,7 +559,10 @@ pub fn run() {
             save_kit,
             get_ai,
             save_ai,
-            set_api_key
+            set_api_key,
+            suggest_estimate,
+            suggest,
+            cancel_suggest
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

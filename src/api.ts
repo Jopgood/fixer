@@ -67,6 +67,12 @@ export const saveKit = (kit: Kit) => invoke<void>("save_kit", { kit });
 
 export const getAi = () => invoke<AiInfo>("get_ai");
 export const saveAi = (settings: AiSettings) => invoke<void>("save_ai", { settings });
+export type Estimate = { frames: number; dollars: number; model: string; blocked: string | null };
+export type SuggestProgress = { done: number; total: number; id: number; suggestions: Suggestion[]; error: string | null };
+export type SuggestReport = { done: number; failed: number; error: string | null; cancelled: boolean };
+export const suggestEstimate = (ids: number[], again: boolean) => invoke<Estimate>("suggest_estimate", { ids, again });
+export const suggest = (ids: number[], again: boolean) => invoke<SuggestReport>("suggest", { ids, again });
+export const cancelSuggest = () => invoke<void>("cancel_suggest");
 export const setApiKey = (key: string) => invoke<void>("set_api_key", { key });
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

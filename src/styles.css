@@ -137,3 +137,7 @@ input::placeholder, textarea::placeholder { color: #6A6A70; }
 .models { display: flex; flex-direction: column; gap: 6px; width: 100%; }
 .row.gap { display: flex; align-items: center; gap: 10px; }
 .sent { margin: 0; padding-left: 18px; line-height: 1.7; }
+.dialog { padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; width: 440px; }
+.dialog p { margin: 0; line-height: 1.5; }
+h2.plain { color: var(--text); font-size: 14px; margin: 0; }
+.row.end { justify-content: flex-end; }
