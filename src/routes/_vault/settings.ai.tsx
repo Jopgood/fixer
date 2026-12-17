@@ -21,21 +21,29 @@ function AiSettingsPage() {
     <div className="flex max-w-[640px] flex-1 flex-col items-start gap-2.5 overflow-y-auto px-6 py-5">
       <h1 className="text-xl font-bold">AI suggestions</h1>
       <Note>
-        Claude can suggest tags, a caption and a place for each frame. You accept or reject every
-        suggestion; nothing is written as fact until you do. These settings are for this vault on this
-        Mac only.
+        Claude can suggest tags, a caption and a place for each frame. You accept or reject every suggestion;
+        nothing is written as fact until you do. These settings are for this vault on this Mac only.
       </Note>
       <Label className="font-normal">
-        <Checkbox checked={settings.enabled} onCheckedChange={(enabled) => save({ enabled: enabled === true })} />
+        <Checkbox
+          checked={settings.enabled}
+          onCheckedChange={(enabled) => save({ enabled: enabled === true })}
+        />
         Turn on AI suggestions
       </Label>
 
       <Heading>API key</Heading>
-      <Note>An Anthropic API key, from console.anthropic.com. Kept in your Mac's Keychain, never in the vault.</Note>
+      <Note>
+        An Anthropic API key, from console.anthropic.com. Kept in your Mac's Keychain, never in the vault.
+      </Note>
       <ApiKeyField hasKey={settings.hasKey} />
 
       <Heading>Model</Heading>
-      <ModelPicker models={settings.models} value={settings.model} onValueChange={(model) => save({ model })} />
+      <ModelPicker
+        models={settings.models}
+        value={settings.model}
+        onValueChange={(model) => save({ model })}
+      />
 
       <Heading>What is sent</Heading>
       <ul className="m-0 list-disc pl-4.5 text-[11px] leading-[1.7] text-muted-foreground">
@@ -44,7 +52,10 @@ function AiSettingsPage() {
         <li>Never your original files, file or folder names, or anything about you</li>
       </ul>
       <Label className="font-normal">
-        <Checkbox checked={settings.sendTags} onCheckedChange={(sendTags) => save({ sendTags: sendTags === true })} />
+        <Checkbox
+          checked={settings.sendTags}
+          onCheckedChange={(sendTags) => save({ sendTags: sendTags === true })}
+        />
         Also send my 200 most-used tags, so Claude reuses them
       </Label>
     </div>

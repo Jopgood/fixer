@@ -18,7 +18,7 @@ Read these before starting any task:
 
 ## Front-end conventions
 
-Run `pnpm verify` (typecheck, tests, build) before committing.
+Run `pnpm format` (Prettier) and `pnpm verify` (format check, typecheck, tests, build) before committing.
 
 ```
 src/
@@ -75,7 +75,7 @@ src-tauri/src/
 
 ## Rules that must not be broken
 
-1. **Never rename or move a user's photo after import.** The original filename is kept forever. Renaming in Fixer changes a *display name* stored in metadata only. Shoot and roll folders are named once at import and never renamed.
+1. **Never rename or move a user's photo after import.** The original filename is kept forever. Renaming in Fixer changes a _display name_ stored in metadata only. Shoot and roll folders are named once at import and never renamed.
 2. **Never delete anything** unless the user explicitly asks. Rejects are hidden, not deleted.
 3. **Sidecars are the source of truth.** Each photo's metadata (tags, rating, favourite, display name, collection membership) lives in a standard XMP sidecar beside it (`DSC_4812.ARW.xmp`). The SQLite database is an index built from sidecars and must be rebuildable from the vault alone.
 4. **The index lives outside the vault**, per Mac (e.g. `~/Library/Application Support/Fixer/<vault-id>/`). Never write the database or thumbnails into the vault, which may be synced by iCloud Drive.
@@ -98,7 +98,7 @@ Fixer Vault/
 
 ## Out of scope for now — do not build
 
-- **Culling** (pick/reject flow, burst grouping, first-step modes) — on hold, logic not decided. Favourites *are* in scope.
+- **Culling** (pick/reject flow, burst grouping, first-step modes) — on hold, logic not decided. Favourites _are_ in scope.
 - **Splitting imports into shoots** by time gap — on hold. For now one import = one batch.
 - Video and Live Photos (skip on import, report the count), file conversion, sharing, sync services, iPhone app, faces, map view.
 

@@ -35,5 +35,7 @@ export function fileSrc(path: string): string {
 
 export function setFullscreen(on: boolean): Promise<void> {
   // Not worth an error toast if the window refuses; the slideshow works either way.
-  return getCurrentWindow().setFullscreen(on).catch(() => {});
+  return getCurrentWindow()
+    .setFullscreen(on)
+    .catch(() => {});
 }

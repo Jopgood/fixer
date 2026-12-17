@@ -36,7 +36,10 @@ function VaultLayout() {
   useResetOnNavigate();
 
   return (
-    <SidebarProvider className="h-svh min-h-0 py-2 pr-2" style={{ "--sidebar-width": "14.5rem" } as React.CSSProperties}>
+    <SidebarProvider
+      className="h-svh min-h-0 py-2 pr-2"
+      style={{ "--sidebar-width": "14.5rem" } as React.CSSProperties}
+    >
       <AppRail />
       <AppSidebar />
       <SidebarInset className="relative min-w-0 flex-row overflow-hidden rounded-xl border bg-panel">

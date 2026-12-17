@@ -40,7 +40,11 @@ export function PhotoFields({ asset, many = false }: { asset: Asset; many?: bool
         </>
       )}
       <FieldRow label="Rating">
-        <Rating aria-label="Rating" value={asset.rating} onValueChange={(value) => edit({ kind: "rating", value })} />
+        <Rating
+          aria-label="Rating"
+          value={asset.rating}
+          onValueChange={(value) => edit({ kind: "rating", value })}
+        />
       </FieldRow>
       <FieldRow label="Tags">
         <TagEditor

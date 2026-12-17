@@ -31,9 +31,7 @@ export function useImportFolder() {
   return useMutation({
     mutationKey: [...LIBRARY_WORK, "import"],
     mutationFn: ({ source, onProgress }: { source: string; onProgress: (p: Progress) => void }) =>
-      withEvents("import-progress", onProgress, () =>
-        invoke<ImportReport>("import_folder", { source }),
-      ),
+      withEvents("import-progress", onProgress, () => invoke<ImportReport>("import_folder", { source })),
     onSuccess: () => invalidateRolls(queryClient),
   });
 }

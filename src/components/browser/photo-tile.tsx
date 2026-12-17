@@ -29,7 +29,7 @@ export const PhotoTile = memo(function PhotoTile({ asset, frameNumbers, onSelect
           selected && "outline-2 outline-offset-2 outline-primary",
           // An AI answer arriving: a box sweeps open over the frame.
           arriving &&
-            "after:pointer-events-none after:absolute after:rounded-sm after:border after:border-primary after:animate-sweep",
+            "after:pointer-events-none after:absolute after:animate-sweep after:rounded-sm after:border after:border-primary",
         )}
       >
         {asset.thumb && (
@@ -51,7 +51,9 @@ export const PhotoTile = memo(function PhotoTile({ asset, frameNumbers, onSelect
           {frameNumbers ? String(asset.frameNo ?? "–").padStart(2, "0") : name}
         </span>
         {asset.rating > 0 && <span className="text-primary">{"★".repeat(asset.rating)}</span>}
-        {asset.favorite && <HeartIcon aria-label="Favourite" className="size-[11px] flex-none text-primary" />}
+        {asset.favorite && (
+          <HeartIcon aria-label="Favourite" className="size-[11px] flex-none text-primary" />
+        )}
       </div>
     </div>
   );

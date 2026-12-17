@@ -1,10 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import {
-  queryOptions,
-  useMutation,
-  useQueryClient,
-  useSuspenseQuery,
-} from "@tanstack/react-query";
+import { queryOptions, useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 
 /** Per vault, on this Mac. AI is off until the person turns it on. */
 type AiSettings = { enabled: boolean; model: string; sendTags: boolean };

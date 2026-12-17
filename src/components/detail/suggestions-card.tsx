@@ -36,21 +36,43 @@ export function SuggestionsCard({ asset }: { asset: Asset }) {
         <span className="flex-1 text-[11px] text-muted-foreground">
           {pluralize(suggestions.length, "suggestion")} · {formatRelativeTime(newest)}
         </span>
-        <Button variant="link" size="xs" className="h-auto px-0 text-muted-foreground" title="Accept all (A)" onClick={() => review(true)}>
+        <Button
+          variant="link"
+          size="xs"
+          className="h-auto px-0 text-muted-foreground"
+          title="Accept all (A)"
+          onClick={() => review(true)}
+        >
           Accept all
         </Button>
-        <Button variant="link" size="xs" className="h-auto px-0 text-muted-foreground" title="Reject all (⇧A)" onClick={() => review(false)}>
+        <Button
+          variant="link"
+          size="xs"
+          className="h-auto px-0 text-muted-foreground"
+          title="Reject all (⇧A)"
+          onClick={() => review(false)}
+        >
           Reject
         </Button>
       </div>
       {caption && (
-        <button type="button" title={HOW} onClick={decide(caption)} className="text-left text-xs leading-normal">
+        <button
+          type="button"
+          title={HOW}
+          onClick={decide(caption)}
+          className="text-left text-xs leading-normal"
+        >
           <TypedText text={caption.value} fresh={Date.now() - Date.parse(caption.created) < FRESH_MS} />
         </button>
       )}
       <div className="flex flex-wrap gap-1.5">
         {chips.map((suggestion) => (
-          <Badge key={suggestion.kind + suggestion.value} variant="suggestion" asChild className="h-[22px] px-2 font-normal">
+          <Badge
+            key={suggestion.kind + suggestion.value}
+            variant="suggestion"
+            asChild
+            className="h-[22px] px-2 font-normal"
+          >
             <button type="button" title={HOW} onClick={decide(suggestion)}>
               {suggestion.kind === "place" ? `${suggestion.value}?` : tagLeaf(suggestion.value)}
             </button>

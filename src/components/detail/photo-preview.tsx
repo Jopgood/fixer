@@ -1,4 +1,3 @@
-
 import type { Asset } from "@/lib/api/assets";
 import { fileSrc } from "@/lib/tauri";
 

@@ -62,7 +62,13 @@ export function AppSidebar() {
     { to: "/digital", Icon: CameraIcon, label: "Digital", count: counts.digital },
   ];
   if (counts.waiting > 0) {
-    views.push({ to: "/suggestions", Icon: SparkleIcon, label: "Suggestions", count: counts.waiting, iconClass: "text-primary!" });
+    views.push({
+      to: "/suggestions",
+      Icon: SparkleIcon,
+      label: "Suggestions",
+      count: counts.waiting,
+      iconClass: "text-primary!",
+    });
   }
 
   return (
@@ -72,11 +78,7 @@ export function AppSidebar() {
           <span title={vault?.path} className="flex-1 truncate text-sm font-semibold tracking-tight">
             {vault?.name}
           </span>
-          <button
-            type="button"
-            title="Command menu"
-            onClick={() => uiStore.actions.openCommandMenu()}
-          >
+          <button type="button" title="Command menu" onClick={() => uiStore.actions.openCommandMenu()}>
             <Kbd className="bg-transparent font-mono">⌘K</Kbd>
           </button>
         </div>
@@ -84,8 +86,7 @@ export function AppSidebar() {
 
       <SidebarContent className="gap-0">
         <SidebarGroup>
-          <SidebarMenu className="gap-0.5">{views.map(navItem)}
-          </SidebarMenu>
+          <SidebarMenu className="gap-0.5">{views.map(navItem)}</SidebarMenu>
         </SidebarGroup>
 
         <SidebarGroup>

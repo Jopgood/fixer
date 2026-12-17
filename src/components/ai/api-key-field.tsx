@@ -13,7 +13,12 @@ export function ApiKeyField({ hasKey }: { hasKey: boolean }) {
     return (
       <div className="flex items-center gap-2.5">
         <span className="text-primary">Key saved</span>
-        <Button variant="link" size="xs" className="text-muted-foreground" onClick={() => setApiKey.mutate("")}>
+        <Button
+          variant="link"
+          size="xs"
+          className="text-muted-foreground"
+          onClick={() => setApiKey.mutate("")}
+        >
           Remove
         </Button>
       </div>

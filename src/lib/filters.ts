@@ -18,7 +18,15 @@ export const filterSchema = z.object({
 
 export type Filter = z.infer<typeof filterSchema>;
 
-export const EMPTY_FILTER: Filter = { stock: "", camera: "", collection: "", tag: "", rating: 0, from: "", to: "" };
+export const EMPTY_FILTER: Filter = {
+  stock: "",
+  camera: "",
+  collection: "",
+  tag: "",
+  rating: 0,
+  from: "",
+  to: "",
+};
 
 export type RollsById = ReadonlyMap<string, RollWithCount>;
 

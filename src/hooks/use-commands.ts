@@ -38,7 +38,12 @@ export function useCommands(): CommandGroup[] {
   const selection: Command[] = focused
     ? [
         ...keyed.selection,
-        { label: "Back to grid", shortcut: SHORTCUTS.back, run: () => uiStore.actions.setLoupe(false), enabled: loupe },
+        {
+          label: "Back to grid",
+          shortcut: SHORTCUTS.back,
+          run: () => uiStore.actions.setLoupe(false),
+          enabled: loupe,
+        },
         ...collections
           .filter((collection) => !targets.every((asset) => asset.collections.includes(collection.id)))
           .map((collection) => ({
@@ -81,8 +86,7 @@ export function useCommands(): CommandGroup[] {
     })),
     ...collections.map((collection) => ({
       label: `Go to collection ${collection.name}`,
-      run: () =>
-        void navigate({ to: "/collections/$collectionId", params: { collectionId: collection.id } }),
+      run: () => void navigate({ to: "/collections/$collectionId", params: { collectionId: collection.id } }),
     })),
     { label: "Go to Kit", run: () => void navigate({ to: "/kit" }) },
     { label: "AI settings", run: () => void navigate({ to: "/settings/ai" }) },

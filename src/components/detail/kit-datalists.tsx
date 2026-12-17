@@ -9,16 +9,24 @@ export function KitDatalists() {
   return (
     <>
       <datalist id={KIT_LISTS.stocks}>
-        {kit.stocks.map((stock, i) => <option key={i} value={stockName(stock)} />)}
+        {kit.stocks.map((stock, i) => (
+          <option key={i} value={stockName(stock)} />
+        ))}
       </datalist>
       <datalist id={KIT_LISTS.cameras}>
-        {kit.cameras.map((gear, i) => <option key={i} value={gearName(gear)} />)}
+        {kit.cameras.map((gear, i) => (
+          <option key={i} value={gearName(gear)} />
+        ))}
       </datalist>
       <datalist id={KIT_LISTS.lenses}>
-        {kit.lenses.map((gear, i) => <option key={i} value={gearName(gear)} />)}
+        {kit.lenses.map((gear, i) => (
+          <option key={i} value={gearName(gear)} />
+        ))}
       </datalist>
       <datalist id={KIT_LISTS.formats}>
-        {FILM_FORMATS.map((format) => <option key={format} value={format} />)}
+        {FILM_FORMATS.map((format) => (
+          <option key={format} value={format} />
+        ))}
       </datalist>
     </>
   );

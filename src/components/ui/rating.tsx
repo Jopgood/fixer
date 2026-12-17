@@ -1,6 +1,6 @@
-import * as React from "react"
+import * as React from "react";
 
-import { cn } from "@/lib/utils"
+import { cn } from "@/lib/utils";
 
 /**
  * Not in shadcn: a 0-5 star rating, in the same style. Clicking the current
@@ -13,9 +13,9 @@ function Rating({
   className,
   ...props
 }: Omit<React.ComponentProps<"div">, "onChange"> & {
-  value: number
-  onValueChange: (value: number) => void
-  max?: number
+  value: number;
+  onValueChange: (value: number) => void;
+  max?: number;
 }) {
   return (
     <div
@@ -40,7 +40,7 @@ function Rating({
         </button>
       ))}
     </div>
-  )
+  );
 }
 
-export { Rating }
+export { Rating };

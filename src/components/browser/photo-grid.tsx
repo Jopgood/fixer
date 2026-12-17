@@ -24,7 +24,14 @@ type PhotoGridProps = {
  * The virtualised grid: only rows near the viewport exist, so a vault of
  * tens of thousands of photos scrolls as lightly as a roll of 36.
  */
-export function PhotoGrid({ assets, header, emptyMessage, frameNumbers, hidden, scrollResetKey }: PhotoGridProps) {
+export function PhotoGrid({
+  assets,
+  header,
+  emptyMessage,
+  frameNumbers,
+  hidden,
+  scrollResetKey,
+}: PhotoGridProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLDivElement>(null);
   const { columns, rowHeight, headerHeight } = useGridLayout(scrollRef, headerRef);
@@ -47,7 +54,11 @@ export function PhotoGrid({ assets, header, emptyMessage, frameNumbers, hidden, 
 
   const handleSelect = useCallback(
     (id: number, event: MouseEvent) => {
-      if (event.shiftKey) selectionStore.actions.extendTo(id, assets.map((asset) => asset.id));
+      if (event.shiftKey)
+        selectionStore.actions.extendTo(
+          id,
+          assets.map((asset) => asset.id),
+        );
       else if (event.metaKey) selectionStore.actions.toggle(id);
       else selectionStore.actions.focus(id);
     },

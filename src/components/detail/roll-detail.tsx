@@ -35,7 +35,12 @@ export function RollDetail({ roll }: { roll: RollWithCount }) {
   return (
     <>
       <DetailHeading aside={pluralize(roll.count, "frame")}>Roll</DetailHeading>
-      <AutosaveField label="Name" mono value={roll.name} onSave={(name) => save({ name: name || roll.name })} />
+      <AutosaveField
+        label="Name"
+        mono
+        value={roll.name}
+        onSave={(name) => save({ name: name || roll.name })}
+      />
       <AutosaveField
         label="Film stock"
         list={KIT_LISTS.stocks}
@@ -43,7 +48,13 @@ export function RollDetail({ roll }: { roll: RollWithCount }) {
         placeholder="Kodak Portra 400"
         onSave={pickFromKit("stock")}
       />
-      <AutosaveField label="Format" list={KIT_LISTS.formats} value={roll.format} placeholder="35mm" onSave={(format) => save({ format })} />
+      <AutosaveField
+        label="Format"
+        list={KIT_LISTS.formats}
+        value={roll.format}
+        placeholder="35mm"
+        onSave={(format) => save({ format })}
+      />
       <AutosaveField
         label="Rated ISO"
         mono
@@ -59,13 +70,42 @@ export function RollDetail({ roll }: { roll: RollWithCount }) {
           className={INLINE_CONTROL}
         />
       </FieldRow>
-      <AutosaveField label="Camera" list={KIT_LISTS.cameras} value={roll.camera} onSave={pickFromKit("camera")} />
+      <AutosaveField
+        label="Camera"
+        list={KIT_LISTS.cameras}
+        value={roll.camera}
+        onSave={pickFromKit("camera")}
+      />
       <AutosaveField label="Lens" list={KIT_LISTS.lenses} value={roll.lens} onSave={pickFromKit("lens")} />
-      <AutosaveField label="Shot from" mono value={roll.shotFrom} placeholder={PARTIAL_DATE_HINT} onSave={(shotFrom) => save({ shotFrom })} />
-      <AutosaveField label="to" mono value={roll.shotTo} placeholder="optional" onSave={(shotTo) => save({ shotTo })} />
+      <AutosaveField
+        label="Shot from"
+        mono
+        value={roll.shotFrom}
+        placeholder={PARTIAL_DATE_HINT}
+        onSave={(shotFrom) => save({ shotFrom })}
+      />
+      <AutosaveField
+        label="to"
+        mono
+        value={roll.shotTo}
+        placeholder="optional"
+        onSave={(shotTo) => save({ shotTo })}
+      />
       <AutosaveField label="Lab" value={roll.lab} onSave={(lab) => save({ lab })} />
-      <AutosaveField label="Developed" mono value={roll.developed} placeholder={PARTIAL_DATE_HINT} onSave={(developed) => save({ developed })} />
-      <AutosaveField label="Scanned" mono value={roll.scanned} placeholder={PARTIAL_DATE_HINT} onSave={(scanned) => save({ scanned })} />
+      <AutosaveField
+        label="Developed"
+        mono
+        value={roll.developed}
+        placeholder={PARTIAL_DATE_HINT}
+        onSave={(developed) => save({ developed })}
+      />
+      <AutosaveField
+        label="Scanned"
+        mono
+        value={roll.scanned}
+        placeholder={PARTIAL_DATE_HINT}
+        onSave={(scanned) => save({ scanned })}
+      />
       <AutosaveField label="Notes" multiline value={roll.notes} onSave={(notes) => save({ notes })} />
     </>
   );

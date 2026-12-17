@@ -1,20 +1,12 @@
-import {
-  CircleCheckIcon,
-  InfoIcon,
-  Loader2Icon,
-  OctagonXIcon,
-  TriangleAlertIcon,
-} from "lucide-react"
-import { Toaster as Sonner, type ToasterProps } from "sonner"
+import { CircleCheckIcon, InfoIcon, Loader2Icon, OctagonXIcon, TriangleAlertIcon } from "lucide-react";
+import { Toaster as Sonner, type ToasterProps } from "sonner";
 
 /**
  * shadcn's Toaster reads the theme from next-themes. Fixer has no theme
  * switcher yet: the theme is the `dark` class on <html>, so read that.
  */
 const Toaster = ({ ...props }: ToasterProps) => {
-  const theme = document.documentElement.classList.contains("dark")
-    ? "dark"
-    : "light"
+  const theme = document.documentElement.classList.contains("dark") ? "dark" : "light";
 
   return (
     <Sonner
@@ -37,7 +29,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
       }
       {...props}
     />
-  )
-}
+  );
+};
 
-export { Toaster }
+export { Toaster };

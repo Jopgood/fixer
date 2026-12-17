@@ -1,10 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import {
-  queryOptions,
-  useMutation,
-  useQueryClient,
-  useSuspenseQuery,
-} from "@tanstack/react-query";
+import { queryOptions, useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 
 /** A hand-picked group, stored in `.fixer/collections` (mirrors `collection::Collection`). */
 export type Collection = {
@@ -33,8 +28,7 @@ export function useSaveCollection() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (collection: Collection) =>
-      invoke<Collection>("save_collection", { collection }),
+    mutationFn: (collection: Collection) => invoke<Collection>("save_collection", { collection }),
     onSuccess: () => queryClient.invalidateQueries(collectionsQueryOptions),
   });
 }

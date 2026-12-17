@@ -45,7 +45,9 @@ export function FrameDetail({ asset }: { asset: Asset }) {
         label="Shot"
         mono
         value={own.shotDate ?? ""}
-        placeholder={roll?.shotFrom ? formatDateRange(roll.shotFrom, roll.shotTo) : "2026-08-14 or 2026-08-14T10:30"}
+        placeholder={
+          roll?.shotFrom ? formatDateRange(roll.shotFrom, roll.shotTo) : "2026-08-14 or 2026-08-14T10:30"
+        }
         hint={<InheritedHint own={!!own.shotDate} onClear={() => save({ shotDate: null })} />}
         onSave={(shotDate) => save({ shotDate })}
       />

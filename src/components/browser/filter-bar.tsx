@@ -31,14 +31,27 @@ export function FilterBar({ filter }: { filter: Filter }) {
   const updateSearch = useUpdateBrowseSearch();
   const options = useMemo(() => filterOptions(inView, rollsById), [inView, rollsById]);
 
-  const set = (patch: Partial<Filter>) => void updateSearch({ filter: compactFilter({ ...filter, ...patch }) });
+  const set = (patch: Partial<Filter>) =>
+    void updateSearch({ filter: compactFilter({ ...filter, ...patch }) });
   // Moss-edged while it's narrowing the grid.
   const narrowing = (value: string | number) => cn("bg-panel", Boolean(value) && "border-primary");
 
   return (
     <div className="flex flex-wrap items-center gap-1.5 border-b px-5 py-2.5">
-      <OptionSelect emptyLabel="Any stock" value={filter.stock} options={asOptions(options.stocks)} onValueChange={(stock) => set({ stock })} className={narrowing(filter.stock)} />
-      <OptionSelect emptyLabel="Any camera" value={filter.camera} options={asOptions(options.cameras)} onValueChange={(camera) => set({ camera })} className={narrowing(filter.camera)} />
+      <OptionSelect
+        emptyLabel="Any stock"
+        value={filter.stock}
+        options={asOptions(options.stocks)}
+        onValueChange={(stock) => set({ stock })}
+        className={narrowing(filter.stock)}
+      />
+      <OptionSelect
+        emptyLabel="Any camera"
+        value={filter.camera}
+        options={asOptions(options.cameras)}
+        onValueChange={(camera) => set({ camera })}
+        className={narrowing(filter.camera)}
+      />
       <OptionSelect
         emptyLabel="Any collection"
         value={filter.collection}
@@ -46,7 +59,13 @@ export function FilterBar({ filter }: { filter: Filter }) {
         onValueChange={(collection) => set({ collection })}
         className={narrowing(filter.collection)}
       />
-      <OptionSelect emptyLabel="Any tag" value={filter.tag} options={asOptions(options.tags, tagLabel)} onValueChange={(tag) => set({ tag })} className={narrowing(filter.tag)} />
+      <OptionSelect
+        emptyLabel="Any tag"
+        value={filter.tag}
+        options={asOptions(options.tags, tagLabel)}
+        onValueChange={(tag) => set({ tag })}
+        className={narrowing(filter.tag)}
+      />
       <OptionSelect
         emptyLabel="Any rating"
         value={filter.rating ? String(filter.rating) : ""}
@@ -64,7 +83,12 @@ export function FilterBar({ filter }: { filter: Filter }) {
           className={cn(narrowing(filter[key]), "w-26 font-mono")}
         />
       ))}
-      <Button variant="link" size="xs" className="text-muted-foreground" onClick={() => void updateSearch({ filter: {} })}>
+      <Button
+        variant="link"
+        size="xs"
+        className="text-muted-foreground"
+        onClick={() => void updateSearch({ filter: {} })}
+      >
         Clear
       </Button>
     </div>

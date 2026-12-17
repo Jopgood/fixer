@@ -7,9 +7,7 @@ export const PARTIAL_DATE_HINT = "2026, 2026-08 or 2026-08-14";
 export function formatDate(date: string | null | undefined): string {
   if (!date) return "";
   const [year, month, day] = date.slice(0, 10).split("-");
-  return [day && String(Number(day)), month && MONTHS[Number(month) - 1], year]
-    .filter(Boolean)
-    .join(" ");
+  return [day && String(Number(day)), month && MONTHS[Number(month) - 1], year].filter(Boolean).join(" ");
 }
 
 /** One date, or `from – to` when they differ. */

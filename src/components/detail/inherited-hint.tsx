@@ -9,7 +9,12 @@ export function InheritedHint({ own, onClear }: { own: boolean; onClear: () => v
   return (
     <span className="inline-flex items-center gap-1">
       this frame
-      <button type="button" title="Use the roll's value" onClick={onClear} className="text-muted-foreground hover:text-foreground">
+      <button
+        type="button"
+        title="Use the roll's value"
+        onClick={onClear}
+        className="text-muted-foreground hover:text-foreground"
+      >
         <XIcon className="size-3" />
       </button>
     </span>

@@ -34,7 +34,9 @@ export function TagEditor({
         </RemovableBadge>
       ))}
       <datalist id={ALL_TAGS_LIST}>
-        {allTags.map((tag) => <option key={tag} value={tag} />)}
+        {allTags.map((tag) => (
+          <option key={tag} value={tag} />
+        ))}
       </datalist>
       <Input
         ref={inputRef}

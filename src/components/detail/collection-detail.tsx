@@ -30,8 +30,20 @@ export function CollectionDetail({ collection }: { collection: Collection }) {
           className={cn(INLINE_CONTROL, "capitalize")}
         />
       </FieldRow>
-      <AutosaveField label="From" mono value={collection.from} placeholder={PARTIAL_DATE_HINT} onSave={(from) => save({ from })} />
-      <AutosaveField label="to" mono value={collection.to} placeholder="optional" onSave={(to) => save({ to })} />
+      <AutosaveField
+        label="From"
+        mono
+        value={collection.from}
+        placeholder={PARTIAL_DATE_HINT}
+        onSave={(from) => save({ from })}
+      />
+      <AutosaveField
+        label="to"
+        mono
+        value={collection.to}
+        placeholder="optional"
+        onSave={(to) => save({ to })}
+      />
       <AutosaveField label="Place" value={collection.place} onSave={(place) => save({ place })} />
       <p className="text-[11px] text-muted-foreground">Select photos anywhere and press C to add them.</p>
     </>

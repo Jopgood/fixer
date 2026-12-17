@@ -9,9 +9,7 @@ export function SuggestBanner() {
 
   return (
     <div className="flex items-center gap-3 border-b px-5 py-1.5 text-xs">
-      <span className="flex-1">
-        Asking Claude… {progress ? `${progress.done} of ${progress.total}` : ""}
-      </span>
+      <span className="flex-1">Asking Claude… {progress ? `${progress.done} of ${progress.total}` : ""}</span>
       <Button variant="outline" size="sm" onClick={() => void cancelSuggestions()}>
         Stop
       </Button>

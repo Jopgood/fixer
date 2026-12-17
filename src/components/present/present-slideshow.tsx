@@ -54,7 +54,7 @@ export function PresentSlideshow({ assets, startIndex }: { assets: Asset[]; star
 
   return (
     <div onMouseMove={wake} className={cn("fixed inset-0 z-50 bg-black", !awake && "cursor-none")}>
-      <Loupe key={asset.id} asset={asset} className="absolute inset-0 p-10 animate-present-in" />
+      <Loupe key={asset.id} asset={asset} className="absolute inset-0 animate-present-in p-10" />
       <PresentBar
         asset={asset}
         position={index + 1}

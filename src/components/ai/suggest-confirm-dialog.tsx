@@ -2,13 +2,7 @@ import { HotkeysProvider } from "@tanstack/react-hotkeys";
 import { useNavigate } from "@tanstack/react-router";
 
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog";
 import { useSuggestFlow } from "@/hooks/use-suggest-flow";
 import { pluralize } from "@/lib/format";
 import { uiStore, useUi } from "@/stores/ui-store";
@@ -66,7 +60,9 @@ export function SuggestConfirmDialog() {
           {dialog && (
             <>
               <DialogTitle className={dialog.confirm ? "text-sm" : "sr-only"}>{dialog.title}</DialogTitle>
-              <DialogDescription className={dialog.confirm ? "text-[11px] leading-normal" : "text-foreground"}>
+              <DialogDescription
+                className={dialog.confirm ? "text-[11px] leading-normal" : "text-foreground"}
+              >
                 {dialog.text}
               </DialogDescription>
               <DialogFooter>

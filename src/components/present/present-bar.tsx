@@ -45,14 +45,26 @@ export function PresentBar({
       <span className="font-mono text-muted-foreground">
         {position} / {count}
       </span>
-      <Button variant="outline" size="icon" className={controlClass} title="Previous (←)" onClick={() => onMove(-1)}>
+      <Button
+        variant="outline"
+        size="icon"
+        className={controlClass}
+        title="Previous (←)"
+        onClick={() => onMove(-1)}
+      >
         <ArrowLeftIcon />
       </Button>
       <Button variant="outline" className={controlClass} title="Play or pause (Space)" onClick={onTogglePlay}>
         {playing ? <PauseIcon /> : <PlayIcon />}
         {playing ? "Pause" : "Play"}
       </Button>
-      <Button variant="outline" size="icon" className={controlClass} title="Next (→)" onClick={() => onMove(1)}>
+      <Button
+        variant="outline"
+        size="icon"
+        className={controlClass}
+        title="Next (→)"
+        onClick={() => onMove(1)}
+      >
         <ArrowRightIcon />
       </Button>
       <Button variant="outline" className={controlClass} title="Leave (Esc)" onClick={onClose}>

@@ -73,7 +73,5 @@ export function suggestionGroups(assets: Asset[]): SuggestionGroup[] {
       groups.set(key, group);
     }
   }
-  return [...groups.values()].sort(
-    (a, b) => b.ids.length - a.ids.length || a.key.localeCompare(b.key),
-  );
+  return [...groups.values()].sort((a, b) => b.ids.length - a.ids.length || a.key.localeCompare(b.key));
 }
