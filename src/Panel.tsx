@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { convertFileSrc } from "@tauri-apps/api/core";
 import {
   fmtDate, fmtRange, gearName, saveKit, stockName, updateFrame, updateRoll,
   type Asset, type Kit, type RollItem,
@@ -19,6 +20,10 @@ export default function Panel(p: Props) {
   if (p.frame) return <DigitalPanel a={p.frame} />;
   if (p.roll) return <RollPanel {...p} roll={p.roll} />;
   return <aside className="panel muted small">Select a photo or a roll.</aside>;
+}
+
+function Preview({ a }: { a: Asset }) {
+  return <div className="preview">{a.thumb && <img src={convertFileSrc(a.thumb)} alt="" draggable={false} />}</div>;
 }
 
 /** A text field that saves on blur or Enter, and only if it changed. */
@@ -87,8 +92,8 @@ function RollPanel(p: Props & { roll: RollItem }) {
     <aside className="panel">
       <KitLists kit={kit} />
       <div className="phead">
-        <span className="small muted">Roll · {roll.count} frames</span>
-        <span className="mono small muted" title={roll.folder}>{roll.folder.split("/").pop()}</span>
+        <strong>Roll</strong>
+        <span className="small muted">{roll.count} frames</span>
       </div>
       <Field label="Name" value={roll.name} mono onSave={(name) => save({ name: name || roll.name })} />
       <Field label="Film stock" value={roll.stock} list="kit-stocks" placeholder="Kodak Portra 400" onSave={pick("stock")} />
@@ -129,8 +134,9 @@ function FramePanel(p: Props & { frame: Asset }) {
   return (
     <aside className="panel">
       <KitLists kit={p.kit} />
+      <Preview a={a} />
       <div className="phead">
-        <strong>Frame {a.frameNo ?? "?"}{roll ? ` of ${roll.count}` : ""}</strong>
+        <strong>Frame {a.frameNo ?? "?"}{roll ? <span className="muted"> of {roll.count}</span> : ""}</strong>
         <span className="mono small muted">{a.originalFilename}</span>
       </div>
       <Field label="Shot" value={a.setShotDate ?? ""} mono
@@ -155,8 +161,9 @@ function FramePanel(p: Props & { frame: Asset }) {
 function DigitalPanel({ a }: { a: Asset }) {
   return (
     <aside className="panel">
+      <Preview a={a} />
       <div className="phead">
-        <strong className="mono">{a.originalFilename}</strong>
+        <strong className="mono small">{a.originalFilename}</strong>
         <span className="small muted">{a.width && `${a.width} × ${a.height}`}</span>
       </div>
       <dl className="facts">

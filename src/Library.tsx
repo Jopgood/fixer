@@ -7,20 +7,17 @@ import {
   fmtRange, getKit, importFolder, listAssets, listRolls, markFolderAsRoll, rebuildIndex, toggleFavorite,
   type Asset, type Kit, type RollItem, type Vault,
 } from "./api";
+import Icon, { type IconName } from "./Icon";
 import Panel from "./Panel";
 import KitScreen from "./Kit";
 
 type View = "all" | "favourites" | "digital" | "kit" | { roll: string };
+type Tab = "all" | "favourites";
 
-const CELL = 180; // column width incl. gap
-const GAP = 6;
-const LABEL = 20;
-
-const Heart = () => (
-  <svg className="heart" viewBox="0 0 16 16" width="14" height="14" aria-label="Favourite">
-    <path fill="currentColor" d="M8 14.5S1.5 10.4 1.5 6A3.5 3.5 0 0 1 8 4.3 3.5 3.5 0 0 1 14.5 6C14.5 10.4 8 14.5 8 14.5Z" />
-  </svg>
-);
+const MIN = 150; // smallest tile width
+const GAP = 12;
+const LABEL = 19; // label row under a tile, incl. its gap
+const PAD = 20; // grid side padding
 
 const Tile = memo(function Tile(p: { a: Asset; index: number; selected: boolean; frames: boolean; onSelect: (i: number) => void }) {
   const { a } = p;
@@ -28,10 +25,10 @@ const Tile = memo(function Tile(p: { a: Asset; index: number; selected: boolean;
     <div className="tile" onClick={() => p.onSelect(p.index)}>
       <div className={"thumb" + (p.selected ? " selected" : "")}>
         {a.thumb && <img src={convertFileSrc(a.thumb)} alt="" loading="lazy" decoding="async" draggable={false} />}
-        {a.favorite && <Heart />}
       </div>
-      <div className="name mono" title={a.originalFilename}>
-        {p.frames ? <><b>{a.frameNo ?? "–"}</b> {a.originalFilename}</> : a.originalFilename}
+      <div className="label mono" title={a.originalFilename}>
+        <span className="name">{p.frames ? String(a.frameNo ?? "–").padStart(2, "0") : a.originalFilename}</span>
+        {a.favorite && <span className="moss" aria-label="Favourite"><Icon n="heart" size={11} /></span>}
       </div>
     </div>
   );
@@ -42,6 +39,7 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
   const [rolls, setRolls] = useState<RollItem[]>([]);
   const [kit, setKit] = useState<Kit>({ stocks: [], cameras: [], lenses: [] });
   const [view, setView] = useState<View>("all");
+  const [tab, setTab] = useState<Tab>("all");
   const [scans, setScans] = useState<string | null>(null); // last import's folder, offered as a roll
   const [selected, setSelected] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
@@ -49,7 +47,9 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [width, setWidth] = useState(0);
+  const [headH, setHeadH] = useState(0);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const headRef = useRef<HTMLElement>(null);
 
   const reload = useCallback(
     () => Promise.all([listAssets().then(setAll), listRolls().then(setRolls)]).then(() => {}).catch((e) => setError(String(e))),
@@ -59,30 +59,36 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
 
   const rollId = typeof view === "object" ? view.roll : null;
   const roll = rolls.find((r) => r.id === rollId) ?? null;
-  const assets = useMemo(() => {
+  const inView = useMemo(() => {
     if (rollId) return all.filter((a) => a.rollId === rollId).sort((a, b) => (a.frameNo ?? 0) - (b.frameNo ?? 0));
     if (view === "favourites") return all.filter((a) => a.favorite);
     if (view === "digital") return all.filter((a) => !a.rollId);
     return all;
   }, [all, view, rollId]);
-  const go = (v: View) => { setView(v); setSelected(null); scrollRef.current?.scrollTo(0, 0); };
+  const assets = useMemo(() => (tab === "favourites" ? inView.filter((a) => a.favorite) : inView), [inView, tab]);
+  const go = (v: View) => { setView(v); setTab("all"); setSelected(null); scrollRef.current?.scrollTo(0, 0); };
+  const pickTab = (t: Tab) => { setTab(t); setSelected(null); scrollRef.current?.scrollTo(0, 0); };
 
   useEffect(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
-    ro.observe(el);
+    const el = scrollRef.current, head = headRef.current;
+    if (!el || !head) return;
+    const ro = new ResizeObserver(() => { setWidth(el.clientWidth - 2 * PAD); setHeadH(head.offsetHeight); });
+    ro.observe(el); ro.observe(head);
     return () => ro.disconnect();
   }, [view === "kit"]); // the grid is remounted when coming back from the kit screen
 
-  const cols = Math.max(1, Math.floor(width / CELL));
-  const rows = Math.ceil(assets.length / cols);
+  // Tiles stretch to fill the width; 3:2, the shape of a 35mm frame.
+  const cols = Math.max(1, Math.floor((width + GAP) / (MIN + GAP)));
+  const tileW = Math.max(MIN, (width - (cols - 1) * GAP) / cols);
+  const rowH = Math.round((tileW * 2) / 3 + LABEL + GAP);
   const virt = useVirtualizer({
-    count: rows,
+    count: Math.ceil(assets.length / cols),
     getScrollElement: () => scrollRef.current,
-    estimateSize: () => 170 + LABEL + GAP,
+    estimateSize: () => rowH,
+    scrollMargin: headH,
     overscan: 4,
   });
+  useEffect(() => virt.measure(), [rowH, virt]);
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true); setError(null); setNotice(null);
@@ -150,86 +156,109 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
 
   const favCount = useMemo(() => all.reduce((n, a) => n + (a.favorite ? 1 : 0), 0), [all]);
   const digitalCount = useMemo(() => all.reduce((n, a) => n + (a.rollId ? 0 : 1), 0), [all]);
-  const nav = (v: View, label: React.ReactNode, count?: number) => (
-    <button className={"nav" + (JSON.stringify(view) === JSON.stringify(v) ? " on" : "")} onClick={() => go(v)}>
-      {label}{count !== undefined && <span className="count">{count}</span>}
+  const viewFavs = useMemo(() => inView.reduce((n, a) => n + (a.favorite ? 1 : 0), 0), [inView]);
+  const isView = (v: View) => JSON.stringify(view) === JSON.stringify(v);
+  const nav = (v: View, icon: React.ReactNode, label: React.ReactNode, count?: number) => (
+    <button key={JSON.stringify(v)} className={"nav" + (isView(v) ? " on" : "")} onClick={() => go(v)}>
+      {icon}<span className="grow">{label}</span>{count !== undefined && <span className="count">{count.toLocaleString()}</span>}
+    </button>
+  );
+  const railBtn = (icon: IconName, label: string, onClick: () => void, on = false) => (
+    <button className={"rail-btn" + (on ? " on" : "")} aria-label={label} title={label} disabled={busy && !on} onClick={onClick}>
+      <Icon n={icon} size={16} />
     </button>
   );
   const sel = selected !== null ? assets[selected] ?? null : null;
   const frameRoll = sel?.rollId ? rolls.find((r) => r.id === sel.rollId) ?? null : roll;
   const onSelect = useCallback((i: number) => setSelected(i), []);
+  const title = roll ? `Roll ${roll.name}` : view === "favourites" ? "Favourites" : view === "digital" ? "Digital" : "All photos";
 
   return (
     <div className="library">
-      <header className="bar">
-        <strong>{vault.name}</strong>
-        <span className="muted">{all.length} photos · {favCount} favourites</span>
+      <div className="rail" data-tauri-drag-region>
+        {railBtn("library", "Library", () => go("all"), view !== "kit")}
+        {railBtn("import", "Import folder…", doImport)}
+        <span className="spacer" data-tauri-drag-region />
+        {railBtn("rebuild", "Rebuild index (⌘⇧R)", doRebuild)}
+        {railBtn("close", "Close vault", onClose)}
+      </div>
+      <nav className="side">
+        <div className="vault" data-tauri-drag-region title={vault.path}>{vault.name}</div>
+        <div className="group">
+          {nav("all", <Icon n="photos" />, "All photos", all.length)}
+          {nav("favourites", <Icon n="heart" />, "Favourites", favCount)}
+          {nav("digital", <Icon n="camera" />, "Digital", digitalCount)}
+        </div>
+        <div className="group">
+          <h3>Rolls</h3>
+          {rolls.length === 0 && <p className="muted small pad">Import film scans, then choose Make a roll.</p>}
+          {rolls.map((r) => nav({ roll: r.id },
+            <span className="ico" title={r.stock || "Draft: no film stock yet"}><Icon n={r.stock ? "roll" : "draft"} dashed={!r.stock} /></span>,
+            <span className="mono small">{r.name}</span>, r.count))}
+        </div>
         <span className="spacer" />
-        <button className="primary" disabled={busy} onClick={doImport}>Import folder…</button>
-        <button disabled={busy} onClick={doRebuild}>Rebuild index</button>
-        <button onClick={onClose}>Close vault</button>
+        {nav("kit", <Icon n="kit" />, "Kit")}
+      </nav>
+      <div className="frame">
         {progress && (
           <div className="progress"><div style={{ width: `${progress.total ? (100 * progress.done) / progress.total : 0}%` }} /></div>
         )}
-      </header>
-      {(notice || error) && (
-        <div className={"note" + (error ? " error" : "")}>
-          <span>{error ?? notice}</span>
-          <span className="spacer" />
-          {scans && !error && <button disabled={busy} onClick={doScans} title="Make each folder of this import a roll">Make a roll</button>}
-          <button className="link" onClick={() => { setNotice(null); setError(null); setScans(null); }}>Dismiss</button>
-        </div>
-      )}
-      <div className="body">
-      <nav className="side">
-        {nav("all", "All photos", all.length)}
-        {nav("favourites", "Favourites", favCount)}
-        {nav("digital", "Digital", digitalCount)}
-        <h3>Rolls</h3>
-        {rolls.length === 0 && <p className="muted small pad">Import film scans, then choose Make a roll.</p>}
-        {rolls.map((r) => nav({ roll: r.id }, (
-          <><span className={"dot" + (r.stock ? "" : " draft")} title={r.stock ? r.stock : "Draft: no film stock yet"} />
-            <span className="mono">{r.name}</span></>
-        ), r.count))}
-        <span className="spacer" />
-        {nav("kit", "Kit")}
-      </nav>
-      {view === "kit" ? <KitScreen kit={kit} onKit={setKit} onError={setError} /> : <>
-      <main className="main">
-      {roll && (
-        <div className="chips">
-          <span className="chip mono">Roll {roll.name}</span>
-          <span className="chip">{roll.stock || <span className="muted">No film stock</span>}</span>
-          {roll.format && <span className="chip">{roll.format}</span>}
-          {roll.shotFrom && <span className="chip">{fmtRange(roll.shotFrom, roll.shotTo)}</span>}
-          {roll.camera && <span className="chip">{roll.camera}</span>}
-        </div>
-      )}
-      <div className="scroll" ref={scrollRef}>
-        {assets.length === 0 ? (
-          <div className="empty muted">{all.length ? "Nothing here." : "No photos yet. Import a folder to start."}</div>
-        ) : (
-          <div style={{ height: virt.getTotalSize(), position: "relative" }}>
-            {virt.getVirtualItems().map((row) => (
-              <div
-                key={row.key}
-                className="row-grid"
-                style={{ transform: `translateY(${row.start}px)`, height: row.size, gridTemplateColumns: `repeat(${cols}, 170px)` }}
-              >
-                {assets.slice(row.index * cols, (row.index + 1) * cols).map((a, j) => {
-                  const i = row.index * cols + j;
-                  return <Tile key={a.id} a={a} index={i} selected={i === selected} frames={!!rollId} onSelect={onSelect} />;
-                })}
-              </div>
-            ))}
+        {view === "kit" ? <KitScreen kit={kit} onKit={setKit} onError={setError} /> : <>
+        <main className="main">
+          <div className="topbar" data-tauri-drag-region>
+            <span className="muted">{roll ? "Rolls" : "Library"}</span><span className="sep">›</span>
+            <span className={roll ? "mono small" : ""}>{roll ? roll.name : title}</span>
           </div>
-        )}
+          {(notice || error) && (
+            <div className={"note" + (error ? " error" : "")}>
+              <span>{error ?? notice}</span>
+              <span className="spacer" />
+              {scans && !error && <button disabled={busy} onClick={doScans} title="Make each folder of this import a roll">Make a roll</button>}
+              <button className="link" onClick={() => { setNotice(null); setError(null); setScans(null); }}>Dismiss</button>
+            </div>
+          )}
+          <div className="scroll" ref={scrollRef}>
+            <header className="head" ref={headRef}>
+              <h1>{title}</h1>
+              {roll && (
+                <div className="chips">
+                  <span className="chip"><span className="moss"><Icon n="roll" size={12} /></span>{roll.stock || <span className="muted">No film stock</span>}</span>
+                  {roll.format && <span className="chip"><Icon n="film" size={12} />{roll.format}</span>}
+                  {roll.shotFrom && <span className="chip"><Icon n="calendar" size={12} />{fmtRange(roll.shotFrom, roll.shotTo)}</span>}
+                  {roll.camera && <span className="chip"><Icon n="camera" size={12} />{roll.camera}</span>}
+                  {roll.lens && <span className="chip"><Icon n="lens" size={12} />{roll.lens}</span>}
+                </div>
+              )}
+              {view !== "favourites" && (
+                <div className="tabs">
+                  <button className={tab === "all" ? "on" : ""} onClick={() => pickTab("all")}>All <span className="muted">{inView.length.toLocaleString()}</span></button>
+                  <button className={tab === "favourites" ? "on" : ""} onClick={() => pickTab("favourites")}>Favourites <span className="muted">{viewFavs.toLocaleString()}</span></button>
+                </div>
+              )}
+            </header>
+            {assets.length === 0 ? (
+              <div className="empty muted">{all.length ? "Nothing here." : "No photos yet. Import a folder to start."}</div>
+            ) : (
+              <div className="grid" style={{ height: virt.getTotalSize() }}>
+                {virt.getVirtualItems().map((row) => (
+                  <div
+                    key={row.key}
+                    className="row-grid"
+                    style={{ transform: `translateY(${row.start - headH}px)`, height: row.size, gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
+                  >
+                    {assets.slice(row.index * cols, (row.index + 1) * cols).map((a, j) => {
+                      const i = row.index * cols + j;
+                      return <Tile key={a.id} a={a} index={i} selected={i === selected} frames={!!rollId} onSelect={onSelect} />;
+                    })}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </main>
+        <Panel roll={frameRoll} frame={sel} kit={kit} onKit={setKit} onChanged={reload} onError={setError} />
+        </>}
       </div>
-      </main>
-      <Panel roll={frameRoll} frame={sel} kit={kit} onKit={setKit} onChanged={reload} onError={setError} />
-      </>}
-      </div>
-      <footer className="status">←→↑↓ move · F favourite · Esc roll details · ⌘⇧R rebuild index</footer>
     </div>
   );
 }

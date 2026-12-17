@@ -23,7 +23,7 @@ export default function Welcome({ onOpen }: { onOpen: (v: Vault) => void }) {
   };
 
   return (
-    <main className="welcome">
+    <main className="welcome" data-tauri-drag-region>
       <h1>Fixer</h1>
       <p className="muted">Your photos live in a vault: a folder you choose.</p>
       <div className="row">
