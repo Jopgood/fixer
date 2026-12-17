@@ -115,12 +115,6 @@ function RollPanel(p: Props & { roll: RollItem }) {
         <Field label="Scanned" value={roll.scanned} mono placeholder={date} onSave={(scanned) => save({ scanned })} />
       </div>
       <Field label="Notes" value={roll.notes} multiline onSave={(notes) => save({ notes })} />
-      {roll.labInfo && (
-        <div className="field">
-          <span className="flabel">Lab info</span>
-          <pre className="mono labinfo">{roll.labInfo}</pre>
-        </div>
-      )}
     </aside>
   );
 }

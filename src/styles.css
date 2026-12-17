@@ -65,7 +65,6 @@ input:focus, textarea:focus, select:focus { outline: none; border-color: var(--m
 input::placeholder, textarea::placeholder { color: #55555A; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .clear { margin-left: 4px; color: var(--dim); }
-.labinfo { margin: 0; padding: 8px; font-size: 11px; color: var(--dim); background: var(--bg); border: 1px solid var(--b1); border-radius: 5px; white-space: pre-wrap; max-height: 200px; overflow: auto; }
 .facts { display: grid; grid-template-columns: 80px 1fr; gap: 6px 8px; margin: 0; font-size: 12px; }
 .facts dt { color: var(--dim); }
 .facts dd { margin: 0; }

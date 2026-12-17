@@ -24,6 +24,7 @@ Read these before starting any task:
 5. **Imports copy into the vault.** Removing the source is an opt-in setting and only happens after a verified copy (hash match).
 6. **AI proposes, people confirm.** AI tags are stored as suggestions with source and confidence until accepted. AI is off by default and never sees anything unless enabled.
 7. Fixer must keep working fully offline with AI off.
+8. **No vendor-specific logic.** Fixer is a general photo DAM for anyone. It never detects or parses a particular lab's, scanner's or service's folder names, file names or info files. It reads open standards only (EXIF, XMP); everything else the user enters or chooses.
 
 ## Vault layout
 
@@ -46,7 +47,7 @@ Fixer Vault/
 ## Build order
 
 1. **Skeleton:** Tauri app, create/open a vault, import a folder (copy, hash, EXIF, thumbnails), virtualised grid, sidecar written on every edit.
-2. **Rolls and metadata:** roll detection from lab folders (e.g. London Film Lab `00022673/`), roll panel, film stock / camera / lens lists, inheritance to frames, shot-date handling. Digital photos use EXIF.
+2. **Rolls and metadata:** rolls the user makes from imported folders (nothing auto-detected), roll panel, film stock / camera / lens lists, inheritance to frames, shot-date handling. Digital photos use EXIF.
 3. **Tagging workflow:** viewer with keyboard shortcuts, favourites, star ratings, tags, collections, filter bar, Present mode (Cmd+P).
 4. **AI suggestions:** Claude vision tagging per batch + suggestions review.
 5. **Local search:** embeddings, plain-language search, similar frames.

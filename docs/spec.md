@@ -30,7 +30,8 @@ Film and digital share one model: tagging and classification work the same, and 
 3. **Your photos stay ordinary files.** Imports are copied into the vault and keep their original names; Fixer never deletes anything unless you ask.
 4. **Files are identified by content, not path.** Each original is hashed, so a moved or renamed file is re-linked automatically.
 5. **AI proposes, a human confirms.** Every AI tag is stored as a suggestion with its source until accepted, so the catalogue stays trustworthy.
-6. **Metadata outlives the app.** Metadata lives in XMP sidecar files beside each photo, which Lightroom, digiKam and others can read.
+6. **No vendor-specific logic.** Fixer is for anyone: it reads open standards (EXIF, XMP) and never a particular lab's or service's folder or file conventions.
+7. **Metadata outlives the app.** Metadata lives in XMP sidecar files beside each photo, which Lightroom, digiKam and others can read.
 
 ## Data model
 
@@ -113,7 +114,7 @@ The core loop is import a roll, describe the roll once, then go through its fram
 **Import**
 
 - Point at a folder; the app hashes, reads EXIF and makes thumbnails in the background
-- Roll detection: each lab folder becomes a draft roll (London Film Lab folders such as `00022673` map one to one); lab info files such as `Info_HD.txt` are read for scan details where present
+- No roll detection: after an import the user chooses Make a roll, and each folder of the import becomes a draft roll named after it. Fixer never reads a lab's folder names or info files
 - Already-imported files are recognised by hash and skipped
 
 **Splitting a batch into shoots (on hold: not decided yet)**
@@ -219,8 +220,8 @@ Everything above the dashed boxes works offline on one machine. Every edit is wr
 The first usable version is milestones 1–3: a standalone catalogue you can tag your existing scans with. AI and sync come after, on top of a change log that exists from day one.
 
 1. **Skeleton.** Tauri app, create or open a library, import a folder, hashing, thumbnails, virtualised grid. Create a vault; every edit written to the photo’s sidecar.
-2. **Rolls and film metadata.** Roll detection from lab folders, roll panel, film stock / camera / lens lists, inheritance to frames, shot-date handling.
-3. **Tagging workflow.** Loupe with shortcuts, ratings, tags, collections, filter bar, XMP sidecar export. Test it on the London Film Lab and Labyrinth scans.
+2. **Rolls and film metadata.** Rolls made by the user from imported folders, roll panel, film stock / camera / lens lists, inheritance to frames, shot-date handling.
+3. **Tagging workflow.** Loupe with shortcuts, ratings, tags, collections, filter bar, XMP sidecar export.
 4. **AI suggestions.** Claude vision tagging per roll and the suggestions queue.
 5. **Local search.** Embeddings, plain-language search, similar frames and duplicate detection.
 6. **Sync.** Watch the vault for changes made by iCloud Drive or Finder, reindex, handle conflict copies; test a vault shared by two Macs.

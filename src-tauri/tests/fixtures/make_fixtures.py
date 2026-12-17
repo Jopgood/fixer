@@ -46,23 +46,7 @@ open("source/a-copy.jpg", "wb").write(open("source/a.jpg", "rb").read())
 open("source/clip.mov", "wb").write(b"not really a video")
 open("source/notes.txt", "w").write("lab notes\n")
 
-# A made-up lab delivery: order-number folder, frame-numbered scans dated by the scanner.
-os.makedirs("lab/00022673", exist_ok=True)
+# Film scans: plain names, dated by the scanner rather than the camera.
+os.makedirs("scans", exist_ok=True)
 for i, rgb in enumerate([(200, 150, 120), (120, 150, 200), (150, 200, 120)], 1):
-    jpeg(f"lab/00022673/00022673{i:04}.jpg", 48, 32, rgb, ("Test", "Lab Scanner", f"2026:12:0{i + 1} 10:00:00", ""))
-
-# A made-up Labyrinth-style delivery: <name>_<DDMMYY>-35/, one numbered folder per roll (or the
-# scans directly inside for a single roll), each with a Noritsu Info_HD.txt giving the scan date.
-def info_hd(folder, date, order, files):
-    imgs = "".join(f"IMG{i:02}={f},3130,2075,0,135F,0,0,0/0/0,{i - 1}\n" for i, f in enumerate(files, 1))
-    open(f"{folder}/Info_HD.txt", "w").write(
-        f"[CDINFO]\nMACHINE_NAME=Made up for tests\nDATE={date}\nNUMBER_OF_IMAGES={len(files)}\n\n"
-        f"[ORDER01]\nORDER_NUMBER={order}\nIMG_CNT={len(files)}\n{imgs}")
-
-for folder, date, order, n in [("labyrinth/Test_010126-35/00000001", "20260101", 1, 2),
-                               ("labyrinth/Test_020126-35", "20260102", 3, 1)]:
-    os.makedirs(folder, exist_ok=True)
-    files = [f"{date[2:]}{order:08}{i:04}.jpg" for i in range(1, n + 1)]
-    for i, f in enumerate(files):
-        jpeg(f"{folder}/{f}", 48, 32, (90 + 40 * i, 120, 160 - order * 10), ("Test", "Lab Scanner", "2026:12:02 10:00:00", ""))
-    info_hd(folder, date, order, files)
+    jpeg(f"scans/{i:02}.jpg", 48, 32, rgb, ("Test", "Scanner", f"2026:12:0{i + 1} 10:00:00", ""))

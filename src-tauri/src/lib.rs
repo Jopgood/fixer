@@ -187,7 +187,7 @@ async fn update_frame(
     index.reindex(&s.vault.path, &photo)
 }
 
-/// The import report's "These are film scans": every photo folder of the import becomes a roll.
+/// "Make a roll": every photo folder of an import becomes a roll, named after its folder.
 #[tauri::command]
 async fn mark_folder_as_roll(state: State<'_, Current>, folder: String) -> Res<usize> {
     let s = session(&state)?;
@@ -204,7 +204,7 @@ async fn mark_folder_as_roll(state: State<'_, Current>, folder: String) -> Res<u
         let rel = index::rel_path(&s.vault.path, &d);
         let name = d.file_name().unwrap().to_string_lossy().into_owned();
         // Folders already on a roll, or with no photos, are skipped.
-        if roll::make(&s.vault.path, &index, &rel, &name, String::new()).is_ok() {
+        if roll::make(&s.vault.path, &index, &rel, &name).is_ok() {
             made += 1;
         }
     }

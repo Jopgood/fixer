@@ -42,7 +42,7 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
   const [rolls, setRolls] = useState<RollItem[]>([]);
   const [kit, setKit] = useState<Kit>({ stocks: [], cameras: [], lenses: [] });
   const [view, setView] = useState<View>("all");
-  const [scans, setScans] = useState<string | null>(null); // last import's folder, offered as film scans
+  const [scans, setScans] = useState<string | null>(null); // last import's folder, offered as a roll
   const [selected, setSelected] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
@@ -95,10 +95,10 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
     const unlisten = await listen<{ done: number; total: number }>("import-progress", (e) => setProgress(e.payload));
     try {
       const r = await importFolder(dir);
-      const parts = [`Imported ${r.imported}`, ...(r.rolls ? [`${r.rolls} new ${r.rolls > 1 ? "rolls" : "roll"}`] : []), `${r.duplicates} duplicates skipped`, `${r.videos} videos skipped`, `${r.other} other files skipped`];
+      const parts = [`Imported ${r.imported}`, `${r.duplicates} duplicates skipped`, `${r.videos} videos skipped`, `${r.other} other files skipped`];
       if (r.failed.length) parts.push(`${r.failed.length} failed`);
       setNotice(parts.join(" · "));
-      setScans(r.folder && !r.rolls ? r.folder : null);
+      setScans(r.folder);
     } finally { unlisten(); }
     await reload();
   });
@@ -176,7 +176,7 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
         <div className={"note" + (error ? " error" : "")}>
           <span>{error ?? notice}</span>
           <span className="spacer" />
-          {scans && !error && <button disabled={busy} onClick={doScans} title="Make each folder of this import a roll">These are film scans</button>}
+          {scans && !error && <button disabled={busy} onClick={doScans} title="Make each folder of this import a roll">Make a roll</button>}
           <button className="link" onClick={() => { setNotice(null); setError(null); setScans(null); }}>Dismiss</button>
         </div>
       )}
@@ -186,7 +186,7 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
         {nav("favourites", "Favourites", favCount)}
         {nav("digital", "Digital", digitalCount)}
         <h3>Rolls</h3>
-        {rolls.length === 0 && <p className="muted small pad">Lab folders you import show up here.</p>}
+        {rolls.length === 0 && <p className="muted small pad">Import film scans, then choose Make a roll.</p>}
         {rolls.map((r) => nav({ roll: r.id }, (
           <><span className={"dot" + (r.stock ? "" : " draft")} title={r.stock ? r.stock : "Draft: no film stock yet"} />
             <span className="mono">{r.name}</span></>

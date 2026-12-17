@@ -12,14 +12,14 @@ export type Asset = {
 export type Roll = {
   id: string; name: string; folder: string; stock: string; format: string; camera: string; lens: string;
   iso: number | null; push: number; shotFrom: string; shotTo: string; lab: string; developed: string;
-  scanned: string; labInfo: string; notes: string;
+  scanned: string; notes: string;
 };
 export type RollItem = Roll & { count: number };
 export type Stock = { maker: string; name: string; kind: string; iso: number };
 export type Gear = { maker: string; model: string; nickname: string };
 export type Kit = { stocks: Stock[]; cameras: Gear[]; lenses: Gear[] };
 export type ImportReport = {
-  folder: string | null; imported: number; duplicates: number; videos: number; other: number; rolls: number; failed: string[];
+  folder: string | null; imported: number; duplicates: number; videos: number; other: number; failed: string[];
 };
 
 export const recentVaults = () => invoke<string[]>("recent_vaults");
