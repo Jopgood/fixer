@@ -221,7 +221,7 @@ The first usable version is milestones 1–3: a standalone catalogue you can tag
 
 1. **Skeleton.** Tauri app, create or open a library, import a folder, hashing, thumbnails, virtualised grid. Create a vault; every edit written to the photo’s sidecar.
 2. **Rolls and film metadata.** Rolls made by the user from imported folders, roll panel, film stock / camera / lens lists, inheritance to frames, shot-date handling.
-3. **Tagging workflow.** Loupe with shortcuts, ratings, tags, collections, filter bar, XMP sidecar export.
+3. **Tagging workflow.** Starts with a design pass: restyle the existing screens to match the mockups. Then loupe with shortcuts, ratings, tags, collections, filter bar, XMP sidecar export.
 4. **AI suggestions.** Claude vision tagging per roll and the suggestions queue.
 5. **Local search.** Embeddings, plain-language search, similar frames and duplicate detection.
 6. **Sync.** Watch the vault for changes made by iCloud Drive or Finder, reindex, handle conflict copies; test a vault shared by two Macs.

@@ -48,7 +48,7 @@ Fixer Vault/
 
 1. **Skeleton:** Tauri app, create/open a vault, import a folder (copy, hash, EXIF, thumbnails), virtualised grid, sidecar written on every edit.
 2. **Rolls and metadata:** rolls the user makes from imported folders (nothing auto-detected), roll panel, film stock / camera / lens lists, inheritance to frames, shot-date handling. Digital photos use EXIF.
-3. **Tagging workflow:** viewer with keyboard shortcuts, favourites, star ratings, tags, collections, filter bar, Present mode (Cmd+P).
+3. **Tagging workflow:** first a design pass that brings the existing screens (sidebar, roll header, grid, detail panel) in line with `docs/design/`, then build the viewer with keyboard shortcuts, favourites, star ratings, tags, collections, filter bar, Present mode (Cmd+P).
 4. **AI suggestions:** Claude vision tagging per batch + suggestions review.
 5. **Local search:** embeddings, plain-language search, similar frames.
 6. **Multi-device:** watch the vault for external changes (iCloud Drive), reindex, handle iCloud conflict copies.
