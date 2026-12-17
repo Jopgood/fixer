@@ -1,0 +1,257 @@
+//! The local SQLite index for one vault on this Mac. It lives outside the vault and can
+//! always be rebuilt from it: nothing here is the only copy of anything.
+
+mod asset;
+mod cache;
+
+pub use asset::{Asset, IndexRow};
+pub use cache::Cache;
+
+use crate::error::Result;
+use rusqlite::{Connection, OptionalExtension, Row, named_params};
+use std::collections::HashMap;
+use std::path::Path;
+use std::sync::{Mutex, MutexGuard, PoisonError};
+
+/// Bump when the table changes: an older index is dropped and rebuilt from the vault.
+const SCHEMA_VERSION: i32 = 5;
+
+const SCHEMA: &str = "
+    DROP TABLE IF EXISTS assets;
+    CREATE TABLE assets (
+      id INTEGER PRIMARY KEY,
+      path TEXT NOT NULL UNIQUE,
+      hash TEXT NOT NULL,
+      original_filename TEXT NOT NULL,
+      imported_at TEXT NOT NULL,
+      favorite INTEGER NOT NULL DEFAULT 0,
+      width INTEGER, height INTEGER,
+      captured_at TEXT, camera TEXT, lens TEXT,
+      roll_id TEXT, frame_no INTEGER,
+      shot_date TEXT, date_source TEXT NOT NULL,
+      set_shot_date TEXT, set_camera TEXT, set_lens TEXT,
+      rating INTEGER NOT NULL DEFAULT 0, title TEXT,
+      -- ponytail: newline-joined, filtered in the UI; a tags table when search needs SQL
+      tags TEXT NOT NULL DEFAULT '', collections TEXT NOT NULL DEFAULT '',
+      -- ponytail: waiting suggestions as JSON; a table if the queue needs SQL
+      caption TEXT, suggestions TEXT NOT NULL DEFAULT '[]');
+    CREATE INDEX assets_hash ON assets(hash);
+    CREATE INDEX assets_roll ON assets(roll_id);";
+
+const UPSERT: &str = "
+    INSERT INTO assets (path, hash, original_filename, imported_at, favorite, width, height,
+                        captured_at, camera, lens, roll_id, frame_no, shot_date, date_source,
+                        set_shot_date, set_camera, set_lens, rating, title, tags, collections,
+                        caption, suggestions)
+    VALUES (:path, :hash, :original_filename, :imported_at, :favorite, :width, :height,
+            :captured_at, :camera, :lens, :roll_id, :frame_no, :shot_date, :date_source,
+            :set_shot_date, :set_camera, :set_lens, :rating, :title, :tags, :collections,
+            :caption, :suggestions)
+    ON CONFLICT(path) DO UPDATE SET
+      hash = excluded.hash, original_filename = excluded.original_filename,
+      imported_at = excluded.imported_at, favorite = excluded.favorite,
+      width = excluded.width, height = excluded.height, captured_at = excluded.captured_at,
+      camera = excluded.camera, lens = excluded.lens, roll_id = excluded.roll_id,
+      frame_no = excluded.frame_no, shot_date = excluded.shot_date,
+      date_source = excluded.date_source, set_shot_date = excluded.set_shot_date,
+      set_camera = excluded.set_camera, set_lens = excluded.set_lens, rating = excluded.rating,
+      title = excluded.title, tags = excluded.tags, collections = excluded.collections,
+      caption = excluded.caption, suggestions = excluded.suggestions";
+
+pub struct Index {
+    conn: Mutex<Connection>,
+    /// The index was just made, or its schema was out of date: it's empty until rebuilt.
+    created: bool,
+}
+
+impl Index {
+    pub fn open(dir: &Path) -> Result<Index> {
+        std::fs::create_dir_all(dir)?;
+        let conn = Connection::open(dir.join("index.sqlite"))?;
+        conn.execute_batch("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;")?;
+        let version: i32 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
+        let created = version != SCHEMA_VERSION;
+        if created {
+            conn.execute_batch(SCHEMA)?;
+            conn.pragma_update(None, "user_version", SCHEMA_VERSION)?;
+        }
+        Ok(Index { conn: Mutex::new(conn), created })
+    }
+
+    pub fn is_new(&self) -> bool {
+        self.created
+    }
+
+    pub fn upsert(&self, row: &IndexRow) -> Result<()> {
+        upsert(&self.conn(), row)
+    }
+
+    /// Replace everything in one transaction, so a failed rebuild leaves the old index.
+    pub fn replace_all(&self, rows: &[IndexRow]) -> Result<()> {
+        let mut conn = self.conn();
+        let tx = conn.transaction()?;
+        tx.execute("DELETE FROM assets", [])?;
+        for row in rows {
+            upsert(&tx, row)?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub fn has_hash(&self, hash: &str) -> Result<bool> {
+        let found = self
+            .conn()
+            .query_row("SELECT 1 FROM assets WHERE hash = ?1 LIMIT 1", [hash], |_| Ok(()))
+            .optional()?;
+        Ok(found.is_some())
+    }
+
+    /// Vault-relative path of a photo by its id.
+    pub fn path_of(&self, id: i64) -> Result<String> {
+        Ok(self.conn().query_row("SELECT path FROM assets WHERE id = ?1", [id], |r| r.get(0))?)
+    }
+
+    pub fn roll_paths(&self, roll_id: &str) -> Result<Vec<String>> {
+        let conn = self.conn();
+        let mut stmt = conn.prepare("SELECT path FROM assets WHERE roll_id = ?1")?;
+        let paths = stmt.query_map([roll_id], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+        Ok(paths)
+    }
+
+    pub fn roll_counts(&self) -> Result<HashMap<String, i64>> {
+        let conn = self.conn();
+        let mut stmt =
+            conn.prepare("SELECT roll_id, COUNT(*) FROM assets WHERE roll_id IS NOT NULL GROUP BY roll_id")?;
+        let counts = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?;
+        Ok(counts)
+    }
+
+    /// Every photo, oldest shot first, frames in order.
+    pub fn list(&self, cache: &Cache) -> Result<Vec<Asset>> {
+        let conn = self.conn();
+        let mut stmt =
+            conn.prepare("SELECT * FROM assets ORDER BY COALESCE(shot_date, imported_at), frame_no, path")?;
+        let assets = stmt.query_map([], |row| asset(row, cache))?.collect::<rusqlite::Result<_>>()?;
+        Ok(assets)
+    }
+
+    pub fn get(&self, ids: &[i64], cache: &Cache) -> Result<Vec<Asset>> {
+        let conn = self.conn();
+        let mut stmt = conn.prepare_cached("SELECT * FROM assets WHERE id = ?1")?;
+        let mut assets = Vec::with_capacity(ids.len());
+        for id in ids {
+            assets.push(stmt.query_row([id], |row| asset(row, cache))?);
+        }
+        Ok(assets)
+    }
+
+    /// One connection, shared. A panic mid-query can't leave SQLite in a bad state, so a
+    /// poisoned lock is still safe to use.
+    fn conn(&self) -> MutexGuard<'_, Connection> {
+        self.conn.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+fn upsert(conn: &Connection, row: &IndexRow) -> Result<()> {
+    let (sidecar, info) = (&row.sidecar, &row.info);
+    let pending: Vec<_> = sidecar.pending().collect();
+    conn.execute(
+        UPSERT,
+        named_params! {
+            ":path": row.path,
+            ":hash": sidecar.hash,
+            ":original_filename": sidecar.original_filename,
+            ":imported_at": sidecar.imported_at,
+            ":favorite": sidecar.favorite,
+            ":width": info.width,
+            ":height": info.height,
+            ":captured_at": info.captured_at,
+            ":camera": info.camera,
+            ":lens": info.lens,
+            ":roll_id": non_empty(&sidecar.roll_id),
+            ":frame_no": sidecar.frame_number,
+            ":shot_date": row.shot_date,
+            ":date_source": row.date_source.as_str(),
+            ":set_shot_date": non_empty(&sidecar.shot_date),
+            ":set_camera": non_empty(&sidecar.camera),
+            ":set_lens": non_empty(&sidecar.lens),
+            ":rating": sidecar.rating,
+            ":title": non_empty(&sidecar.title),
+            ":tags": sidecar.tags.join("\n"),
+            ":collections": sidecar.collections.join("\n"),
+            ":caption": non_empty(&sidecar.caption),
+            ":suggestions": serde_json::to_string(&pending)?,
+        },
+    )?;
+    Ok(())
+}
+
+fn asset(row: &Row, cache: &Cache) -> rusqlite::Result<Asset> {
+    let lines = |text: String| text.lines().map(String::from).collect();
+    let hash: String = row.get("hash")?;
+    Ok(Asset {
+        id: row.get("id")?,
+        path: row.get("path")?,
+        original_filename: row.get("original_filename")?,
+        thumb: cache.thumb(&hash).map(|path| path.to_string_lossy().into_owned()),
+        favorite: row.get("favorite")?,
+        captured_at: row.get("captured_at")?,
+        camera: row.get("camera")?,
+        lens: row.get("lens")?,
+        width: row.get("width")?,
+        height: row.get("height")?,
+        roll_id: row.get("roll_id")?,
+        frame_no: row.get("frame_no")?,
+        shot_date: row.get("shot_date")?,
+        date_source: row.get("date_source")?,
+        set_shot_date: row.get("set_shot_date")?,
+        set_camera: row.get("set_camera")?,
+        set_lens: row.get("set_lens")?,
+        rating: row.get("rating")?,
+        title: row.get("title")?,
+        tags: lines(row.get("tags")?),
+        collections: lines(row.get("collections")?),
+        caption: row.get("caption")?,
+        // Only Fixer writes this column; a row it can't read just shows no suggestions.
+        suggestions: serde_json::from_str(&row.get::<_, String>("suggestions")?).unwrap_or_default(),
+    })
+}
+
+/// Empty sidecar fields are stored as NULL, which the page reads as "not set".
+fn non_empty(text: &str) -> Option<&str> {
+    (!text.is_empty()).then_some(text)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::media::Info;
+    use crate::vault::sidecar::Sidecar;
+
+    fn row(path: &str, sidecar: Sidecar) -> IndexRow {
+        IndexRow::new(path.into(), sidecar, Info::default(), None)
+    }
+
+    #[test]
+    fn upserts_by_path_and_lists_in_shot_order() {
+        let dir = tempfile::tempdir().unwrap();
+        let index = Index::open(dir.path()).unwrap();
+        assert!(index.is_new());
+        let later = Sidecar { hash: "blake3:aa".into(), shot_date: "2026-09".into(), ..Default::default() };
+        let earlier = Sidecar { hash: "blake3:bb".into(), shot_date: "2026-08".into(), ..Default::default() };
+        index.upsert(&row("b.jpg", later)).unwrap();
+        index.upsert(&row("a.jpg", earlier.clone())).unwrap();
+        index.upsert(&row("a.jpg", Sidecar { rating: 4, title: "Lobby".into(), ..earlier })).unwrap();
+
+        let cache = Cache::new(dir.path());
+        let assets = index.list(&cache).unwrap();
+        assert_eq!(assets.iter().map(|a| a.path.as_str()).collect::<Vec<_>>(), ["a.jpg", "b.jpg"]);
+        assert_eq!((assets[0].rating, assets[0].title.as_deref()), (4, Some("Lobby")));
+        assert_eq!(assets[0].camera, None);
+        assert_eq!(index.path_of(assets[1].id).unwrap(), "b.jpg");
+        assert!(index.has_hash("blake3:aa").unwrap() && !index.has_hash("blake3:cc").unwrap());
+
+        drop(index);
+        assert!(!Index::open(dir.path()).unwrap().is_new(), "an up-to-date index is kept");
+    }
+}

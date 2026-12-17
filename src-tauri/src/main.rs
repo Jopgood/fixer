@@ -1,4 +1,4 @@
-// Prevents additional console window on Windows in release, DO NOT REMOVE!!
+// Windows only (no console window behind a release build); harmless on the Mac.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {

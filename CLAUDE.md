@@ -14,10 +14,68 @@ Read these before starting any task:
 - SQLite (`rusqlite`) as a local, rebuildable index; `sqlite-vec` later for search
 - Mac only for now
 - Package manager for the front end: pnpm (change here if a different one is chosen)
+- Front end: Tailwind v4, shadcn/ui (new-york, `radix-ui`), lucide icons, TanStack Router (file routes, hash history), Query, Hotkeys, Store and Virtual, zod for search params, Vitest
+
+## Front-end conventions
+
+Run `pnpm format` (Prettier) and `pnpm verify` (format check, typecheck, tests, build) before committing.
+
+```
+src/
+├── main.tsx            entry: query client + router
+├── routes/             TanStack Router file routes; routeTree.gen.ts is generated, commit it
+├── components/
+│   ├── ui/             shadcn components, plus missing primitives written in the same style
+│   └── <area>/         app components built on ui/ (app, browser, detail, kit, ai, present)
+├── hooks/              use-*.ts: one hook per file, composes stores, queries and actions
+├── lib/
+│   ├── api/            the data access layer: one file per domain, Tauri `invoke` calls,
+│   │                   queryOptions, query/mutation hooks and their cache updates
+│   └── *.ts            pure logic (filters, tags, formatting, layout); tested with Vitest
+├── stores/             TanStack Store for client state: vault, selection, ui, activity
+└── test/               test fixtures
+```
+
+- Filenames are kebab-case; exports are named, never default.
+- A `.tsx` file exports one component. shadcn files that compose one component from parts are the exception. Helpers, constants and types that other files need go in `lib/`.
+- Components don't call `invoke` or `listen` directly; they use a hook from `lib/api/` or `hooks/`.
+- Server state lives in TanStack Query only; don't copy it into component state. Mutations update or invalidate the cache themselves. Errors go to a toast through the query client unless a query sets `meta: { quiet: true }`.
+- State the URL should hold (current view, tab, filter, suggestion group) lives in the route: path params and zod-validated search params. Selection, the loupe and open dialogs live in `stores/`.
+- Selection is by asset id, never by grid position.
+- Every shortcut is defined once in `lib/shortcuts.ts` and registered with TanStack Hotkeys. Every action is also in the ⌘K menu (`hooks/use-commands.ts`). Dialogs and Present mode use an exclusive `HotkeysProvider` scope.
+- Use shadcn components and Tailwind theme tokens (`bg-panel`, `text-muted-foreground`, `border-border`, `text-primary`), not hex values or global element CSS. Add a shadcn component by copying it from the new-york-v4 registry into `components/ui/` and adapting its imports.
+- Comments say what the code can't: a constraint, a format, a rule, a reason. Describe behaviour once, where it lives, not on every wrapper it passes through. No comment that restates a name.
+
+## Rust core conventions
+
+Run `pnpm verify:rust` (fmt, clippy with warnings as errors, tests) before committing Rust changes.
+
+```
+src-tauri/src/
+├── lib.rs              app setup and the command list (`handler()`), nothing else
+├── commands/           #[tauri::command] wrappers, one file per area: parse args, call Library, return
+│   └── contract_tests  every command called by name with the page's JSON (mock runtime)
+├── library/            `Library` = Vault + Index + Cache: the operations (import, edits, rolls, suggest)
+├── vault/              the files that are the truth: vault, sidecar, edits, suggestions, rolls, collections, kit
+├── index/              the rebuildable SQLite index, asset rows and the thumbnail/preview cache
+├── media/              file kinds and EXIF; ImageIO on macOS (`imageio.rs`), a stand-in elsewhere
+├── ai/                 settings, models and prices, Keychain, request, client, answer parsing
+└── *.rs                small shared pieces: error, dates, tags, content_hash, state, menu, recent_vaults
+```
+
+- Layers only call downward: commands → library → vault / index / media / ai. Commands hold no logic.
+- One error type, `error::Error`, with `Result<T>` everywhere. It reaches the page as its message, so messages are written for people.
+- Use enums for anything with a fixed set of values (date source, suggestion kind and status). Kinds that come from files keep an `Other(String)` so unknown values survive a round trip.
+- Every edit goes through `Library::update_sidecar`: write the sidecar first, then reindex from it. Never write the index alone.
+- A command that changes photos returns them as the index now has them, and the page puts those in its cache. What an edit does is written once, in Rust.
+- File and SQLite work runs on a blocking thread (`on_library`), never on the async runtime or the main thread.
+- macOS-only code (ImageIO, Keychain) sits behind `#[cfg(target_os = "macos")]`, so the core builds and tests on any OS. Tests that need ImageIO are marked the same way.
+- Tests live beside the code (`mod tests`); shared fixtures are in `library::test_support` and `tests/fixtures/`.
+- Doc comments follow the front-end rule: what the name can't say, once, where the behaviour lives. Command wrappers need none.
 
 ## Rules that must not be broken
 
-1. **Never rename or move a user's photo after import.** The original filename is kept forever. Renaming in Fixer changes a *display name* stored in metadata only. Shoot and roll folders are named once at import and never renamed.
+1. **Never rename or move a user's photo after import.** The original filename is kept forever. Renaming in Fixer changes a _display name_ stored in metadata only. Shoot and roll folders are named once at import and never renamed.
 2. **Never delete anything** unless the user explicitly asks. Rejects are hidden, not deleted.
 3. **Sidecars are the source of truth.** Each photo's metadata (tags, rating, favourite, display name, collection membership) lives in a standard XMP sidecar beside it (`DSC_4812.ARW.xmp`). The SQLite database is an index built from sidecars and must be rebuildable from the vault alone.
 4. **The index lives outside the vault**, per Mac (e.g. `~/Library/Application Support/Fixer/<vault-id>/`). Never write the database or thumbnails into the vault, which may be synced by iCloud Drive.
@@ -40,7 +98,7 @@ Fixer Vault/
 
 ## Out of scope for now — do not build
 
-- **Culling** (pick/reject flow, burst grouping, first-step modes) — on hold, logic not decided. Favourites *are* in scope.
+- **Culling** (pick/reject flow, burst grouping, first-step modes) — on hold, logic not decided. Favourites _are_ in scope.
 - **Splitting imports into shoots** by time gap — on hold. For now one import = one batch.
 - Video and Live Photos (skip on import, report the count), file conversion, sharing, sync services, iPhone app, faces, map view.
 

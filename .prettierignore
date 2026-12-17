@@ -1,0 +1,8 @@
+# Generated
+src/routeTree.gen.ts
+pnpm-lock.yaml
+src-tauri/
+dist/
+
+# Design exports and the spec are kept as they were exported.
+docs/

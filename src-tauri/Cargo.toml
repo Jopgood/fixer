@@ -1,11 +1,8 @@
 [package]
 name = "fixer"
 version = "0.1.0"
-description = "A Tauri App"
-authors = ["you"]
+description = "Catalogue film and digital photography in a folder you own"
 edition = "2024"
-
-# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [lib]
 # The `_lib` suffix may seem redundant but it is necessary
@@ -27,13 +24,18 @@ xmp_toolkit = "2"
 uuid = { version = "1.29.3", features = ["v4"] }
 rusqlite = { version = "0.44.0", features = ["bundled"] }
 chrono = { version = "0.4.46", default-features = false, features = ["clock", "std"] }
+reqwest = { version = "0.12", features = ["json"] }
+base64 = "0.23.1"
+tokio = { version = "1.54.2", features = ["time", "sync"] }
+thiserror = "2"
+
+# ImageIO for EXIF and thumbnails, and the Keychain for the API key. Elsewhere the core
+# still builds, so its tests run on any machine; those features report they are missing.
+[target.'cfg(target_os = "macos")'.dependencies]
 objc2-core-foundation = "0.3.2"
 objc2-image-io = "0.3.2"
 objc2-core-graphics = "0.3.2"
 security-framework = "3"
-reqwest = { version = "0.12", features = ["json"] }
-base64 = "0.23.1"
-tokio = { version = "1.54.2", features = ["time", "sync"] }
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
@@ -46,3 +48,5 @@ strip = true
 
 [dev-dependencies]
 tempfile = "3.27.0"
+# The mock runtime, for testing commands the way the page calls them.
+tauri = { version = "2", features = ["test"] }

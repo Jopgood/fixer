@@ -1,0 +1,45 @@
+import { ListFilterIcon } from "lucide-react";
+
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb";
+import { Button } from "@/components/ui/button";
+import { useBrowseSearch, useUpdateBrowseSearch } from "@/hooks/use-browse-search";
+import { cn } from "@/lib/utils";
+
+export type Crumbs = { section: string; page: string; mono?: boolean };
+
+/** Where you are, and the filter toggle. Doubles as the window's drag handle. */
+export function BrowserTopbar({ crumbs }: { crumbs: Crumbs }) {
+  const { filter } = useBrowseSearch();
+  const updateSearch = useUpdateBrowseSearch();
+
+  return (
+    <div data-tauri-drag-region className="flex h-12 flex-none items-center gap-2 border-b px-5">
+      <Breadcrumb>
+        <BreadcrumbList className="gap-2 text-sm sm:gap-2">
+          <BreadcrumbItem>{crumbs.section}</BreadcrumbItem>
+          <BreadcrumbSeparator />
+          <BreadcrumbItem>
+            <BreadcrumbPage className={cn(crumbs.mono && "font-mono text-xs")}>{crumbs.page}</BreadcrumbPage>
+          </BreadcrumbItem>
+        </BreadcrumbList>
+      </Breadcrumb>
+      <span data-tauri-drag-region className="flex-1 self-stretch" />
+      <Button
+        variant="outline"
+        size="sm"
+        title="Filter (⇧F)"
+        onClick={() => void updateSearch({ filter: filter ? undefined : {} })}
+        className={cn("rounded-full bg-transparent", filter && "border-primary")}
+      >
+        <ListFilterIcon />
+        Filter
+      </Button>
+    </div>
+  );
+}
