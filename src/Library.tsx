@@ -16,7 +16,7 @@ import Present from "./Present";
 import FilterBar, { applyFilter, NO_FILTER, type Filter } from "./Filters";
 import Commands, { type Command } from "./Commands";
 
-type View = "all" | "favourites" | "digital" | "kit" | "ai" | { roll: string } | { collection: string };
+type View = "all" | "favourites" | "digital" | "kit" | "ai" | "suggestions" | { roll: string } | { collection: string };
 type Tab = "all" | "favourites" | "untagged";
 
 const MIN = 150; // smallest tile width
@@ -61,6 +61,7 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
   const [cmdk, setCmdk] = useState<string | null>(null); // open, with this starting query
   const [ask, setAsk] = useState<{ ids: number[]; again: boolean; est: Estimate } | null>(null); // confirm before sending
   const [suggesting, setSuggesting] = useState(false);
+  const [group, setGroup] = useState<string | null>(null); // the queue's open tag group ("tag:dusk")
   const [width, setWidth] = useState(0);
   const [headH, setHeadH] = useState(0);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -81,12 +82,29 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
     if (collectionId) return all.filter((a) => a.collections.includes(collectionId));
     if (view === "favourites") return all.filter((a) => a.favorite);
     if (view === "digital") return all.filter((a) => !a.rollId);
+    if (view === "suggestions") {
+      const waiting = all.filter((a) => a.suggestions.length && (!group || a.suggestions.some((x) => `${x.kind}:${x.value}` === group)));
+      return waiting.sort((a, b) => (a.rollId ?? "").localeCompare(b.rollId ?? "") || (a.frameNo ?? 0) - (b.frameNo ?? 0));
+    }
     return all;
-  }, [all, view, rollId, collectionId]);
+  }, [all, view, rollId, collectionId, group]);
+  // The queue's groups: each suggested tag or place, with the frames waiting on it.
+  const groups = useMemo(() => {
+    if (view !== "suggestions") return [];
+    const m = new Map<string, { kind: string; value: string; ids: number[] }>();
+    for (const a of all) for (const x of a.suggestions) {
+      if (x.kind === "caption") continue;
+      const k = `${x.kind}:${x.value}`;
+      if (!m.has(k)) m.set(k, { kind: x.kind, value: x.value, ids: [] });
+      m.get(k)!.ids.push(a.id);
+    }
+    return [...m.entries()].sort((a, b) => b[1].ids.length - a[1].ids.length || a[0].localeCompare(b[0]));
+  }, [all, view]);
+  const waitingCount = useMemo(() => all.reduce((n, a) => n + (a.suggestions.length ? 1 : 0), 0), [all]);
   const rollMap = useMemo(() => new Map(rolls.map((r) => [r.id, r])), [rolls]);
   const shown = useMemo(() => (filter ? applyFilter(inView, filter, rollMap) : inView), [inView, filter, rollMap]);
   const assets = useMemo(() => (tab === "favourites" ? shown.filter((a) => a.favorite) : tab === "untagged" ? shown.filter((a) => !a.tags.length) : shown), [shown, tab]);
-  const go = (v: View) => { setFilter(null); setView(v); setTab("all"); setSelected(null); setPicked(new Set()); setLoupe(false); scrollRef.current?.scrollTo(0, 0); };
+  const go = (v: View) => { setGroup(null); setFilter(null); setView(v); setTab("all"); setSelected(null); setPicked(new Set()); setLoupe(false); scrollRef.current?.scrollTo(0, 0); };
   const pickTab = (t: Tab) => { setTab(t); setSelected(null); setPicked(new Set()); scrollRef.current?.scrollTo(0, 0); };
 
   useEffect(() => {
@@ -173,8 +191,8 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
   // What an edit applies to: every picked photo, or else the one in focus.
   const targets = picked.size > 1 ? assets.filter((a) => picked.has(a.id)) : sel ? [sel] : [];
   const ids = targets.map((a) => a.id);
-  const review = (accept: boolean, pick?: { kind: string; value: string }) => {
-    const on = targets.filter((a) => a.suggestions.length).map((a) => a.id);
+  const review = (accept: boolean, pick?: { kind: string; value: string }, among = targets) => {
+    const on = among.filter((a) => a.suggestions.length).map((a) => a.id);
     if (!on.length) return;
     const p = pick && { kind: pick.kind, value: pick.value };
     reviewSuggestions(on, accept, p)
@@ -326,6 +344,7 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
     { label: "Go to All photos", run: () => go("all") },
     { label: "Go to Favourites", run: () => go("favourites") },
     { label: "Go to Digital", run: () => go("digital") },
+    { label: "Open Suggestions", run: () => go("suggestions") },
     ...rolls.map((r) => ({ label: `Go to roll ${r.name}`, run: () => go({ roll: r.id }) })),
     ...collections.map((c) => ({ label: `Go to collection ${c.name}`, run: () => go({ collection: c.id }) })),
     { label: "Go to Kit", run: () => go("kit") },
@@ -333,7 +352,7 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
     { label: "Rebuild index", keys: "⌘⇧R", run: doRebuild },
     { label: "Close vault", run: onClose },
   ];
-  const title = roll ? `Roll ${roll.name}` : collection ? collection.name : view === "favourites" ? "Favourites" : view === "digital" ? "Digital" : "All photos";
+  const title = roll ? `Roll ${roll.name}` : collection ? collection.name : view === "favourites" ? "Favourites" : view === "digital" ? "Digital" : view === "suggestions" ? "Suggestions" : "All photos";
 
   return (
     <div className="library">
@@ -374,6 +393,7 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
           {nav("all", <Icon n="photos" />, "All photos", all.length)}
           {nav("favourites", <Icon n="heart" />, "Favourites", favCount)}
           {nav("digital", <Icon n="camera" />, "Digital", digitalCount)}
+          {waitingCount > 0 && nav("suggestions", <span className="moss"><Icon n="sparkle" /></span>, "Suggestions", waitingCount)}
         </div>
         <div className="group">
           <h3>Rolls</h3>
@@ -438,7 +458,24 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
                   <span className="chip muted">{collection.kind}</span>
                 </div>
               )}
-              {view !== "favourites" && (
+              {view === "suggestions" && (
+                <div className="groups">
+                  <p className="muted small">Frames with suggestions waiting. Accept or reject a whole group here, or select a frame to go one by one (A accepts, ⇧A rejects).</p>
+                  {groups.map(([k, g]) => {
+                    const on = all.filter((a) => g.ids.includes(a.id));
+                    return (
+                      <div key={k} className={"group-row" + (group === k ? " on" : "")}>
+                        <button className="link grow" onClick={() => { setGroup(group === k ? null : k); setSelected(null); setPicked(new Set()); }}>
+                          {g.kind === "place" ? `${g.value}?` : g.value} <span className="muted">· {g.ids.length} {g.ids.length === 1 ? "frame" : "frames"}</span>
+                        </button>
+                        <button className="link small" onClick={() => review(true, g, on)}>Accept all</button>
+                        <button className="link small" onClick={() => review(false, g, on)}>Reject all</button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+              {view !== "favourites" && view !== "suggestions" && (
                 <div className="tabs">
                   <button className={tab === "all" ? "on" : ""} onClick={() => pickTab("all")}>All <span className="muted">{shown.length.toLocaleString()}</span></button>
                   <button className={tab === "favourites" ? "on" : ""} onClick={() => pickTab("favourites")}>Favourites <span className="muted">{viewFavs.toLocaleString()}</span></button>
@@ -448,7 +485,7 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
             </header>
             {assets.length === 0 ? (
               <div className="empty muted">{collection && !inView.length ? "Empty. Select photos anywhere and press C to add them here."
-                : all.length ? "Nothing here." : "No photos yet. Import a folder to start."}</div>
+                : view === "suggestions" ? "Nothing waiting. Suggest tags for a roll from ⌘K." : all.length ? "Nothing here." : "No photos yet. Import a folder to start."}</div>
             ) : (
               <div className="grid" style={{ height: virt.getTotalSize() }}>
                 {virt.getVirtualItems().map((row) => (

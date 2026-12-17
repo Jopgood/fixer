@@ -85,33 +85,36 @@ function ManyPanel(p: Props) {
   );
 }
 
-/** AI suggestions waiting for a person: accept or reject each, or all with A / ⇧A. */
+/** AI suggestions waiting for a person. Click a chip to accept it, ⌥-click to reject;
+ * A / ⇧A accept or reject all. */
 function Suggestions({ a, onReview }: { a: Asset; onReview: Props["onReview"] }) {
   if (!a.suggestions.length) return null;
   const list = [...a.suggestions].sort((x, y) => y.confidence - x.confidence);
   const caption = list.find((s) => s.kind === "caption");
   const chips = list.filter((s) => s.kind !== "caption");
-  const actions = (s: Suggestion) => <>
-    <button className="link" aria-label={`Accept ${s.value}`} title="Accept" onClick={() => onReview(true, s)}>✓</button>
-    <button className="link" aria-label={`Reject ${s.value}`} title="Reject" onClick={() => onReview(false, s)}>×</button>
-  </>;
+  const click = (s: Suggestion) => (e: React.MouseEvent) => onReview(!e.altKey, s);
   return (
     <section className="suggest">
       <div className="row between"><span className="moss"><Icon n="sparkle" size={12} /></span>
-        <span className="grow small">Suggested by Claude</span>
+        <span className="grow small muted">{list.length} {list.length === 1 ? "suggestion" : "suggestions"} · {ago(list[0].created)}</span>
         <button className="link small" title="Accept all (A)" onClick={() => onReview(true)}>Accept all</button>
         <button className="link small" title="Reject all (⇧A)" onClick={() => onReview(false)}>Reject</button></div>
-      {caption && <p className="cap small">{caption.value} {actions(caption)}</p>}
+      {caption && <button className="cap small" title="Click to accept, ⌥-click to reject" onClick={click(caption)}>{caption.value}</button>}
       <span className="tags">
         {chips.map((s) => (
-          <span key={s.kind + s.value} className="tag ai" title={s.kind === "place" ? `Place: ${s.value}` : s.value}>
-            {s.kind === "place" ? <><span className="muted">Place</span>&nbsp;{s.value}</> : s.value.split("|").pop()}{actions(s)}
-          </span>
+          <button key={s.kind + s.value} className="tag ai" title="Click to accept, ⌥-click to reject" onClick={click(s)}>
+            {s.kind === "place" ? `${s.value}?` : s.value.split("|").pop()}
+          </button>
         ))}
       </span>
     </section>
   );
 }
+
+const ago = (iso: string) => {
+  const m = Math.round((Date.now() - Date.parse(iso)) / 60000);
+  return !(m >= 1) ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : fmtDate(iso.slice(0, 10));
+};
 
 function Meta({ a, onEdit, allTags, collections, many, onReview }: Props & { a: Asset; many?: boolean }) {
   const [tag, setTag] = useState("");

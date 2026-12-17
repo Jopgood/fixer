@@ -143,6 +143,10 @@ h2.plain { color: var(--text); font-size: 14px; margin: 0; }
 .row.end { justify-content: flex-end; }
 .suggest { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px dashed var(--moss); border-radius: 8px; }
 .suggest .row.between { display: flex; align-items: center; gap: 10px; margin: 0; }
-.suggest .cap { margin: 0; line-height: 1.5; }
-.tag.ai { border: 1px dashed var(--moss); background: none; }
-.suggest button.link { padding: 0 2px; }
+.suggest .cap { height: auto; padding: 0; border: 0; background: none; text-align: left; line-height: 1.5; font-size: 12px; }
+button.tag.ai { height: 22px; padding: 0 8px; border-radius: 11px; border: 1px dashed var(--moss); background: none; font-size: 12px; }
+button.tag.ai:hover { background: rgba(163,184,108,.12); }
+.groups { display: flex; flex-direction: column; gap: 2px; margin: 8px 0 14px; max-width: 560px; }
+.group-row { display: flex; align-items: center; gap: 14px; padding: 4px 8px; border-radius: 6px; }
+.group-row:hover, .group-row.on { background: #1C1C1F; }
+.group-row .link.grow { color: var(--text); text-align: left; font-size: 13px; }
