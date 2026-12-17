@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 /// Bump when the tables change: an older index is dropped and rebuilt from the vault.
-const SCHEMA: i32 = 4;
+const SCHEMA: i32 = 5;
 
 pub struct Index {
     conn: Connection,
@@ -63,6 +63,9 @@ pub struct Asset {
     pub title: Option<String>,
     pub tags: Vec<String>,
     pub collections: Vec<String>,
+    pub caption: Option<String>,
+    /// Waiting suggestions only.
+    pub suggestions: Vec<sidecar::Suggestion>,
 }
 
 fn opt(s: &str) -> Option<&str> {
@@ -93,7 +96,9 @@ impl Index {
                    set_shot_date TEXT, set_camera TEXT, set_lens TEXT,
                    rating INTEGER NOT NULL DEFAULT 0, title TEXT,
                    -- ponytail: newline-joined, filtered in the UI; a tags table when search needs SQL
-                   tags TEXT NOT NULL DEFAULT '', collections TEXT NOT NULL DEFAULT '');
+                   tags TEXT NOT NULL DEFAULT '', collections TEXT NOT NULL DEFAULT '',
+                   -- ponytail: waiting suggestions as JSON; a table if the queue needs SQL
+                   caption TEXT, suggestions TEXT NOT NULL DEFAULT '[]');
                  CREATE INDEX assets_hash ON assets(hash);
                  CREATE INDEX assets_roll ON assets(roll_id);
                  PRAGMA user_version = {SCHEMA};"
@@ -148,7 +153,8 @@ impl Index {
             .prepare(
                 "SELECT id, path, original_filename, hash, favorite, captured_at, camera, lens,
                         width, height, roll_id, frame_no, shot_date, date_source,
-                        set_shot_date, set_camera, set_lens, rating, title, tags, collections
+                        set_shot_date, set_camera, set_lens, rating, title, tags, collections,
+                        caption, suggestions
                  FROM assets ORDER BY COALESCE(shot_date, imported_at), frame_no, path",
             )
             .map_err(err)?;
@@ -178,6 +184,8 @@ impl Index {
                     title: r.get(18)?,
                     tags: r.get::<_, String>(19)?.lines().map(String::from).collect(),
                     collections: r.get::<_, String>(20)?.lines().map(String::from).collect(),
+                    caption: r.get(21)?,
+                    suggestions: serde_json::from_str(&r.get::<_, String>(22)?).unwrap_or_default(),
                 })
             })
             .map_err(err)?;
@@ -249,13 +257,15 @@ fn upsert(conn: &Connection, r: &Row) -> Res<()> {
         "INSERT INTO assets (path, hash, original_filename, imported_at, favorite,
                              width, height, captured_at, camera, lens,
                              roll_id, frame_no, shot_date, date_source,
-                             set_shot_date, set_camera, set_lens, rating, title, tags, collections)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21)
+                             set_shot_date, set_camera, set_lens, rating, title, tags, collections,
+                             caption, suggestions)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23)
              ON CONFLICT(path) DO UPDATE SET hash = ?2, original_filename = ?3,
                imported_at = ?4, favorite = ?5, width = ?6, height = ?7,
                captured_at = ?8, camera = ?9, lens = ?10, roll_id = ?11, frame_no = ?12,
                shot_date = ?13, date_source = ?14, set_shot_date = ?15, set_camera = ?16,
-               set_lens = ?17, rating = ?18, title = ?19, tags = ?20, collections = ?21",
+               set_lens = ?17, rating = ?18, title = ?19, tags = ?20, collections = ?21,
+               caption = ?22, suggestions = ?23",
         params![
             r.path,
             sc.hash,
@@ -278,6 +288,8 @@ fn upsert(conn: &Connection, r: &Row) -> Res<()> {
             opt(&sc.title),
             sc.tags.join("\n"),
             sc.collections.join("\n"),
+            opt(&sc.caption),
+            serde_json::to_string(&sc.pending().collect::<Vec<_>>()).unwrap(),
         ],
     )
     .map(|_| ())

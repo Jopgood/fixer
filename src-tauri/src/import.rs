@@ -227,6 +227,14 @@ mod tests {
         sc.title = "Curtain call".into();
         sc.tags = vec!["Places|Boston".into()];
         sc.collections = vec!["5d0c3b5e-0000-4000-8000-000000000000".into()];
+        let sug = |value: &str, status: &str| sidecar::Suggestion {
+            kind: "tag".into(),
+            value: value.into(),
+            confidence: 0.7,
+            status: status.into(),
+            ..Default::default()
+        };
+        sc.suggestions = vec![sug("dusk", "suggested"), sug("crowd", "rejected")];
         sidecar::write(&photo, &sc).unwrap();
         drop(index);
 
@@ -258,6 +266,9 @@ mod tests {
         let b = after.iter().find(|a| a.original_filename == "b.jpg").unwrap();
         assert_eq!((b.rating, b.title.as_deref(), b.tags.clone()), (3, Some("Curtain call"), vec!["Places|Boston".to_string()]));
         assert_eq!(b.collections, vec!["5d0c3b5e-0000-4000-8000-000000000000"]);
+        // Only the waiting suggestion is listed; the rejected one stays in the sidecar.
+        assert_eq!(b.suggestions.iter().map(|s| s.value.as_str()).collect::<Vec<_>>(), ["dusk"]);
+        assert_eq!(sidecar::read(&photo).unwrap().unwrap().suggestions.len(), 2);
         // Rebuild writes nothing into the vault: only photos, sidecars and .fixer/.
         for f in vault::walk(&vault).unwrap() {
             let n = f.to_string_lossy();

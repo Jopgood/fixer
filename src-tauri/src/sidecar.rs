@@ -33,6 +33,87 @@ pub struct Sidecar {
     pub tags: Vec<String>,
     /// Ids of the collections this photo is in (`.fixer/collections/<id>.json`).
     pub collections: Vec<String>,
+    /// `dc:description`, the caption other apps show.
+    pub caption: String,
+    /// AI suggestions (`fixer:Suggestions`). Nothing here is a fact until accepted;
+    /// rejected ones stay so they aren't suggested again.
+    pub suggestions: Vec<Suggestion>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Suggestion {
+    /// `tag`, `caption` or `place`.
+    pub kind: String,
+    pub value: String,
+    pub confidence: f64,
+    /// `suggested`, `accepted` or `rejected`.
+    pub status: String,
+    pub model: String,
+    pub created: String,
+}
+
+impl Sidecar {
+    /// Accept the waiting suggestions `pick` matches: tags and places become ordinary
+    /// tags (`Places|…`), a caption fills `dc:description`.
+    pub fn accept(&mut self, pick: impl Fn(&Suggestion) -> bool) {
+        for s in self.suggestions.iter_mut().filter(|s| s.status == "suggested" && pick(s)) {
+            match s.kind.as_str() {
+                "caption" => self.caption = s.value.clone(),
+                kind => {
+                    let t = if kind == "place" { format!("Places|{}", s.value) } else { s.value.clone() };
+                    if !self.tags.contains(&t) {
+                        self.tags.push(t);
+                    }
+                }
+            }
+            s.status = "accepted".into();
+        }
+    }
+
+    pub fn reject(&mut self, pick: impl Fn(&Suggestion) -> bool) {
+        for s in self.suggestions.iter_mut().filter(|s| s.status == "suggested" && pick(s)) {
+            s.status = "rejected".into();
+        }
+    }
+
+    pub fn pending(&self) -> impl Iterator<Item = &Suggestion> {
+        self.suggestions.iter().filter(|s| s.status == "suggested")
+    }
+}
+
+const SUGGESTION_FIELDS: [&str; 6] = ["Kind", "Value", "Confidence", "Status", "Model", "Created"];
+
+fn read_suggestions(meta: &XmpMeta) -> Vec<Suggestion> {
+    (1..=meta.array_len(NS, "Suggestions") as i32)
+        .filter_map(|i| {
+            let path = XmpMeta::compose_array_item_path(NS, "Suggestions", i).ok()?;
+            let f = |name| meta.struct_field(NS, &path, NS, name).map(|v| v.value).unwrap_or_default();
+            Some(Suggestion {
+                kind: f("Kind"),
+                value: f("Value"),
+                confidence: f("Confidence").parse().unwrap_or(0.0),
+                status: f("Status"),
+                model: f("Model"),
+                created: f("Created"),
+            })
+        })
+        .collect()
+}
+
+fn write_suggestions(meta: &mut XmpMeta, list: &[Suggestion]) -> Res<()> {
+    meta.delete_property(NS, "Suggestions").map_err(err)?;
+    for (i, s) in list.iter().enumerate() {
+        meta.append_array_item(NS, &XmpValue::from("Suggestions").set_is_ordered(true), &XmpValue::from("").set_is_struct(true))
+            .map_err(err)?;
+        let path = XmpMeta::compose_array_item_path(NS, "Suggestions", i as i32 + 1).map_err(err)?;
+        let conf = format!("{:.2}", s.confidence);
+        let values = [&s.kind, &s.value, &conf, &s.status, &s.model, &s.created];
+        for (name, v) in SUGGESTION_FIELDS.iter().zip(values) {
+            meta.set_struct_field(NS, &path, NS, name, &v.as_str().into()).map_err(err)?;
+        }
+    }
+    Ok(())
 }
 
 pub fn path_for(photo: &Path) -> PathBuf {
@@ -69,6 +150,8 @@ pub fn read(photo: &Path) -> Res<Option<Sidecar>> {
         title: meta.localized_text(xmp_ns::DC, "title", None, "x-default").map(|(v, _)| v.value).unwrap_or_default(),
         tags: read_tags(&meta),
         collections: meta.property_array(NS, "Collections").map(|v| v.value).collect(),
+        caption: meta.localized_text(xmp_ns::DC, "description", None, "x-default").map(|(v, _)| v.value).unwrap_or_default(),
+        suggestions: read_suggestions(&meta),
     }))
 }
 
@@ -132,6 +215,11 @@ pub fn write(photo: &Path, sc: &Sidecar) -> Res<()> {
     if !sc.title.is_empty() {
         meta.set_localized_text(xmp_ns::DC, "title", None, "x-default", &sc.title).map_err(err)?;
     }
+    meta.delete_property(xmp_ns::DC, "description").map_err(err)?;
+    if !sc.caption.is_empty() {
+        meta.set_localized_text(xmp_ns::DC, "description", None, "x-default", &sc.caption).map_err(err)?;
+    }
+    write_suggestions(&mut meta, &sc.suggestions)?;
     meta.delete_property(NS, "Collections").map_err(err)?;
     for c in &sc.collections {
         meta.append_array_item(NS, &XmpValue::from("Collections").set_is_array(true), &c.as_str().into())
@@ -263,5 +351,43 @@ mod tests {
         let sc = read(&photo).unwrap().unwrap();
         assert_eq!(sc.tags, vec!["Places|Boston", "dusk"]);
         assert_eq!(sc.rating, -1); // a reject from another app is kept, not turned into 0
+    }
+
+    #[test]
+    fn suggestions_round_trip_accept_and_reject() {
+        let dir = tempfile::tempdir().unwrap();
+        let photo = dir.path().join("F01.jpg");
+        fs::write(&photo, b"jpg").unwrap();
+        let s = |kind: &str, value: &str| Suggestion {
+            kind: kind.into(),
+            value: value.into(),
+            confidence: 0.8,
+            status: "suggested".into(),
+            model: "claude-opus-5-5".into(),
+            created: "2026-12-17T10:00:00Z".into(),
+        };
+        let mut sc = Sidecar {
+            hash: "blake3:abc".into(),
+            tags: vec!["night".into()],
+            suggestions: vec![s("tag", "dusk"), s("tag", "cobblestones"), s("place", "Beacon Hill"), s("caption", "Wet street at dusk")],
+            ..Default::default()
+        };
+        write(&photo, &sc).unwrap();
+        assert_eq!(read(&photo).unwrap(), Some(sc.clone()));
+        // Suggestions are not tags until accepted.
+        let xml = fs::read_to_string(path_for(&photo)).unwrap();
+        assert!(!xml.contains("<rdf:li>dusk</rdf:li>"), "{xml}");
+
+        sc.accept(|s| s.value == "dusk" || s.kind != "tag");
+        sc.reject(|s| s.value == "cobblestones");
+        write(&photo, &sc).unwrap();
+        let back = read(&photo).unwrap().unwrap();
+        assert_eq!(back.tags, vec!["night", "dusk", "Places|Beacon Hill"]);
+        assert_eq!(back.caption, "Wet street at dusk");
+        let status: Vec<_> = back.suggestions.iter().map(|s| s.status.as_str()).collect();
+        assert_eq!(status, ["accepted", "rejected", "accepted", "accepted"]);
+        assert_eq!(back.pending().count(), 0);
+        let xml = fs::read_to_string(path_for(&photo)).unwrap();
+        assert!(xml.contains("dc:description") && xml.contains("<rdf:li>dusk</rdf:li>"), "{xml}");
     }
 }

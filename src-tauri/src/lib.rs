@@ -185,6 +185,31 @@ async fn edit_assets(state: State<'_, Current>, ids: Vec<i64>, edit: Edit) -> Re
     Ok(())
 }
 
+/// Accept or reject waiting suggestions on every selected photo: all of them, or only
+/// those of one kind and value (`tag`/`dusk`). Sidecar first, then the index.
+#[tauri::command]
+async fn review_suggestions(
+    state: State<'_, Current>,
+    ids: Vec<i64>,
+    accept: bool,
+    kind: Option<String>,
+    value: Option<String>,
+) -> Res<()> {
+    let s = session(&state)?;
+    let index = index::Index::open(&s.index_dir)?;
+    let pick = |x: &sidecar::Suggestion| {
+        kind.as_ref().is_none_or(|k| *k == x.kind) && value.as_ref().is_none_or(|v| *v == x.value)
+    };
+    for id in ids {
+        let photo = s.vault.path.join(index.path_of(id)?);
+        let mut sc = sidecar::read_or_new(&photo)?;
+        if accept { sc.accept(pick) } else { sc.reject(pick) }
+        sidecar::write(&photo, &sc)?;
+        index.reindex(&s.vault.path, &photo)?;
+    }
+    Ok(())
+}
+
 /// ` Places | Boston ` → `Places|Boston`.
 fn tag_path(t: &str) -> String {
     t.split('|').map(str::trim).filter(|p| !p.is_empty()).collect::<Vec<_>>().join("|")
@@ -314,6 +339,7 @@ pub fn run() {
             import_folder,
             rebuild_index,
             edit_assets,
+            review_suggestions,
             preview,
             list_collections,
             save_collection,
