@@ -14,6 +14,37 @@ Read these before starting any task:
 - SQLite (`rusqlite`) as a local, rebuildable index; `sqlite-vec` later for search
 - Mac only for now
 - Package manager for the front end: pnpm (change here if a different one is chosen)
+- Front end: Tailwind v4, shadcn/ui (new-york, `radix-ui`), lucide icons, TanStack Router (file routes, hash history), Query, Table, Hotkeys, Store and Virtual, zod for search params, Vitest
+
+## Front-end conventions
+
+Run `pnpm verify` (typecheck, tests, build) before committing.
+
+```
+src/
+├── main.tsx            entry: query client + router
+├── routes/             TanStack Router file routes; routeTree.gen.ts is generated, commit it
+├── components/
+│   ├── ui/             shadcn components, plus missing primitives written in the same style
+│   └── <area>/         app components built on ui/ (app, browser, detail, kit, ai, present)
+├── hooks/              use-*.ts: one hook per file, composes stores, queries and actions
+├── lib/
+│   ├── api/            the data access layer: one file per domain, Tauri `invoke` calls,
+│   │                   queryOptions, query/mutation hooks and their cache updates
+│   └── *.ts            pure logic (filters, tags, formatting, layout); tested with Vitest
+├── stores/             TanStack Store for client state: vault, selection, ui, activity
+└── test/               test fixtures
+```
+
+- Filenames are kebab-case; exports are named, never default.
+- A `.tsx` file exports one component. shadcn files that compose one component from parts are the exception. Helpers, constants and types that other files need go in `lib/`.
+- Components don't call `invoke` or `listen` directly; they use a hook from `lib/api/` or `hooks/`.
+- Server state lives in TanStack Query only; don't copy it into component state. Mutations update or invalidate the cache themselves. Errors go to a toast through the query client unless a query sets `meta: { quiet: true }`.
+- State the URL should hold (current view, tab, filter, suggestion group) lives in the route: path params and zod-validated search params. Selection, the loupe and open dialogs live in `stores/`.
+- Selection is by asset id, never by grid position.
+- Every shortcut is defined once in `lib/shortcuts.ts` and registered with TanStack Hotkeys. Every action is also in the ⌘K menu (`hooks/use-commands.ts`). Dialogs and Present mode use an exclusive `HotkeysProvider` scope.
+- Use shadcn components and Tailwind theme tokens (`bg-panel`, `text-muted-foreground`, `border-border`, `text-primary`), not hex values or global element CSS. Add a shadcn component by copying it from the new-york-v4 registry into `components/ui/` and adapting its imports.
+- Comments say why, not what.
 
 ## Rules that must not be broken
 

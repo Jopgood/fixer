@@ -1,0 +1,32 @@
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** Shown in date fields: dates may be as precise as the person knows them. */
+export const PARTIAL_DATE_HINT = "2026, 2026-08 or 2026-08-14";
+
+/** `2026` → 2026, `2026-08` → Aug 2026, `2026-08-14` → 14 Aug 2026. Any time is dropped. */
+export function formatDate(date: string | null | undefined): string {
+  if (!date) return "";
+  const [year, month, day] = date.slice(0, 10).split("-");
+  return [day && String(Number(day)), month && MONTHS[Number(month) - 1], year]
+    .filter(Boolean)
+    .join(" ");
+}
+
+/** One date, or `from – to` when they differ. */
+export function formatDateRange(from: string, to: string): string {
+  return to && to !== from ? `${formatDate(from)} – ${formatDate(to)}` : formatDate(from);
+}
+
+/** `just now`, `5 min ago`, `3 h ago`, then the date. */
+export function formatRelativeTime(iso: string, now = Date.now()): string {
+  const minutes = Math.round((now - Date.parse(iso)) / 60_000);
+  if (!(minutes >= 1)) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 1440) return `${Math.round(minutes / 60)} h ago`;
+  return formatDate(iso.slice(0, 10));
+}
+
+/** `1 frame`, `36 frames`. */
+export function pluralize(count: number, singular: string, plural = `${singular}s`): string {
+  return `${count.toLocaleString()} ${count === 1 ? singular : plural}`;
+}

@@ -1,0 +1,77 @@
+import { AutosaveField } from "@/components/autosave-field";
+import { DetailFacts } from "@/components/detail/detail-facts";
+import { DetailHeading } from "@/components/detail/detail-heading";
+import { InheritedHint } from "@/components/detail/inherited-hint";
+import { PhotoFields } from "@/components/detail/photo-fields";
+import { PhotoPreview } from "@/components/detail/photo-preview";
+import { useRollsById } from "@/hooks/use-rolls-by-id";
+import type { Asset } from "@/lib/api/assets";
+import { useUpdateFrame } from "@/lib/api/rolls";
+import { formatDateRange } from "@/lib/format";
+import { KIT_LISTS } from "@/lib/kit";
+
+type FrameOwn = { shotDate: string | null; camera: string | null; lens: string | null };
+
+/**
+ * A film frame. Shot date, camera and lens come from its roll unless the
+ * frame says otherwise; stock and format always come from the roll.
+ */
+export function FrameDetail({ asset }: { asset: Asset }) {
+  const rollsById = useRollsById();
+  const roll = asset.rollId ? rollsById.get(asset.rollId) : undefined;
+  const updateFrame = useUpdateFrame();
+
+  const own: FrameOwn = { shotDate: asset.setShotDate, camera: asset.setCamera, lens: asset.setLens };
+  // The backend takes all three at once; empty means "use the roll's".
+  const save = (patch: Partial<FrameOwn>) => {
+    const next = { ...own, ...patch };
+    updateFrame.mutate({
+      id: asset.id,
+      shotDate: next.shotDate ?? "",
+      camera: next.camera ?? "",
+      lens: next.lens ?? "",
+    });
+  };
+
+  return (
+    <>
+      <PhotoPreview asset={asset} />
+      <DetailHeading aside={<span className="font-mono">{asset.originalFilename}</span>}>
+        Frame {asset.frameNo ?? "?"}
+        {roll && <span className="text-muted-foreground"> of {roll.count}</span>}
+      </DetailHeading>
+      <PhotoFields asset={asset} />
+      <AutosaveField
+        label="Shot"
+        mono
+        value={own.shotDate ?? ""}
+        placeholder={roll?.shotFrom ? formatDateRange(roll.shotFrom, roll.shotTo) : "2026-08-14 or 2026-08-14T10:30"}
+        hint={<InheritedHint own={!!own.shotDate} onClear={() => save({ shotDate: null })} />}
+        onSave={(shotDate) => save({ shotDate })}
+      />
+      <AutosaveField
+        label="Camera"
+        list={KIT_LISTS.cameras}
+        value={own.camera ?? ""}
+        placeholder={roll?.camera}
+        hint={<InheritedHint own={!!own.camera} onClear={() => save({ camera: null })} />}
+        onSave={(camera) => save({ camera })}
+      />
+      <AutosaveField
+        label="Lens"
+        list={KIT_LISTS.lenses}
+        value={own.lens ?? ""}
+        placeholder={roll?.lens}
+        hint={<InheritedHint own={!!own.lens} onClear={() => save({ lens: null })} />}
+        onSave={(lens) => save({ lens })}
+      />
+      <DetailFacts
+        facts={[
+          { label: "Film stock", value: roll?.stock, source: "from roll" },
+          { label: "Format", value: roll?.format, source: "from roll" },
+          { label: "Roll", value: roll?.name, mono: true },
+        ]}
+      />
+    </>
+  );
+}

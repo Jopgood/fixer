@@ -1,0 +1,51 @@
+import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
+
+import { ActivityBar } from "@/components/app/activity-bar";
+import { AppRail } from "@/components/app/app-rail";
+import { AppSidebar } from "@/components/app/app-sidebar";
+import { CommandMenu } from "@/components/app/command-menu";
+import { SuggestConfirmDialog } from "@/components/ai/suggest-confirm-dialog";
+import { PresentMode } from "@/components/present/present-mode";
+import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import { useResetOnNavigate } from "@/hooks/use-reset-on-navigate";
+import { useVaultHotkeys } from "@/hooks/use-vault-hotkeys";
+import { assetsQueryOptions } from "@/lib/api/assets";
+import { collectionsQueryOptions } from "@/lib/api/collections";
+import { kitQueryOptions } from "@/lib/api/kit";
+import { rollsQueryOptions } from "@/lib/api/rolls";
+import { vaultStore } from "@/stores/vault-store";
+
+/** Everything inside an open vault. Without one, back to the welcome screen. */
+export const Route = createFileRoute("/_vault")({
+  beforeLoad: () => {
+    if (!vaultStore.state.vault) throw redirect({ to: "/" });
+  },
+  // Load the library before drawing it, so every view can read it directly.
+  loader: ({ context: { queryClient } }) =>
+    Promise.all([
+      queryClient.ensureQueryData(assetsQueryOptions),
+      queryClient.ensureQueryData(rollsQueryOptions),
+      queryClient.ensureQueryData(collectionsQueryOptions),
+      queryClient.ensureQueryData(kitQueryOptions),
+    ]),
+  component: VaultLayout,
+});
+
+function VaultLayout() {
+  useVaultHotkeys();
+  useResetOnNavigate();
+
+  return (
+    <SidebarProvider className="h-svh min-h-0 py-2 pr-2" style={{ "--sidebar-width": "14.5rem" } as React.CSSProperties}>
+      <AppRail />
+      <AppSidebar />
+      <SidebarInset className="relative min-w-0 flex-row overflow-hidden rounded-xl border bg-panel">
+        <ActivityBar />
+        <Outlet />
+      </SidebarInset>
+      <CommandMenu />
+      <SuggestConfirmDialog />
+      <PresentMode />
+    </SidebarProvider>
+  );
+}

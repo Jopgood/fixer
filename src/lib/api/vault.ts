@@ -1,0 +1,27 @@
+import { invoke } from "@tauri-apps/api/core";
+import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
+
+import { vaultStore } from "@/stores/vault-store";
+
+/** The open library: a folder the person chose (mirrors `vault::Vault`). */
+export type Vault = { path: string; name: string; id: string };
+
+export const recentVaultsQueryOptions = queryOptions({
+  queryKey: ["recent-vaults"],
+  queryFn: () => invoke<string[]>("recent_vaults"),
+});
+
+/** Open a vault, or make one in an empty folder with `create`. */
+export function useOpenVault() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ path, create = false }: { path: string; create?: boolean }) =>
+      invoke<Vault>(create ? "create_vault" : "open_vault", { path }),
+    onSuccess: (vault) => {
+      // Everything cached belongs to the previous vault.
+      queryClient.clear();
+      vaultStore.actions.open(vault);
+    },
+  });
+}

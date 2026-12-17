@@ -1,0 +1,21 @@
+/**
+ * Every keyboard shortcut, in one place, so a key is registered and shown in
+ * the command menu from the same definition. `Mod` is ⌘ on the Mac.
+ */
+export const SHORTCUTS = {
+  commandMenu: "Mod+K",
+  present: "Mod+P",
+  rebuildIndex: "Mod+Shift+R",
+  toggleFilters: "Shift+F",
+  favourite: "F",
+  acceptSuggestions: "A",
+  rejectSuggestions: "Shift+A",
+  addToCollection: "C",
+  rename: "R",
+  addTag: "T",
+  openLarge: "Enter",
+  back: "Escape",
+} as const;
+
+/** Number keys set the rating; 0 clears it. */
+export const RATING_KEYS = ["0", "1", "2", "3", "4", "5"] as const;
