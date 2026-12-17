@@ -131,3 +131,9 @@ input::placeholder, textarea::placeholder { color: #6A6A70; }
 .present-bar button { height: 28px; padding: 0 12px; border: 1px solid var(--b2); border-radius: 6px; background: rgba(18,18,20,.8); color: var(--text); }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+.ai { max-width: 640px; }
+.check { display: flex; align-items: center; gap: 8px; }
+.models { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.row.gap { display: flex; align-items: center; gap: 10px; }
+.sent { margin: 0; padding-left: 18px; line-height: 1.7; }

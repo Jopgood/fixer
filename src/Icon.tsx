@@ -16,6 +16,8 @@ const P = {
   close: "M3 13h10M8 3l5 6H3z",
   kit: "M3 3h10v10H3zM3 7h10M7 7v6",
   filter: "M2 4h12M4 8h8M6 12h4",
+  sparkle: "M8 2l1.4 4.6L14 8l-4.6 1.4L8 14l-1.4-4.6L2 8l4.6-1.4z",
+  settings: "M2 4.5h7M12 4.5h2M2 11.5h2M7 11.5h7M10.5 3v3M5.5 10v3",
   search: "M7 2.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 1 0 0-9M10.5 10.5 14 14",
 } as const;
 

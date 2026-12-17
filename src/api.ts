@@ -9,7 +9,11 @@ export type Asset = {
   shotDate: string | null; dateSource: "frame" | "roll" | "exif" | "unknown";
   setShotDate: string | null; setCamera: string | null; setLens: string | null;
   rating: number; title: string | null; tags: string[]; collections: string[];
+  caption: string | null; suggestions: Suggestion[];
 };
+export type Suggestion = { kind: "tag" | "caption" | "place"; value: string; confidence: number; status: string; model: string; created: string };
+export type AiSettings = { enabled: boolean; model: string; sendTags: boolean };
+export type AiInfo = AiSettings & { hasKey: boolean; models: { id: string; label: string; perRoll: number }[] };
 export type Collection = { id: string; name: string; kind: string; from: string; to: string; place: string };
 export type Roll = {
   id: string; name: string; folder: string; stock: string; format: string; camera: string; lens: string;
@@ -60,6 +64,10 @@ export const updateFrame = (id: number, shotDate: string, camera: string, lens: 
 export const markFolderAsRoll = (folder: string) => invoke<number>("mark_folder_as_roll", { folder });
 export const getKit = () => invoke<Kit>("get_kit");
 export const saveKit = (kit: Kit) => invoke<void>("save_kit", { kit });
+
+export const getAi = () => invoke<AiInfo>("get_ai");
+export const saveAi = (settings: AiSettings) => invoke<void>("save_ai", { settings });
+export const setApiKey = (key: string) => invoke<void>("set_api_key", { key });
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 /** `2026` → 2026, `2026-08` → Aug 2026, `2026-08-14` → 14 Aug 2026 (time dropped). */

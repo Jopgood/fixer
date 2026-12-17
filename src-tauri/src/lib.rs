@@ -1,3 +1,4 @@
+mod ai;
 mod collection;
 mod import;
 mod index;
@@ -305,6 +306,42 @@ async fn save_kit(state: State<'_, Current>, kit: kit::Kit) -> Res<()> {
     kit::save(&session(&state)?.vault.path, &kit)
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct AiInfo {
+    #[serde(flatten)]
+    settings: ai::Settings,
+    /// Whether a key is saved; the key itself never goes to the page.
+    has_key: bool,
+    models: Vec<AiModel>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct AiModel {
+    id: &'static str,
+    label: &'static str,
+    /// Rough cost of a 36-frame roll.
+    per_roll: f64,
+}
+
+#[tauri::command]
+async fn get_ai(state: State<'_, Current>) -> Res<AiInfo> {
+    let s = session(&state)?;
+    let models = ai::MODELS.iter().map(|m| AiModel { id: m.id, label: m.label, per_roll: ai::estimate(m.id, 36) }).collect();
+    Ok(AiInfo { settings: ai::load(&s.index_dir), has_key: ai::key().is_some(), models })
+}
+
+#[tauri::command]
+async fn save_ai(state: State<'_, Current>, settings: ai::Settings) -> Res<()> {
+    ai::save(&session(&state)?.index_dir, &settings)
+}
+
+#[tauri::command]
+async fn set_api_key(key: String) -> Res<()> {
+    ai::set_key(&key)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -348,7 +385,10 @@ pub fn run() {
             update_frame,
             mark_folder_as_roll,
             get_kit,
-            save_kit
+            save_kit,
+            get_ai,
+            save_ai,
+            set_api_key
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

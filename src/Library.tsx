@@ -10,12 +10,13 @@ import {
 import Icon, { type IconName } from "./Icon";
 import Panel from "./Panel";
 import KitScreen from "./Kit";
+import AiScreen from "./Ai";
 import Loupe from "./Loupe";
 import Present from "./Present";
 import FilterBar, { applyFilter, NO_FILTER, type Filter } from "./Filters";
 import Commands, { type Command } from "./Commands";
 
-type View = "all" | "favourites" | "digital" | "kit" | { roll: string } | { collection: string };
+type View = "all" | "favourites" | "digital" | "kit" | "ai" | { roll: string } | { collection: string };
 type Tab = "all" | "favourites" | "untagged";
 
 const MIN = 150; // smallest tile width
@@ -92,7 +93,7 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
     const ro = new ResizeObserver(() => { setWidth(el.clientWidth - 2 * PAD); setHeadH(head.offsetHeight); });
     ro.observe(el); ro.observe(head);
     return () => ro.disconnect();
-  }, [view === "kit"]); // the grid is remounted when coming back from the kit screen
+  }, [view === "kit" || view === "ai"]); // the grid is remounted when coming back from a settings screen
 
   // Tiles stretch to fill the width; 3:2, the shape of a 35mm frame.
   const cols = Math.max(1, Math.floor((width + GAP) / (MIN + GAP)));
@@ -288,6 +289,7 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
     ...rolls.map((r) => ({ label: `Go to roll ${r.name}`, run: () => go({ roll: r.id }) })),
     ...collections.map((c) => ({ label: `Go to collection ${c.name}`, run: () => go({ collection: c.id }) })),
     { label: "Go to Kit", run: () => go("kit") },
+    { label: "AI settings", run: () => go("ai") },
     { label: "Rebuild index", keys: "⌘⇧R", run: doRebuild },
     { label: "Close vault", run: onClose },
   ];
@@ -297,7 +299,7 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
     <div className="library">
       {cmdk !== null && <Commands commands={commands} initial={cmdk} onClose={() => setCmdk(null)} />}
       <div className="rail" data-tauri-drag-region>
-        {railBtn("library", "Library", () => go("all"), view !== "kit")}
+        {railBtn("library", "Library", () => go("all"), view !== "kit" && view !== "ai")}
         {railBtn("import", "Import folder…", doImport)}
         <span className="spacer" data-tauri-drag-region />
         {railBtn("rebuild", "Rebuild index (⌘⇧R)", doRebuild)}
@@ -327,12 +329,13 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
         </div>
         <span className="spacer" />
         {nav("kit", <Icon n="kit" />, "Kit")}
+        {nav("ai", <Icon n="settings" />, "AI settings")}
       </nav>
       <div className="frame">
         {progress && (
           <div className="progress"><div style={{ width: `${progress.total ? (100 * progress.done) / progress.total : 0}%` }} /></div>
         )}
-        {view === "kit" ? <KitScreen kit={kit} onKit={setKit} onError={setError} /> : <>
+        {view === "kit" ? <KitScreen kit={kit} onKit={setKit} onError={setError} /> : view === "ai" ? <AiScreen onError={setError} /> : <>
         <main className="main">
           <div className="topbar" data-tauri-drag-region>
             <span className="muted">{roll ? "Rolls" : collection ? "Collections" : "Library"}</span><span className="sep">›</span>
