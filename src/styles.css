@@ -27,7 +27,7 @@ button.link { height: auto; padding: 0; border: 0; background: none; color: var(
 .rail-btn:hover:not(:disabled) { color: var(--text); background: #1C1C1F; }
 .rail-btn.on { background: #1C1C1F; color: var(--text); }
 .side { flex: 0 0 232px; display: flex; flex-direction: column; gap: 18px; padding: 30px 12px 4px 4px; overflow-y: auto; }
-.vault { height: 32px; line-height: 32px; padding: 0 10px; font-size: 14px; font-weight: 600; letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vault { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; font-size: 14px; font-weight: 600; letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .side .group { display: flex; flex-direction: column; gap: 1px; }
 .side h3 { margin: 0; padding: 0 10px 6px; font-size: 12px; font-weight: 400; color: var(--dim); }
 .side .pad { margin: 0 10px; }
@@ -90,5 +90,13 @@ input::placeholder, textarea::placeholder { color: #6A6A70; }
 .ktable { display: grid; gap: 4px 6px; align-items: center; font-size: 11px; color: var(--dim); }
 .ktable.stocks { grid-template-columns: 140px 200px 150px 70px 20px; }
 .ktable.gear { grid-template-columns: 140px 220px 160px 20px; }
+
+.overlay { position: fixed; inset: 0; z-index: 10; background: rgba(0,0,0,.4); display: flex; justify-content: center; align-items: flex-start; padding-top: 14vh; }
+.cmdk { width: 560px; max-width: 90vw; background: #17171A; border: 1px solid var(--b2); border-radius: 12px; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+.cmdk input { height: 48px; padding: 0 16px; border: 0; border-bottom: 1px solid var(--b1); border-radius: 0; background: none; font-size: 14px; }
+.cmdk input:focus { border-color: var(--b1) !important; }
+.cmd-list { max-height: 360px; overflow-y: auto; padding: 6px; }
+.cmd { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border-radius: 6px; }
+.cmd.on { background: #222226; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

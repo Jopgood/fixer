@@ -10,6 +10,7 @@ import {
 import Icon, { type IconName } from "./Icon";
 import Panel from "./Panel";
 import KitScreen from "./Kit";
+import Commands, { type Command } from "./Commands";
 
 type View = "all" | "favourites" | "digital" | "kit" | { roll: string };
 type Tab = "all" | "favourites";
@@ -46,6 +47,7 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [cmdk, setCmdk] = useState(false);
   const [width, setWidth] = useState(0);
   const [headH, setHeadH] = useState(0);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -122,24 +124,27 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
     await reload();
   });
 
+  const toggleFav = (a: Asset) =>
+    toggleFavorite(a.id)
+      .then((fav) => setAll((xs) => xs.map((x) => (x.id === a.id ? { ...x, favorite: fav } : x))))
+      .catch((err) => setError(String(err)));
+
   // Handlers read latest state via a ref so the key listener is registered once.
-  const live = useRef({ assets, selected, cols, busy, doRebuild });
-  live.current = { assets, selected, cols, busy, doRebuild };
+  const live = useRef({ assets, selected, cols, busy, doRebuild, toggleFav });
+  live.current = { assets, selected, cols, busy, doRebuild, toggleFav };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (t.closest("input, textarea, select, [contenteditable]")) return;
       const { assets, selected, cols, busy, doRebuild } = live.current;
+      if (e.metaKey && e.key.toLowerCase() === "k") { e.preventDefault(); setCmdk(true); return; }
       if (e.metaKey && e.shiftKey && e.key.toLowerCase() === "r") {
         e.preventDefault(); if (!busy) doRebuild(); return;
       }
       if (e.metaKey || e.ctrlKey || e.altKey || !assets.length) return;
       if (e.key.toLowerCase() === "f" && selected !== null) {
-        const a = assets[selected];
-        toggleFavorite(a.id)
-          .then((fav) => setAll((xs) => xs.map((x) => (x.id === a.id ? { ...x, favorite: fav } : x))))
-          .catch((err) => setError(String(err)));
+        live.current.toggleFav(assets[selected]);
         return;
       }
       if (e.key === "Escape") { setSelected(null); return; }
@@ -171,10 +176,22 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
   const sel = selected !== null ? assets[selected] ?? null : null;
   const frameRoll = sel?.rollId ? rolls.find((r) => r.id === sel.rollId) ?? null : roll;
   const onSelect = useCallback((i: number) => setSelected(i), []);
+  const commands: Command[] = [
+    ...(sel ? [{ label: sel.favorite ? "Remove from favourites" : "Add to favourites", keys: "F", run: () => toggleFav(sel) }] : []),
+    { label: "Import folder…", run: doImport },
+    { label: "Go to All photos", run: () => go("all") },
+    { label: "Go to Favourites", run: () => go("favourites") },
+    { label: "Go to Digital", run: () => go("digital") },
+    ...rolls.map((r) => ({ label: `Go to roll ${r.name}`, run: () => go({ roll: r.id }) })),
+    { label: "Go to Kit", run: () => go("kit") },
+    { label: "Rebuild index", keys: "⌘⇧R", run: doRebuild },
+    { label: "Close vault", run: onClose },
+  ];
   const title = roll ? `Roll ${roll.name}` : view === "favourites" ? "Favourites" : view === "digital" ? "Digital" : "All photos";
 
   return (
     <div className="library">
+      {cmdk && <Commands commands={commands} onClose={() => setCmdk(false)} />}
       <div className="rail" data-tauri-drag-region>
         {railBtn("library", "Library", () => go("all"), view !== "kit")}
         {railBtn("import", "Import folder…", doImport)}
@@ -183,7 +200,10 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
         {railBtn("close", "Close vault", onClose)}
       </div>
       <nav className="side">
-        <div className="vault" data-tauri-drag-region title={vault.path}>{vault.name}</div>
+        <div className="vault" data-tauri-drag-region>
+          <span className="grow" title={vault.path}>{vault.name}</span>
+          <button className="link mono small" title="Command menu" onClick={() => setCmdk(true)}>⌘K</button>
+        </div>
         <div className="group">
           {nav("all", <Icon n="photos" />, "All photos", all.length)}
           {nav("favourites", <Icon n="heart" />, "Favourites", favCount)}
