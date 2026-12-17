@@ -10,6 +10,7 @@ import {
 import Icon, { type IconName } from "./Icon";
 import Panel from "./Panel";
 import KitScreen from "./Kit";
+import Loupe from "./Loupe";
 import Commands, { type Command } from "./Commands";
 
 type View = "all" | "favourites" | "digital" | "kit" | { roll: string } | { collection: string };
@@ -20,10 +21,10 @@ const GAP = 12;
 const LABEL = 19; // label row under a tile, incl. its gap
 const PAD = 20; // grid side padding
 
-const Tile = memo(function Tile(p: { a: Asset; index: number; selected: boolean; frames: boolean; onSelect: (i: number) => void }) {
+const Tile = memo(function Tile(p: { a: Asset; index: number; selected: boolean; frames: boolean; onSelect: (i: number) => void; onOpen: (i: number) => void }) {
   const { a } = p;
   return (
-    <div className="tile" onClick={() => p.onSelect(p.index)}>
+    <div className="tile" onClick={() => p.onSelect(p.index)} onDoubleClick={() => p.onOpen(p.index)}>
       <div className={"thumb" + (p.selected ? " selected" : "")}>
         {a.thumb && <img src={convertFileSrc(a.thumb)} alt="" loading="lazy" decoding="async" draggable={false} />}
       </div>
@@ -49,6 +50,7 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [loupe, setLoupe] = useState(false);
   const [cmdk, setCmdk] = useState<string | null>(null); // open, with this starting query
   const [width, setWidth] = useState(0);
   const [headH, setHeadH] = useState(0);
@@ -73,7 +75,7 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
     return all;
   }, [all, view, rollId, collectionId]);
   const assets = useMemo(() => (tab === "favourites" ? inView.filter((a) => a.favorite) : inView), [inView, tab]);
-  const go = (v: View) => { setView(v); setTab("all"); setSelected(null); scrollRef.current?.scrollTo(0, 0); };
+  const go = (v: View) => { setView(v); setTab("all"); setSelected(null); setLoupe(false); scrollRef.current?.scrollTo(0, 0); };
   const pickTab = (t: Tab) => { setTab(t); setSelected(null); scrollRef.current?.scrollTo(0, 0); };
 
   useEffect(() => {
@@ -138,14 +140,15 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
   const focus = (id: string) => setTimeout(() => document.getElementById(id)?.focus());
 
   // Handlers read latest state via a ref so the key listener is registered once.
-  const live = useRef({ assets, selected, cols, busy, doRebuild, toggleFav, edit });
-  live.current = { assets, selected, cols, busy, doRebuild, toggleFav, edit };
+  const live = useRef({ assets, selected, cols, busy, doRebuild, toggleFav, edit, loupe });
+  live.current = { assets, selected, cols, busy, doRebuild, toggleFav, edit, loupe };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (t.closest("input, textarea, select, [contenteditable]")) return;
-      const { assets, selected, cols, busy, doRebuild } = live.current;
+      const { assets, selected, busy, doRebuild, loupe } = live.current;
+      const cols = loupe ? 1 : live.current.cols; // in the loupe, up and down move like left and right
       if (e.metaKey && e.key.toLowerCase() === "k") { e.preventDefault(); setCmdk(""); return; }
       if (e.metaKey && e.shiftKey && e.key.toLowerCase() === "r") {
         e.preventDefault(); if (!busy) doRebuild(); return;
@@ -163,13 +166,14 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
       if (selected !== null && (e.key === "r" || e.key === "t")) {
         e.preventDefault(); focus(e.key === "r" ? "title-input" : "tag-input"); return;
       }
-      if (e.key === "Escape") { setSelected(null); return; }
+      if (e.key === "Enter" && selected !== null) { e.preventDefault(); setLoupe(true); return; }
+      if (e.key === "Escape") { if (loupe) setLoupe(false); else setSelected(null); return; }
       const d = ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: -cols, ArrowDown: cols } as Record<string, number>)[e.key];
       if (d === undefined) return;
       e.preventDefault();
       const next = Math.min(assets.length - 1, Math.max(0, (selected ?? -d) + d));
       setSelected(next);
-      virt.scrollToIndex(Math.floor(next / cols));
+      virt.scrollToIndex(Math.floor(next / live.current.cols));
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -207,10 +211,13 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
   const sel = selected !== null ? assets[selected] ?? null : null;
   const frameRoll = sel?.rollId ? rolls.find((r) => r.id === sel.rollId) ?? null : roll;
   const onSelect = useCallback((i: number) => setSelected(i), []);
+  const onOpen = useCallback((i: number) => { setSelected(i); setLoupe(true); }, []);
   const commands: Command[] = [
     ...(sel ? [
       { label: sel.favorite ? "Remove from favourites" : "Add to favourites", keys: "F", run: () => toggleFav(sel) },
       ...[0, 1, 2, 3, 4, 5].map((n) => ({ label: n ? `Rate ${"★".repeat(n)}` : "Clear rating", keys: String(n), run: () => edit([sel.id], { kind: "rating", value: n }) })),
+      ...(loupe ? [{ label: "Back to grid", keys: "Esc", run: () => setLoupe(false) }]
+        : [{ label: "Open large", keys: "↩", run: () => setLoupe(true) }]),
       { label: "Rename…", keys: "R", run: () => focus("title-input") },
       { label: "Add tag…", keys: "T", run: () => focus("tag-input") },
       ...collections.filter((c) => !sel.collections.includes(c.id)).map((c) => ({
@@ -284,7 +291,8 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
               <button className="link" onClick={() => { setNotice(null); setError(null); setScans(null); }}>Dismiss</button>
             </div>
           )}
-          <div className="scroll" ref={scrollRef}>
+          {loupe && sel && <Loupe a={sel} />}
+          <div className="scroll" ref={scrollRef} hidden={loupe && !!sel}>
             <header className="head" ref={headRef}>
               <h1>{title}</h1>
               {roll && (
@@ -323,7 +331,7 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
                   >
                     {assets.slice(row.index * cols, (row.index + 1) * cols).map((a, j) => {
                       const i = row.index * cols + j;
-                      return <Tile key={a.id} a={a} index={i} selected={i === selected} frames={!!rollId} onSelect={onSelect} />;
+                      return <Tile key={a.id} a={a} index={i} selected={i === selected} frames={!!rollId} onSelect={onSelect} onOpen={onOpen} />;
                     })}
                   </div>
                 ))}

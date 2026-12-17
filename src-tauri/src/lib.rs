@@ -145,6 +145,15 @@ enum Edit {
 }
 
 #[tauri::command]
+async fn preview(state: State<'_, Current>, id: i64) -> Res<String> {
+    let s = session(&state)?;
+    let index = index::Index::open(&s.index_dir)?;
+    let photo = s.vault.path.join(index.path_of(id)?);
+    let sc = sidecar::read_or_new(&photo)?;
+    Ok(index.preview(&photo, &sc.hash)?.to_string_lossy().into())
+}
+
+#[tauri::command]
 async fn edit_assets(state: State<'_, Current>, ids: Vec<i64>, edit: Edit) -> Res<()> {
     let s = session(&state)?;
     let index = index::Index::open(&s.index_dir)?;
@@ -284,6 +293,7 @@ pub fn run() {
             import_folder,
             rebuild_index,
             edit_assets,
+            preview,
             list_collections,
             save_collection,
             list_rolls,

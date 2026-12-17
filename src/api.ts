@@ -51,6 +51,7 @@ export const tagPath = (t: string) => t.split("|").map((p) => p.trim()).filter(B
 export const listCollections = () => invoke<Collection[]>("list_collections");
 export const saveCollection = (collection: Collection) => invoke<Collection>("save_collection", { collection });
 export const COLLECTION_KINDS = ["shoot", "trip", "event", "project"];
+export const preview = (id: number) => invoke<string>("preview", { id });
 export const rebuildIndex = () => invoke<number>("rebuild_index");
 export const listRolls = () => invoke<RollItem[]>("list_rolls");
 export const updateRoll = (roll: Roll) => invoke<void>("update_roll", { roll });

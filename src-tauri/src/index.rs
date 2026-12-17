@@ -190,6 +190,18 @@ impl Index {
         self.dir.join("thumbs").join(hex.get(..2).unwrap_or("00")).join(format!("{hex}.jpg"))
     }
 
+    /// A screen-sized JPEG for the loupe, made on first view and kept beside the thumbnails.
+    /// ponytail: never pruned; add an LRU sweep if the previews folder gets big.
+    pub fn preview(&self, photo: &Path, hash: &str) -> Res<PathBuf> {
+        let hex = hash.trim_start_matches("blake3:");
+        let out = self.dir.join("previews").join(hex.get(..2).unwrap_or("00")).join(format!("{hex}.jpg"));
+        if !out.exists() {
+            std::fs::create_dir_all(out.parent().unwrap()).map_err(err)?;
+            media::thumbnail(photo, &out, 2560)?;
+        }
+        Ok(out)
+    }
+
     /// Make the thumbnail if it isn't there yet. A failure only means a blank tile.
     pub fn ensure_thumb(&self, photo: &Path, hash: &str) {
         let out = self.thumb_path(hash);
