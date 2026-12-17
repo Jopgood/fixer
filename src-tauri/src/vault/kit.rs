@@ -1,8 +1,8 @@
 //! Your kit lists: film stocks, cameras and lenses, in `.fixer/kit.json` so every Mac that
 //! opens the vault sees them. Until you change anything, the list is the built-in stocks.
 
-use crate::vault::{self, FIXER_DIR};
-use crate::{Res, err};
+use crate::error::Result;
+use crate::vault::{FIXER_DIR, files};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
@@ -33,6 +33,7 @@ pub struct Kit {
     pub lenses: Vec<Gear>,
 }
 
+/// Maker, name, kind and box speed.
 const SEED: &[(&str, &str, &str, u32)] = &[
     ("Kodak", "Portra 160", "Colour negative", 160),
     ("Kodak", "Portra 400", "Colour negative", 400),
@@ -74,28 +75,27 @@ fn path(vault: &Path) -> PathBuf {
     vault.join(FIXER_DIR).join("kit.json")
 }
 
-pub fn load(vault: &Path) -> Res<Kit> {
-    match std::fs::read(path(vault)) {
-        Ok(b) => serde_json::from_slice(&b).map_err(err),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Kit {
-            stocks: SEED
-                .iter()
-                .map(|&(maker, name, kind, iso)| Stock {
-                    maker: maker.into(),
-                    name: name.into(),
-                    kind: kind.into(),
-                    iso,
-                })
-                .collect(),
-            ..Default::default()
-        }),
-        Err(e) => Err(err(e)),
-    }
+pub fn load(vault: &Path) -> Result<Kit> {
+    Ok(files::read_json(&path(vault))?.unwrap_or_else(seeded))
 }
 
 /// Saves the whole list, built-in stocks included, so removing one sticks.
-pub fn save(vault: &Path, kit: &Kit) -> Res<()> {
-    vault::write_atomic(&path(vault), &serde_json::to_vec_pretty(kit).unwrap())
+pub fn save(vault: &Path, kit: &Kit) -> Result<()> {
+    files::write_json(&path(vault), kit)
+}
+
+/// The kit before anything is changed: the common film stocks, no cameras or lenses.
+fn seeded() -> Kit {
+    let stocks = SEED
+        .iter()
+        .map(|&(maker, name, kind, iso)| Stock {
+            maker: maker.into(),
+            name: name.into(),
+            kind: kind.into(),
+            iso,
+        })
+        .collect();
+    Kit { stocks, ..Default::default() }
 }
 
 #[cfg(test)]

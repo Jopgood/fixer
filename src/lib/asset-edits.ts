@@ -9,7 +9,7 @@ export const PLACES_TAG = "Places";
 
 /**
  * The same change `edit_assets` makes to a sidecar, made to a cached photo.
- * Keep in step with `edit_assets` in src-tauri/src/lib.rs.
+ * Keep in step with `Sidecar::apply` in src-tauri/src/vault/edit.rs.
  */
 export function applyEdit(asset: Asset, edit: AssetEdit): Asset {
   switch (edit.kind) {
@@ -39,7 +39,7 @@ export function applyEdit(asset: Asset, edit: AssetEdit): Asset {
 /**
  * The same review `review_suggestions` makes, made to a cached photo: the
  * matching suggestions go, and accepted ones become a caption or tags.
- * Keep in step with `Sidecar::accept` and `Sidecar::reject` in sidecar.rs.
+ * Keep in step with `Sidecar::accept` and `Sidecar::reject` in src-tauri/src/vault/suggestion.rs.
  */
 export function applyReview(asset: Asset, accept: boolean, pick?: SuggestionPick): Asset {
   const matches = (s: Suggestion) => !pick || (s.kind === pick.kind && s.value === pick.value);

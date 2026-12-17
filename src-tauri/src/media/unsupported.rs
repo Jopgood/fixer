@@ -1,0 +1,14 @@
+//! Off a Mac there's no ImageIO. The core still builds so its tests run anywhere; a
+//! photo just gets no EXIF and no thumbnail.
+
+use super::Info;
+use crate::error::{Error, Result};
+use std::path::Path;
+
+pub fn read(_photo: &Path) -> Result<Info> {
+    Err(Error::Unsupported)
+}
+
+pub fn thumbnail(_photo: &Path, _out: &Path, _max: i64) -> Result<()> {
+    Err(Error::Unsupported)
+}

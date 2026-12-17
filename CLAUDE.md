@@ -46,6 +46,31 @@ src/
 - Use shadcn components and Tailwind theme tokens (`bg-panel`, `text-muted-foreground`, `border-border`, `text-primary`), not hex values or global element CSS. Add a shadcn component by copying it from the new-york-v4 registry into `components/ui/` and adapting its imports.
 - Comments say why, not what.
 
+## Rust core conventions
+
+Run `pnpm verify:rust` (fmt, clippy with warnings as errors, tests) before committing Rust changes.
+
+```
+src-tauri/src/
+├── lib.rs              app setup and the command list (`handler()`), nothing else
+├── commands/           #[tauri::command] wrappers, one file per area: parse args, call Library, return
+│   └── contract_tests  every command called by name with the page's JSON (mock runtime)
+├── library/            `Library` = Vault + Index + Cache: the operations (import, edits, rolls, suggest)
+├── vault/              the files that are the truth: vault, sidecar, edits, suggestions, rolls, collections, kit
+├── index/              the rebuildable SQLite index, asset rows and the thumbnail/preview cache
+├── media/              file kinds and EXIF; ImageIO on macOS (`imageio.rs`), a stand-in elsewhere
+├── ai/                 settings, models and prices, Keychain, request, client, answer parsing
+└── *.rs                small shared pieces: error, dates, tags, content_hash, state, menu, recent_vaults
+```
+
+- Layers only call downward: commands → library → vault / index / media / ai. Commands hold no logic.
+- One error type, `error::Error`, with `Result<T>` everywhere. It reaches the page as its message, so messages are written for people.
+- Use enums for anything with a fixed set of values (date source, suggestion kind and status). Kinds that come from files keep an `Other(String)` so unknown values survive a round trip.
+- Every edit goes through `Library::update_sidecar`: write the sidecar first, then reindex from it. Never write the index alone.
+- File and SQLite work runs on a blocking thread (`on_library`), never on the async runtime or the main thread.
+- macOS-only code (ImageIO, Keychain) sits behind `#[cfg(target_os = "macos")]`, so the core builds and tests on any OS. Tests that need ImageIO are marked the same way.
+- Tests live beside the code (`mod tests`); shared fixtures are in `library::test_support` and `tests/fixtures/`.
+
 ## Rules that must not be broken
 
 1. **Never rename or move a user's photo after import.** The original filename is kept forever. Renaming in Fixer changes a *display name* stored in metadata only. Shoot and roll folders are named once at import and never renamed.
