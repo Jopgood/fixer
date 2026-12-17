@@ -226,6 +226,7 @@ mod tests {
         sc.rating = 3;
         sc.title = "Curtain call".into();
         sc.tags = vec!["Places|Boston".into()];
+        sc.collections = vec!["5d0c3b5e-0000-4000-8000-000000000000".into()];
         sidecar::write(&photo, &sc).unwrap();
         drop(index);
 
@@ -256,6 +257,7 @@ mod tests {
         assert_eq!(a, b);
         let b = after.iter().find(|a| a.original_filename == "b.jpg").unwrap();
         assert_eq!((b.rating, b.title.as_deref(), b.tags.clone()), (3, Some("Curtain call"), vec!["Places|Boston".to_string()]));
+        assert_eq!(b.collections, vec!["5d0c3b5e-0000-4000-8000-000000000000"]);
         // Rebuild writes nothing into the vault: only photos, sidecars and .fixer/.
         for f in vault::walk(&vault).unwrap() {
             let n = f.to_string_lossy();

@@ -31,6 +31,8 @@ pub struct Sidecar {
     pub title: String,
     /// `Places|Boston` style paths; a plain tag has no `|`.
     pub tags: Vec<String>,
+    /// Ids of the collections this photo is in (`.fixer/collections/<id>.json`).
+    pub collections: Vec<String>,
 }
 
 pub fn path_for(photo: &Path) -> PathBuf {
@@ -66,6 +68,7 @@ pub fn read(photo: &Path) -> Res<Option<Sidecar>> {
         rating: meta.property_i32(xmp_ns::XMP, "Rating").map_or(0, |v| v.value),
         title: meta.localized_text(xmp_ns::DC, "title", None, "x-default").map(|(v, _)| v.value).unwrap_or_default(),
         tags: read_tags(&meta),
+        collections: meta.property_array(NS, "Collections").map(|v| v.value).collect(),
     }))
 }
 
@@ -128,6 +131,11 @@ pub fn write(photo: &Path, sc: &Sidecar) -> Res<()> {
     meta.delete_property(xmp_ns::DC, "title").map_err(err)?;
     if !sc.title.is_empty() {
         meta.set_localized_text(xmp_ns::DC, "title", None, "x-default", &sc.title).map_err(err)?;
+    }
+    meta.delete_property(NS, "Collections").map_err(err)?;
+    for c in &sc.collections {
+        meta.append_array_item(NS, &XmpValue::from("Collections").set_is_array(true), &c.as_str().into())
+            .map_err(err)?;
     }
     // Full paths go in lr:hierarchicalSubject, leaf names in dc:subject (what most apps search).
     meta.delete_property(LR, "hierarchicalSubject").map_err(err)?;
@@ -211,6 +219,7 @@ mod tests {
             rating: 4,
             title: "Press night, curtain call".into(),
             tags: vec!["night".into(), "Places|Boston".into(), "People|Ana".into()],
+            collections: vec!["7f3c".into(), "a1b2".into()],
             ..Default::default()
         };
         write(&photo, &sc).unwrap();
@@ -230,9 +239,10 @@ mod tests {
         sc.rating = 0;
         sc.title.clear();
         sc.tags.clear();
+        sc.collections.clear();
         write(&photo, &sc).unwrap();
         let xml = fs::read_to_string(path_for(&photo)).unwrap();
-        assert!(!xml.contains("Rating") && !xml.contains("dc:title") && !xml.contains("subject"), "{xml}");
+        assert!(!xml.contains("Rating") && !xml.contains("dc:title") && !xml.contains("subject") && !xml.contains("Collections"), "{xml}");
     }
 
     #[test]

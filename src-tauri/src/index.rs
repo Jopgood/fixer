@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 /// Bump when the tables change: an older index is dropped and rebuilt from the vault.
-const SCHEMA: i32 = 3;
+const SCHEMA: i32 = 4;
 
 pub struct Index {
     conn: Connection,
@@ -62,6 +62,7 @@ pub struct Asset {
     pub rating: i32,
     pub title: Option<String>,
     pub tags: Vec<String>,
+    pub collections: Vec<String>,
 }
 
 fn opt(s: &str) -> Option<&str> {
@@ -92,7 +93,7 @@ impl Index {
                    set_shot_date TEXT, set_camera TEXT, set_lens TEXT,
                    rating INTEGER NOT NULL DEFAULT 0, title TEXT,
                    -- ponytail: newline-joined, filtered in the UI; a tags table when search needs SQL
-                   tags TEXT NOT NULL DEFAULT '');
+                   tags TEXT NOT NULL DEFAULT '', collections TEXT NOT NULL DEFAULT '');
                  CREATE INDEX assets_hash ON assets(hash);
                  CREATE INDEX assets_roll ON assets(roll_id);
                  PRAGMA user_version = {SCHEMA};"
@@ -147,7 +148,7 @@ impl Index {
             .prepare(
                 "SELECT id, path, original_filename, hash, favorite, captured_at, camera, lens,
                         width, height, roll_id, frame_no, shot_date, date_source,
-                        set_shot_date, set_camera, set_lens, rating, title, tags
+                        set_shot_date, set_camera, set_lens, rating, title, tags, collections
                  FROM assets ORDER BY COALESCE(shot_date, imported_at), frame_no, path",
             )
             .map_err(err)?;
@@ -176,6 +177,7 @@ impl Index {
                     rating: r.get(17)?,
                     title: r.get(18)?,
                     tags: r.get::<_, String>(19)?.lines().map(String::from).collect(),
+                    collections: r.get::<_, String>(20)?.lines().map(String::from).collect(),
                 })
             })
             .map_err(err)?;
@@ -235,13 +237,13 @@ fn upsert(conn: &Connection, r: &Row) -> Res<()> {
         "INSERT INTO assets (path, hash, original_filename, imported_at, favorite,
                              width, height, captured_at, camera, lens,
                              roll_id, frame_no, shot_date, date_source,
-                             set_shot_date, set_camera, set_lens, rating, title, tags)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20)
+                             set_shot_date, set_camera, set_lens, rating, title, tags, collections)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21)
              ON CONFLICT(path) DO UPDATE SET hash = ?2, original_filename = ?3,
                imported_at = ?4, favorite = ?5, width = ?6, height = ?7,
                captured_at = ?8, camera = ?9, lens = ?10, roll_id = ?11, frame_no = ?12,
                shot_date = ?13, date_source = ?14, set_shot_date = ?15, set_camera = ?16,
-               set_lens = ?17, rating = ?18, title = ?19, tags = ?20",
+               set_lens = ?17, rating = ?18, title = ?19, tags = ?20, collections = ?21",
         params![
             r.path,
             sc.hash,
@@ -263,6 +265,7 @@ fn upsert(conn: &Connection, r: &Row) -> Res<()> {
             sc.rating,
             opt(&sc.title),
             sc.tags.join("\n"),
+            sc.collections.join("\n"),
         ],
     )
     .map(|_| ())

@@ -1,3 +1,4 @@
+mod collection;
 mod import;
 mod index;
 mod kit;
@@ -139,6 +140,8 @@ enum Edit {
     Title(String),
     AddTags(Vec<String>),
     RemoveTags(Vec<String>),
+    AddToCollection(String),
+    RemoveFromCollection(String),
 }
 
 #[tauri::command]
@@ -160,6 +163,12 @@ async fn edit_assets(state: State<'_, Current>, ids: Vec<i64>, edit: Edit) -> Re
                 }
             }
             Edit::RemoveTags(tags) => sc.tags.retain(|t| !tags.contains(t)),
+            Edit::AddToCollection(c) => {
+                if !sc.collections.contains(c) {
+                    sc.collections.push(c.clone());
+                }
+            }
+            Edit::RemoveFromCollection(c) => sc.collections.retain(|x| x != c),
         }
         sidecar::write(&photo, &sc)?;
         index.reindex(&s.vault.path, &photo)?;
@@ -170,6 +179,16 @@ async fn edit_assets(state: State<'_, Current>, ids: Vec<i64>, edit: Edit) -> Re
 /// ` Places | Boston ` → `Places|Boston`.
 fn tag_path(t: &str) -> String {
     t.split('|').map(str::trim).filter(|p| !p.is_empty()).collect::<Vec<_>>().join("|")
+}
+
+#[tauri::command]
+async fn list_collections(state: State<'_, Current>) -> Res<Vec<collection::Collection>> {
+    collection::load_all(&session(&state)?.vault.path)
+}
+
+#[tauri::command]
+async fn save_collection(state: State<'_, Current>, collection: collection::Collection) -> Res<collection::Collection> {
+    collection::save(&session(&state)?.vault.path, collection)
 }
 
 #[tauri::command]
@@ -265,6 +284,8 @@ pub fn run() {
             import_folder,
             rebuild_index,
             edit_assets,
+            list_collections,
+            save_collection,
             list_rolls,
             update_roll,
             update_frame,

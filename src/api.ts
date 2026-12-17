@@ -8,8 +8,9 @@ export type Asset = {
   rollId: string | null; frameNo: number | null;
   shotDate: string | null; dateSource: "frame" | "roll" | "exif" | "unknown";
   setShotDate: string | null; setCamera: string | null; setLens: string | null;
-  rating: number; title: string | null; tags: string[];
+  rating: number; title: string | null; tags: string[]; collections: string[];
 };
+export type Collection = { id: string; name: string; kind: string; from: string; to: string; place: string };
 export type Roll = {
   id: string; name: string; folder: string; stock: string; format: string; camera: string; lens: string;
   iso: number | null; push: number; shotFrom: string; shotTo: string; lab: string; developed: string;
@@ -30,7 +31,8 @@ export const listAssets = () => invoke<Asset[]>("list_assets");
 export const importFolder = (source: string) => invoke<ImportReport>("import_folder", { source });
 export type Edit =
   | { kind: "rating"; value: number } | { kind: "favorite"; value: boolean } | { kind: "title"; value: string }
-  | { kind: "addTags"; value: string[] } | { kind: "removeTags"; value: string[] };
+  | { kind: "addTags"; value: string[] } | { kind: "removeTags"; value: string[] }
+  | { kind: "addToCollection"; value: string } | { kind: "removeFromCollection"; value: string };
 export const editAssets = (ids: number[], edit: Edit) => invoke<void>("edit_assets", { ids, edit });
 /** The same change, applied to the in-memory copy (mirrors `edit_assets` in lib.rs). */
 export const applyEdit = (a: Asset, e: Edit): Asset => {
@@ -40,10 +42,15 @@ export const applyEdit = (a: Asset, e: Edit): Asset => {
     case "title": return { ...a, title: e.value.trim() || null };
     case "addTags": return { ...a, tags: [...new Set([...a.tags, ...e.value.map(tagPath).filter(Boolean)])] };
     case "removeTags": return { ...a, tags: a.tags.filter((t) => !e.value.includes(t)) };
+    case "addToCollection": return a.collections.includes(e.value) ? a : { ...a, collections: [...a.collections, e.value] };
+    case "removeFromCollection": return { ...a, collections: a.collections.filter((c) => c !== e.value) };
   }
 };
 /** ` Places | Boston ` → `Places|Boston`. */
 export const tagPath = (t: string) => t.split("|").map((p) => p.trim()).filter(Boolean).join("|");
+export const listCollections = () => invoke<Collection[]>("list_collections");
+export const saveCollection = (collection: Collection) => invoke<Collection>("save_collection", { collection });
+export const COLLECTION_KINDS = ["shoot", "trip", "event", "project"];
 export const rebuildIndex = () => invoke<number>("rebuild_index");
 export const listRolls = () => invoke<RollItem[]>("list_rolls");
 export const updateRoll = (roll: Roll) => invoke<void>("update_roll", { roll });

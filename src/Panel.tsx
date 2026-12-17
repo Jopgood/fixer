@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import {
-  fmtDate, fmtRange, gearName, saveKit, stockName, updateFrame, updateRoll,
-  type Asset, type Edit, type Kit, type RollItem,
+  COLLECTION_KINDS, fmtDate, fmtRange, gearName, saveCollection, saveKit, stockName, updateFrame, updateRoll,
+  type Asset, type Collection, type Edit, type Kit, type RollItem,
 } from "./api";
 
 type Props = {
@@ -15,6 +15,9 @@ type Props = {
   onEdit: (e: Edit) => void;
   /** Every tag in the library, for the tag field's suggestions. */
   allTags: string[];
+  collections: Collection[];
+  /** The collection being viewed. */
+  collection: Collection | null;
 };
 
 /** Right panel: the selected frame, else the roll being viewed. */
@@ -22,6 +25,7 @@ export default function Panel(p: Props) {
   if (p.frame && p.frame.rollId) return <FramePanel {...p} frame={p.frame} />;
   if (p.frame) return <DigitalPanel {...p} a={p.frame} />;
   if (p.roll) return <RollPanel {...p} roll={p.roll} />;
+  if (p.collection) return <CollectionPanel {...p} c={p.collection} />;
   return <aside className="panel muted small">Select a photo or a roll.</aside>;
 }
 
@@ -56,7 +60,7 @@ function Field(p: {
 }
 
 /** Name, stars and tags: the same for film and digital. */
-function Meta({ a, onEdit, allTags }: { a: Asset; onEdit: (e: Edit) => void; allTags: string[] }) {
+function Meta({ a, onEdit, allTags, collections }: Props & { a: Asset }) {
   const [tag, setTag] = useState("");
   return (
     <>
@@ -88,6 +92,18 @@ function Meta({ a, onEdit, allTags }: { a: Asset; onEdit: (e: Edit) => void; all
             }} />
         </span>
       </div>
+      {a.collections.length > 0 && (
+        <div className="field">
+          <span className="flabel">Collections</span>
+          <span className="tags">
+            {a.collections.map((id) => (
+              <span key={id} className="tag">{collections.find((c) => c.id === id)?.name ?? "Unknown"}
+                <button className="link clear" aria-label="Remove from collection" onClick={() => onEdit({ kind: "removeFromCollection", value: id })}>×</button>
+              </span>
+            ))}
+          </span>
+        </div>
+      )}
     </>
   );
 }
@@ -164,6 +180,31 @@ function RollPanel(p: Props & { roll: RollItem }) {
   );
 }
 
+function CollectionPanel(p: Props & { c: Collection }) {
+  const { c } = p;
+  const save = (patch: Partial<Collection>) =>
+    saveCollection({ ...c, ...patch }).then(p.onChanged).catch((e) => p.onError(String(e)));
+  const date = "2026, 2026-08 or 2026-08-14";
+  return (
+    <aside className="panel">
+      <div className="phead"><strong>Collection</strong></div>
+      <Field label="Name" value={c.name} id="collection-name" onSave={(name) => save({ name: name || c.name })} />
+      <label className="field">
+        <span className="flabel">Kind</span>
+        <select value={c.kind} onChange={(e) => save({ kind: e.target.value })}>
+          {COLLECTION_KINDS.map((k) => <option key={k} value={k}>{k[0].toUpperCase() + k.slice(1)}</option>)}
+        </select>
+      </label>
+      <div className="pair">
+        <Field label="From" value={c.from} mono placeholder={date} onSave={(from) => save({ from })} />
+        <Field label="to" value={c.to} mono placeholder="optional" onSave={(to) => save({ to })} />
+      </div>
+      <Field label="Place" value={c.place} onSave={(place) => save({ place })} />
+      <p className="muted small">Select photos anywhere and press C to add them.</p>
+    </aside>
+  );
+}
+
 function FramePanel(p: Props & { frame: Asset }) {
   const { frame: a, roll } = p;
   const save = (shotDate: string | null, camera: string | null, lens: string | null) =>
@@ -179,7 +220,7 @@ function FramePanel(p: Props & { frame: Asset }) {
         <strong>Frame {a.frameNo ?? "?"}{roll ? <span className="muted"> of {roll.count}</span> : ""}</strong>
         <span className="mono small muted">{a.originalFilename}</span>
       </div>
-      <Meta a={a} onEdit={p.onEdit} allTags={p.allTags} />
+      <Meta {...p} a={a} />
       <Field label="Shot" value={a.setShotDate ?? ""} mono
         placeholder={roll?.shotFrom ? fmtRange(roll.shotFrom, roll.shotTo) : "2026-08-14 or 2026-08-14T10:30"}
         hint={hint(a.setShotDate, () => save(null, cur[1], cur[2]))}
@@ -199,7 +240,8 @@ function FramePanel(p: Props & { frame: Asset }) {
   );
 }
 
-function DigitalPanel({ a, onEdit, allTags }: Props & { a: Asset }) {
+function DigitalPanel(p: Props & { a: Asset }) {
+  const { a } = p;
   return (
     <aside className="panel">
       <Preview a={a} />
@@ -207,7 +249,7 @@ function DigitalPanel({ a, onEdit, allTags }: Props & { a: Asset }) {
         <strong className="mono small">{a.originalFilename}</strong>
         <span className="small muted">{a.width && `${a.width} × ${a.height}`}</span>
       </div>
-      <Meta a={a} onEdit={onEdit} allTags={allTags} />
+      <Meta {...p} />
       <dl className="facts">
         <dt>Shot</dt><dd>{a.capturedAt ? `${fmtDate(a.capturedAt)} ${a.capturedAt.slice(11, 16)}` : "Unknown"} <span className="hint">EXIF</span></dd>
         <dt>Camera</dt><dd>{a.camera || "—"}</dd>

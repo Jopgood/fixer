@@ -4,15 +4,15 @@ import { listen } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
-  applyEdit, editAssets, fmtRange, getKit, importFolder, listAssets, listRolls, markFolderAsRoll, rebuildIndex,
-  type Asset, type Edit, type Kit, type RollItem, type Vault,
+  applyEdit, editAssets, fmtRange, getKit, importFolder, listAssets, listCollections, listRolls, markFolderAsRoll,
+  rebuildIndex, saveCollection, type Asset, type Collection, type Edit, type Kit, type RollItem, type Vault,
 } from "./api";
 import Icon, { type IconName } from "./Icon";
 import Panel from "./Panel";
 import KitScreen from "./Kit";
 import Commands, { type Command } from "./Commands";
 
-type View = "all" | "favourites" | "digital" | "kit" | { roll: string };
+type View = "all" | "favourites" | "digital" | "kit" | { roll: string } | { collection: string };
 type Tab = "all" | "favourites";
 
 const MIN = 150; // smallest tile width
@@ -39,6 +39,7 @@ const Tile = memo(function Tile(p: { a: Asset; index: number; selected: boolean;
 export default function Library({ vault, onClose }: { vault: Vault; onClose: () => void }) {
   const [all, setAll] = useState<Asset[]>([]);
   const [rolls, setRolls] = useState<RollItem[]>([]);
+  const [collections, setCollections] = useState<Collection[]>([]);
   const [kit, setKit] = useState<Kit>({ stocks: [], cameras: [], lenses: [] });
   const [view, setView] = useState<View>("all");
   const [tab, setTab] = useState<Tab>("all");
@@ -48,26 +49,29 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [cmdk, setCmdk] = useState(false);
+  const [cmdk, setCmdk] = useState<string | null>(null); // open, with this starting query
   const [width, setWidth] = useState(0);
   const [headH, setHeadH] = useState(0);
   const scrollRef = useRef<HTMLDivElement>(null);
   const headRef = useRef<HTMLElement>(null);
 
   const reload = useCallback(
-    () => Promise.all([listAssets().then(setAll), listRolls().then(setRolls)]).then(() => {}).catch((e) => setError(String(e))),
+    () => Promise.all([listAssets().then(setAll), listRolls().then(setRolls), listCollections().then(setCollections)]).then(() => {}).catch((e) => setError(String(e))),
     [],
   );
   useEffect(() => { reload(); getKit().then(setKit).catch((e) => setError(String(e))); }, [reload]);
 
-  const rollId = typeof view === "object" ? view.roll : null;
+  const rollId = typeof view === "object" && "roll" in view ? view.roll : null;
+  const collectionId = typeof view === "object" && "collection" in view ? view.collection : null;
+  const collection = collections.find((c) => c.id === collectionId) ?? null;
   const roll = rolls.find((r) => r.id === rollId) ?? null;
   const inView = useMemo(() => {
     if (rollId) return all.filter((a) => a.rollId === rollId).sort((a, b) => (a.frameNo ?? 0) - (b.frameNo ?? 0));
+    if (collectionId) return all.filter((a) => a.collections.includes(collectionId));
     if (view === "favourites") return all.filter((a) => a.favorite);
     if (view === "digital") return all.filter((a) => !a.rollId);
     return all;
-  }, [all, view, rollId]);
+  }, [all, view, rollId, collectionId]);
   const assets = useMemo(() => (tab === "favourites" ? inView.filter((a) => a.favorite) : inView), [inView, tab]);
   const go = (v: View) => { setView(v); setTab("all"); setSelected(null); scrollRef.current?.scrollTo(0, 0); };
   const pickTab = (t: Tab) => { setTab(t); setSelected(null); scrollRef.current?.scrollTo(0, 0); };
@@ -142,7 +146,7 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
       const t = e.target as HTMLElement;
       if (t.closest("input, textarea, select, [contenteditable]")) return;
       const { assets, selected, cols, busy, doRebuild } = live.current;
-      if (e.metaKey && e.key.toLowerCase() === "k") { e.preventDefault(); setCmdk(true); return; }
+      if (e.metaKey && e.key.toLowerCase() === "k") { e.preventDefault(); setCmdk(""); return; }
       if (e.metaKey && e.shiftKey && e.key.toLowerCase() === "r") {
         e.preventDefault(); if (!busy) doRebuild(); return;
       }
@@ -155,6 +159,7 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
         live.current.edit([assets[selected].id], { kind: "rating", value: +e.key });
         return;
       }
+      if (selected !== null && e.key === "c") { e.preventDefault(); setCmdk("add to "); return; }
       if (selected !== null && (e.key === "r" || e.key === "t")) {
         e.preventDefault(); focus(e.key === "r" ? "title-input" : "tag-input"); return;
       }
@@ -173,6 +178,20 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
   const favCount = useMemo(() => all.reduce((n, a) => n + (a.favorite ? 1 : 0), 0), [all]);
   const digitalCount = useMemo(() => all.reduce((n, a) => n + (a.rollId ? 0 : 1), 0), [all]);
   const viewFavs = useMemo(() => inView.reduce((n, a) => n + (a.favorite ? 1 : 0), 0), [inView]);
+  const collCounts = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const a of all) for (const c of a.collections) m.set(c, (m.get(c) ?? 0) + 1);
+    return m;
+  }, [all]);
+  const newCollection = (ids: number[]) =>
+    saveCollection({ id: "", name: "New collection", kind: "shoot", from: "", to: "", place: "" })
+      .then(async (c) => {
+        if (ids.length) await editAssets(ids, { kind: "addToCollection", value: c.id });
+        await reload();
+        go({ collection: c.id }); // so it can be named straight away
+        setTimeout(() => (document.getElementById("collection-name") as HTMLInputElement | null)?.select(), 50);
+      })
+      .catch((e) => setError(String(e)));
   const allTags = useMemo(() => [...new Set(all.flatMap((a) => a.tags))].sort(), [all]);
   const isView = (v: View) => JSON.stringify(view) === JSON.stringify(v);
   const nav = (v: View, icon: React.ReactNode, label: React.ReactNode, count?: number) => (
@@ -194,21 +213,27 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
       ...[0, 1, 2, 3, 4, 5].map((n) => ({ label: n ? `Rate ${"★".repeat(n)}` : "Clear rating", keys: String(n), run: () => edit([sel.id], { kind: "rating", value: n }) })),
       { label: "Rename…", keys: "R", run: () => focus("title-input") },
       { label: "Add tag…", keys: "T", run: () => focus("tag-input") },
+      ...collections.filter((c) => !sel.collections.includes(c.id)).map((c) => ({
+        label: `Add to ${c.name}`, keys: "C", run: () => edit([sel.id], { kind: "addToCollection", value: c.id }),
+      })),
+      { label: "Add to a new collection…", run: () => newCollection([sel.id]) },
     ] : []),
     { label: "Import folder…", run: doImport },
+    { label: "New collection", run: () => newCollection([]) },
     { label: "Go to All photos", run: () => go("all") },
     { label: "Go to Favourites", run: () => go("favourites") },
     { label: "Go to Digital", run: () => go("digital") },
     ...rolls.map((r) => ({ label: `Go to roll ${r.name}`, run: () => go({ roll: r.id }) })),
+    ...collections.map((c) => ({ label: `Go to collection ${c.name}`, run: () => go({ collection: c.id }) })),
     { label: "Go to Kit", run: () => go("kit") },
     { label: "Rebuild index", keys: "⌘⇧R", run: doRebuild },
     { label: "Close vault", run: onClose },
   ];
-  const title = roll ? `Roll ${roll.name}` : view === "favourites" ? "Favourites" : view === "digital" ? "Digital" : "All photos";
+  const title = roll ? `Roll ${roll.name}` : collection ? collection.name : view === "favourites" ? "Favourites" : view === "digital" ? "Digital" : "All photos";
 
   return (
     <div className="library">
-      {cmdk && <Commands commands={commands} onClose={() => setCmdk(false)} />}
+      {cmdk !== null && <Commands commands={commands} initial={cmdk} onClose={() => setCmdk(null)} />}
       <div className="rail" data-tauri-drag-region>
         {railBtn("library", "Library", () => go("all"), view !== "kit")}
         {railBtn("import", "Import folder…", doImport)}
@@ -219,7 +244,7 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
       <nav className="side">
         <div className="vault" data-tauri-drag-region>
           <span className="grow" title={vault.path}>{vault.name}</span>
-          <button className="link mono small" title="Command menu" onClick={() => setCmdk(true)}>⌘K</button>
+          <button className="link mono small" title="Command menu" onClick={() => setCmdk("")}>⌘K</button>
         </div>
         <div className="group">
           {nav("all", <Icon n="photos" />, "All photos", all.length)}
@@ -233,6 +258,11 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
             <span className="ico" title={r.stock || "Draft: no film stock yet"}><Icon n={r.stock ? "roll" : "draft"} dashed={!r.stock} /></span>,
             <span className="mono small">{r.name}</span>, r.count))}
         </div>
+        <div className="group">
+          <h3 className="row">Collections<span className="spacer" />
+            <button className="link" title="New collection" aria-label="New collection" onClick={() => newCollection([])}>+</button></h3>
+          {collections.map((c) => nav({ collection: c.id }, <Icon n="folder" />, c.name, collCounts.get(c.id) ?? 0))}
+        </div>
         <span className="spacer" />
         {nav("kit", <Icon n="kit" />, "Kit")}
       </nav>
@@ -243,7 +273,7 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
         {view === "kit" ? <KitScreen kit={kit} onKit={setKit} onError={setError} /> : <>
         <main className="main">
           <div className="topbar" data-tauri-drag-region>
-            <span className="muted">{roll ? "Rolls" : "Library"}</span><span className="sep">›</span>
+            <span className="muted">{roll ? "Rolls" : collection ? "Collections" : "Library"}</span><span className="sep">›</span>
             <span className={roll ? "mono small" : ""}>{roll ? roll.name : title}</span>
           </div>
           {(notice || error) && (
@@ -266,6 +296,13 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
                   {roll.lens && <span className="chip"><Icon n="lens" size={12} />{roll.lens}</span>}
                 </div>
               )}
+              {collection && (collection.from || collection.place) && (
+                <div className="chips">
+                  {collection.from && <span className="chip"><Icon n="calendar" size={12} />{fmtRange(collection.from, collection.to)}</span>}
+                  {collection.place && <span className="chip">{collection.place}</span>}
+                  <span className="chip muted">{collection.kind}</span>
+                </div>
+              )}
               {view !== "favourites" && (
                 <div className="tabs">
                   <button className={tab === "all" ? "on" : ""} onClick={() => pickTab("all")}>All <span className="muted">{inView.length.toLocaleString()}</span></button>
@@ -274,7 +311,8 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
               )}
             </header>
             {assets.length === 0 ? (
-              <div className="empty muted">{all.length ? "Nothing here." : "No photos yet. Import a folder to start."}</div>
+              <div className="empty muted">{collection && !inView.length ? "Empty. Select photos anywhere and press C to add them here."
+                : all.length ? "Nothing here." : "No photos yet. Import a folder to start."}</div>
             ) : (
               <div className="grid" style={{ height: virt.getTotalSize() }}>
                 {virt.getVirtualItems().map((row) => (
@@ -294,7 +332,7 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
           </div>
         </main>
         <Panel roll={frameRoll} frame={sel} kit={kit} onKit={setKit} onChanged={reload} onError={setError}
-          onEdit={(e) => sel && edit([sel.id], e)} allTags={allTags} />
+          onEdit={(e) => sel && edit([sel.id], e)} allTags={allTags} collections={collections} collection={collection} />
         </>}
       </div>
     </div>

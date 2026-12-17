@@ -3,8 +3,8 @@ import { useState } from "react";
 export type Command = { label: string; keys?: string; run: () => void };
 
 /** ⌘K: type to filter, arrows to move, Return to run, Esc to close. */
-export default function Commands({ commands, onClose }: { commands: Command[]; onClose: () => void }) {
-  const [q, setQ] = useState("");
+export default function Commands({ commands, initial = "", onClose }: { commands: Command[]; initial?: string; onClose: () => void }) {
+  const [q, setQ] = useState(initial);
   const [i, setI] = useState(0);
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   const shown = commands.filter((c) => words.every((w) => c.label.toLowerCase().includes(w)));
