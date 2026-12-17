@@ -220,7 +220,7 @@ pub async fn call(client: &reqwest::Client, key: &str, body: &Value) -> Res<Valu
             continue;
         }
         return Err(match status.as_u16() {
-            401 => "The API key was refused. Check it in AI settings.".into(),
+            401 => format!("The API key was refused ({}). Check it in AI settings.", json["error"]["message"].as_str().unwrap_or("no details")),
             _ => format!("Claude returned an error ({status}): {}", json["error"]["message"].as_str().unwrap_or("no details")),
         });
     }
