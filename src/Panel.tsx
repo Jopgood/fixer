@@ -99,7 +99,7 @@ function Suggestions({ a, onReview }: { a: Asset; onReview: Props["onReview"] })
         <span className="grow small muted">{list.length} {list.length === 1 ? "suggestion" : "suggestions"} · {ago(list[0].created)}</span>
         <button className="link small" title="Accept all (A)" onClick={() => onReview(true)}>Accept all</button>
         <button className="link small" title="Reject all (⇧A)" onClick={() => onReview(false)}>Reject</button></div>
-      {caption && <button className="cap small" title="Click to accept, ⌥-click to reject" onClick={click(caption)}>{caption.value}</button>}
+      {caption && <button className="cap small" title="Click to accept, ⌥-click to reject" onClick={click(caption)}><Typed text={caption.value} fresh={Date.now() - Date.parse(caption.created) < 5000} /></button>}
       <span className="tags">
         {chips.map((s) => (
           <button key={s.kind + s.value} className="tag ai" title="Click to accept, ⌥-click to reject" onClick={click(s)}>
@@ -109,6 +109,19 @@ function Suggestions({ a, onReview }: { a: Asset; onReview: Props["onReview"] })
       </span>
     </section>
   );
+}
+
+/** Types a just-arrived caption out; shows it whole otherwise, or under Reduce Motion. */
+function Typed({ text, fresh }: { text: string; fresh: boolean }) {
+  const still = !fresh || matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const [n, setN] = useState(still ? text.length : 0);
+  useEffect(() => {
+    if (still) { setN(text.length); return; }
+    setN(0);
+    const t = setInterval(() => setN((i) => (i >= text.length ? (clearInterval(t), i) : i + 1)), 18);
+    return () => clearInterval(t);
+  }, [text, still]);
+  return <>{text.slice(0, n)}</>;
 }
 
 const ago = (iso: string) => {

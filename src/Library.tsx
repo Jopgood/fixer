@@ -24,11 +24,11 @@ const GAP = 12;
 const LABEL = 19; // label row under a tile, incl. its gap
 const PAD = 20; // grid side padding
 
-const Tile = memo(function Tile(p: { a: Asset; index: number; selected: boolean; frames: boolean; onSelect: (i: number, e: React.MouseEvent) => void; onOpen: (i: number) => void }) {
+const Tile = memo(function Tile(p: { a: Asset; index: number; selected: boolean; frames: boolean; arriving: boolean; onSelect: (i: number, e: React.MouseEvent) => void; onOpen: (i: number) => void }) {
   const { a } = p;
   return (
     <div className="tile" onClick={(e) => p.onSelect(p.index, e)} onDoubleClick={() => p.onOpen(p.index)}>
-      <div className={"thumb" + (p.selected ? " selected" : "")}>
+      <div className={"thumb" + (p.selected ? " selected" : "") + (p.arriving ? " arrive" : "")}>
         {a.thumb && <img src={convertFileSrc(a.thumb)} alt="" loading="lazy" decoding="async" draggable={false} />}
       </div>
       <div className="label mono" title={a.title ? `${a.title} (${a.originalFilename})` : a.originalFilename}>
@@ -61,6 +61,7 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
   const [cmdk, setCmdk] = useState<string | null>(null); // open, with this starting query
   const [ask, setAsk] = useState<{ ids: number[]; again: boolean; est: Estimate } | null>(null); // confirm before sending
   const [suggesting, setSuggesting] = useState(false);
+  const [arriving, setArriving] = useState<Set<number>>(new Set()); // answers that just came back, for the sweep
   const [group, setGroup] = useState<string | null>(null); // the queue's open tag group ("tag:dusk")
   const [width, setWidth] = useState(0);
   const [headH, setHeadH] = useState(0);
@@ -163,7 +164,10 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
     listen<SuggestProgress>("suggest-progress", (e) => {
       const p = e.payload;
       setProgress({ done: p.done, total: p.total });
-      if (!p.error) setAll((xs) => xs.map((x) => (x.id === p.id ? { ...x, suggestions: p.suggestions } : x)));
+      if (p.error) return;
+      setAll((xs) => xs.map((x) => (x.id === p.id ? { ...x, suggestions: p.suggestions } : x)));
+      setArriving((s) => new Set(s).add(p.id));
+      setTimeout(() => setArriving((s) => { const n = new Set(s); n.delete(p.id); return n; }), 1200);
     }).then((u) => (unlisten = u));
     suggest(ids, again)
       .then((r) => {
@@ -496,7 +500,7 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
                   >
                     {assets.slice(row.index * cols, (row.index + 1) * cols).map((a, j) => {
                       const i = row.index * cols + j;
-                      return <Tile key={a.id} a={a} index={i} selected={i === selected || picked.has(a.id)} frames={!!rollId} onSelect={onSelect} onOpen={onOpen} />;
+                      return <Tile key={a.id} a={a} index={i} selected={i === selected || picked.has(a.id)} frames={!!rollId} arriving={arriving.has(a.id)} onSelect={onSelect} onOpen={onOpen} />;
                     })}
                   </div>
                 ))}
