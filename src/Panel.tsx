@@ -18,10 +18,13 @@ type Props = {
   collections: Collection[];
   /** The collection being viewed. */
   collection: Collection | null;
+  /** Two or more photos picked together; edits go to all of them. */
+  picked: Asset[];
 };
 
 /** Right panel: the selected frame, else the roll being viewed. */
 export default function Panel(p: Props) {
+  if (p.picked.length > 1) return <ManyPanel {...p} />;
   if (p.frame && p.frame.rollId) return <FramePanel {...p} frame={p.frame} />;
   if (p.frame) return <DigitalPanel {...p} a={p.frame} />;
   if (p.roll) return <RollPanel {...p} roll={p.roll} />;
@@ -60,12 +63,31 @@ function Field(p: {
 }
 
 /** Name, stars and tags: the same for film and digital. */
-function Meta({ a, onEdit, allTags, collections }: Props & { a: Asset }) {
+/** Several photos at once: shows what they share; edits apply to all. */
+function ManyPanel(p: Props) {
+  const xs = p.picked;
+  const shared = (f: (a: Asset) => string[]) => f(xs[0]).filter((v) => xs.every((a) => f(a).includes(v)));
+  const a: Asset = {
+    ...xs[0],
+    rating: xs.every((x) => x.rating === xs[0].rating) ? xs[0].rating : 0,
+    tags: shared((x) => x.tags),
+    collections: shared((x) => x.collections),
+  };
+  return (
+    <aside className="panel">
+      <div className="phead"><strong>{xs.length.toLocaleString()} photos</strong></div>
+      <Meta {...p} a={a} many />
+      <p className="muted small">Changes here apply to every selected photo. Esc clears the selection.</p>
+    </aside>
+  );
+}
+
+function Meta({ a, onEdit, allTags, collections, many }: Props & { a: Asset; many?: boolean }) {
   const [tag, setTag] = useState("");
   return (
     <>
-      <Field label="Name" value={a.title ?? ""} placeholder={a.originalFilename} id="title-input"
-        onSave={(value) => onEdit({ kind: "title", value })} />
+      {!many && <Field label="Name" value={a.title ?? ""} placeholder={a.originalFilename} id="title-input"
+        onSave={(value) => onEdit({ kind: "title", value })} />}
       <div className="field">
         <span className="flabel">Rating</span>
         <span className="stars" role="radiogroup" aria-label="Rating">

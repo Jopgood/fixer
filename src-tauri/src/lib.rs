@@ -285,6 +285,27 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(Current::default())
+        // The stock Edit menu's Select All swallows ⌘A before the page sees it, so ours
+        // sends an event instead: the page selects text in a field, or every photo.
+        .menu(|app| {
+            use tauri::menu::{Menu, MenuItem, PredefinedMenuItem as P, Submenu};
+            let all = MenuItem::with_id(app, "select-all", "Select All", true, Some("CmdOrCtrl+A"))?;
+            let edit = Submenu::with_items(app, "Edit", true, &[
+                &P::undo(app, None)?, &P::redo(app, None)?, &P::separator(app)?,
+                &P::cut(app, None)?, &P::copy(app, None)?, &P::paste(app, None)?, &all,
+            ])?;
+            let menu = Menu::default(app)?;
+            if let Some(old) = menu.items()?.into_iter().find(|i| i.as_submenu().is_some_and(|s| s.text().is_ok_and(|t| t == "Edit"))) {
+                menu.remove(&old)?;
+            }
+            menu.insert(&edit, 1)?;
+            Ok(menu)
+        })
+        .on_menu_event(|app, e| {
+            if e.id() == "select-all" {
+                let _ = app.emit("select-all", ());
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             recent_vaults,
             create_vault,

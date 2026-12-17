@@ -21,10 +21,10 @@ const GAP = 12;
 const LABEL = 19; // label row under a tile, incl. its gap
 const PAD = 20; // grid side padding
 
-const Tile = memo(function Tile(p: { a: Asset; index: number; selected: boolean; frames: boolean; onSelect: (i: number) => void; onOpen: (i: number) => void }) {
+const Tile = memo(function Tile(p: { a: Asset; index: number; selected: boolean; frames: boolean; onSelect: (i: number, e: React.MouseEvent) => void; onOpen: (i: number) => void }) {
   const { a } = p;
   return (
-    <div className="tile" onClick={() => p.onSelect(p.index)} onDoubleClick={() => p.onOpen(p.index)}>
+    <div className="tile" onClick={(e) => p.onSelect(p.index, e)} onDoubleClick={() => p.onOpen(p.index)}>
       <div className={"thumb" + (p.selected ? " selected" : "")}>
         {a.thumb && <img src={convertFileSrc(a.thumb)} alt="" loading="lazy" decoding="async" draggable={false} />}
       </div>
@@ -46,6 +46,8 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
   const [tab, setTab] = useState<Tab>("all");
   const [scans, setScans] = useState<string | null>(null); // last import's folder, offered as a roll
   const [selected, setSelected] = useState<number | null>(null);
+  // Extra photos picked with Shift- or Cmd-click or ⌘A; `selected` stays the one in focus.
+  const [picked, setPicked] = useState<Set<number>>(new Set());
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -75,8 +77,8 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
     return all;
   }, [all, view, rollId, collectionId]);
   const assets = useMemo(() => (tab === "favourites" ? inView.filter((a) => a.favorite) : inView), [inView, tab]);
-  const go = (v: View) => { setView(v); setTab("all"); setSelected(null); setLoupe(false); scrollRef.current?.scrollTo(0, 0); };
-  const pickTab = (t: Tab) => { setTab(t); setSelected(null); scrollRef.current?.scrollTo(0, 0); };
+  const go = (v: View) => { setView(v); setTab("all"); setSelected(null); setPicked(new Set()); setLoupe(false); scrollRef.current?.scrollTo(0, 0); };
+  const pickTab = (t: Tab) => { setTab(t); setSelected(null); setPicked(new Set()); scrollRef.current?.scrollTo(0, 0); };
 
   useEffect(() => {
     const el = scrollRef.current, head = headRef.current;
@@ -136,18 +138,32 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
     editAssets(ids, e)
       .then(() => setAll((xs) => xs.map((x) => (ids.includes(x.id) ? applyEdit(x, e) : x))))
       .catch((err) => setError(String(err)));
-  const toggleFav = (a: Asset) => edit([a.id], { kind: "favorite", value: !a.favorite });
+  const sel = selected !== null ? assets[selected] ?? null : null;
+  // What an edit applies to: every picked photo, or else the one in focus.
+  const targets = picked.size > 1 ? assets.filter((a) => picked.has(a.id)) : sel ? [sel] : [];
+  const ids = targets.map((a) => a.id);
+  const toggleFav = () => edit(ids, { kind: "favorite", value: !targets.every((a) => a.favorite) });
   const focus = (id: string) => setTimeout(() => document.getElementById(id)?.focus());
 
   // Handlers read latest state via a ref so the key listener is registered once.
-  const live = useRef({ assets, selected, cols, busy, doRebuild, toggleFav, edit, loupe });
-  live.current = { assets, selected, cols, busy, doRebuild, toggleFav, edit, loupe };
+  const live = useRef({ assets, selected, cols, busy, doRebuild, toggleFav, edit, loupe, ids });
+  live.current = { assets, selected, cols, busy, doRebuild, toggleFav, edit, loupe, ids };
+
+  useEffect(() => {
+    const un = listen("select-all", () => {
+      const t = document.activeElement;
+      if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement) { t.select(); return; }
+      const { assets } = live.current;
+      if (assets.length) { setPicked(new Set(assets.map((a) => a.id))); setSelected((s) => s ?? 0); }
+    });
+    return () => { un.then((f) => f()); };
+  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (t.closest("input, textarea, select, [contenteditable]")) return;
-      const { assets, selected, busy, doRebuild, loupe } = live.current;
+      const { assets, selected, busy, doRebuild, loupe, ids } = live.current;
       const cols = loupe ? 1 : live.current.cols; // in the loupe, up and down move like left and right
       if (e.metaKey && e.key.toLowerCase() === "k") { e.preventDefault(); setCmdk(""); return; }
       if (e.metaKey && e.shiftKey && e.key.toLowerCase() === "r") {
@@ -155,11 +171,11 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
       }
       if (e.metaKey || e.ctrlKey || e.altKey || !assets.length) return;
       if (e.key.toLowerCase() === "f" && selected !== null) {
-        live.current.toggleFav(assets[selected]);
+        live.current.toggleFav();
         return;
       }
       if (/^[0-5]$/.test(e.key) && selected !== null) {
-        live.current.edit([assets[selected].id], { kind: "rating", value: +e.key });
+        live.current.edit(ids, { kind: "rating", value: +e.key });
         return;
       }
       if (selected !== null && e.key === "c") { e.preventDefault(); setCmdk("add to "); return; }
@@ -167,12 +183,13 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
         e.preventDefault(); focus(e.key === "r" ? "title-input" : "tag-input"); return;
       }
       if (e.key === "Enter" && selected !== null) { e.preventDefault(); setLoupe(true); return; }
-      if (e.key === "Escape") { if (loupe) setLoupe(false); else setSelected(null); return; }
+      if (e.key === "Escape") { if (loupe) setLoupe(false); else { setSelected(null); setPicked(new Set()); } return; }
       const d = ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: -cols, ArrowDown: cols } as Record<string, number>)[e.key];
       if (d === undefined) return;
       e.preventDefault();
       const next = Math.min(assets.length - 1, Math.max(0, (selected ?? -d) + d));
       setSelected(next);
+      setPicked(new Set());
       virt.scrollToIndex(Math.floor(next / live.current.cols));
     };
     window.addEventListener("keydown", onKey);
@@ -208,22 +225,40 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
       <Icon n={icon} size={16} />
     </button>
   );
-  const sel = selected !== null ? assets[selected] ?? null : null;
   const frameRoll = sel?.rollId ? rolls.find((r) => r.id === sel.rollId) ?? null : roll;
-  const onSelect = useCallback((i: number) => setSelected(i), []);
-  const onOpen = useCallback((i: number) => { setSelected(i); setLoupe(true); }, []);
+  const anchor = useRef(0);
+  const onSelect = useCallback((i: number, e: React.MouseEvent) => {
+    const { assets, selected } = live.current;
+    if (e.shiftKey) {
+      const [a, b] = [Math.min(anchor.current, i), Math.max(anchor.current, i)];
+      setPicked(new Set(assets.slice(a, b + 1).map((x) => x.id)));
+    } else if (e.metaKey) {
+      setPicked((p) => {
+        const n = new Set(p.size ? p : selected !== null && assets[selected] ? [assets[selected].id] : []);
+        if (n.has(assets[i].id)) n.delete(assets[i].id); else n.add(assets[i].id);
+        return n;
+      });
+      anchor.current = i;
+    } else {
+      setPicked(new Set());
+      anchor.current = i;
+    }
+    setSelected(i);
+  }, []);
+  const onOpen = useCallback((i: number) => { setSelected(i); setPicked(new Set()); setLoupe(true); }, []);
+  const many = picked.size > 1;
   const commands: Command[] = [
     ...(sel ? [
-      { label: sel.favorite ? "Remove from favourites" : "Add to favourites", keys: "F", run: () => toggleFav(sel) },
-      ...[0, 1, 2, 3, 4, 5].map((n) => ({ label: n ? `Rate ${"★".repeat(n)}` : "Clear rating", keys: String(n), run: () => edit([sel.id], { kind: "rating", value: n }) })),
-      ...(loupe ? [{ label: "Back to grid", keys: "Esc", run: () => setLoupe(false) }]
+      { label: targets.every((a) => a.favorite) ? "Remove from favourites" : "Add to favourites", keys: "F", run: toggleFav },
+      ...[0, 1, 2, 3, 4, 5].map((n) => ({ label: n ? `Rate ${"★".repeat(n)}` : "Clear rating", keys: String(n), run: () => edit(ids, { kind: "rating", value: n }) })),
+      ...(many ? [] : loupe ? [{ label: "Back to grid", keys: "Esc", run: () => setLoupe(false) }]
         : [{ label: "Open large", keys: "↩", run: () => setLoupe(true) }]),
-      { label: "Rename…", keys: "R", run: () => focus("title-input") },
+      ...(many ? [] : [{ label: "Rename…", keys: "R", run: () => focus("title-input") }]),
       { label: "Add tag…", keys: "T", run: () => focus("tag-input") },
-      ...collections.filter((c) => !sel.collections.includes(c.id)).map((c) => ({
-        label: `Add to ${c.name}`, keys: "C", run: () => edit([sel.id], { kind: "addToCollection", value: c.id }),
+      ...collections.filter((c) => !targets.every((a) => a.collections.includes(c.id))).map((c) => ({
+        label: `Add to ${c.name}`, keys: "C", run: () => edit(ids, { kind: "addToCollection", value: c.id }),
       })),
-      { label: "Add to a new collection…", run: () => newCollection([sel.id]) },
+      { label: "Add to a new collection…", run: () => newCollection(ids) },
     ] : []),
     { label: "Import folder…", run: doImport },
     { label: "New collection", run: () => newCollection([]) },
@@ -331,7 +366,7 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
                   >
                     {assets.slice(row.index * cols, (row.index + 1) * cols).map((a, j) => {
                       const i = row.index * cols + j;
-                      return <Tile key={a.id} a={a} index={i} selected={i === selected} frames={!!rollId} onSelect={onSelect} onOpen={onOpen} />;
+                      return <Tile key={a.id} a={a} index={i} selected={i === selected || picked.has(a.id)} frames={!!rollId} onSelect={onSelect} onOpen={onOpen} />;
                     })}
                   </div>
                 ))}
@@ -339,8 +374,8 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
             )}
           </div>
         </main>
-        <Panel roll={frameRoll} frame={sel} kit={kit} onKit={setKit} onChanged={reload} onError={setError}
-          onEdit={(e) => sel && edit([sel.id], e)} allTags={allTags} collections={collections} collection={collection} />
+        <Panel roll={frameRoll} frame={sel} picked={many ? targets : []} kit={kit} onKit={setKit} onChanged={reload} onError={setError}
+          onEdit={(e) => ids.length && edit(ids, e)} allTags={allTags} collections={collections} collection={collection} />
         </>}
       </div>
     </div>
