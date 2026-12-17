@@ -109,7 +109,7 @@ The core loop is import a roll, describe the roll once, then go through its fram
 **Inbox**
 
 - A watched Fixer Inbox folder, plus drag and drop onto the app: a new delivery (a WeTransfer download, an SD card dump, a lab’s scans) appears as an untagged batch waiting to be sorted
-- Each batch arrives as either film rolls or digital shoots, and the first step adapts to that (see Culling and favourites)
+- The user marks each batch as film or digital, and the first step adapts to that (see Culling and favourites)
 
 **Import**
 
