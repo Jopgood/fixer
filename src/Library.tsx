@@ -11,10 +11,11 @@ import Icon, { type IconName } from "./Icon";
 import Panel from "./Panel";
 import KitScreen from "./Kit";
 import Loupe from "./Loupe";
+import FilterBar, { applyFilter, NO_FILTER, type Filter } from "./Filters";
 import Commands, { type Command } from "./Commands";
 
 type View = "all" | "favourites" | "digital" | "kit" | { roll: string } | { collection: string };
-type Tab = "all" | "favourites";
+type Tab = "all" | "favourites" | "untagged";
 
 const MIN = 150; // smallest tile width
 const GAP = 12;
@@ -40,6 +41,7 @@ const Tile = memo(function Tile(p: { a: Asset; index: number; selected: boolean;
 export default function Library({ vault, onClose }: { vault: Vault; onClose: () => void }) {
   const [all, setAll] = useState<Asset[]>([]);
   const [rolls, setRolls] = useState<RollItem[]>([]);
+  const [filter, setFilter] = useState<Filter | null>(null); // null: bar hidden
   const [collections, setCollections] = useState<Collection[]>([]);
   const [kit, setKit] = useState<Kit>({ stocks: [], cameras: [], lenses: [] });
   const [view, setView] = useState<View>("all");
@@ -76,8 +78,10 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
     if (view === "digital") return all.filter((a) => !a.rollId);
     return all;
   }, [all, view, rollId, collectionId]);
-  const assets = useMemo(() => (tab === "favourites" ? inView.filter((a) => a.favorite) : inView), [inView, tab]);
-  const go = (v: View) => { setView(v); setTab("all"); setSelected(null); setPicked(new Set()); setLoupe(false); scrollRef.current?.scrollTo(0, 0); };
+  const rollMap = useMemo(() => new Map(rolls.map((r) => [r.id, r])), [rolls]);
+  const shown = useMemo(() => (filter ? applyFilter(inView, filter, rollMap) : inView), [inView, filter, rollMap]);
+  const assets = useMemo(() => (tab === "favourites" ? shown.filter((a) => a.favorite) : tab === "untagged" ? shown.filter((a) => !a.tags.length) : shown), [shown, tab]);
+  const go = (v: View) => { setFilter(null); setView(v); setTab("all"); setSelected(null); setPicked(new Set()); setLoupe(false); scrollRef.current?.scrollTo(0, 0); };
   const pickTab = (t: Tab) => { setTab(t); setSelected(null); setPicked(new Set()); scrollRef.current?.scrollTo(0, 0); };
 
   useEffect(() => {
@@ -146,8 +150,8 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
   const focus = (id: string) => setTimeout(() => document.getElementById(id)?.focus());
 
   // Handlers read latest state via a ref so the key listener is registered once.
-  const live = useRef({ assets, selected, cols, busy, doRebuild, toggleFav, edit, loupe, ids });
-  live.current = { assets, selected, cols, busy, doRebuild, toggleFav, edit, loupe, ids };
+  const live = useRef({ assets, selected, cols, busy, doRebuild, toggleFav, edit, loupe, ids, toggleFilter: () => {} });
+  live.current = { assets, selected, cols, busy, doRebuild, toggleFav, edit, loupe, ids, toggleFilter: () => setFilter((f) => (f ? null : NO_FILTER)) };
 
   useEffect(() => {
     const un = listen("select-all", () => {
@@ -170,7 +174,8 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
         e.preventDefault(); if (!busy) doRebuild(); return;
       }
       if (e.metaKey || e.ctrlKey || e.altKey || !assets.length) return;
-      if (e.key.toLowerCase() === "f" && selected !== null) {
+      if (e.key === "F") { live.current.toggleFilter(); return; }
+      if (e.key === "f" && selected !== null) {
         live.current.toggleFav();
         return;
       }
@@ -198,7 +203,9 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
 
   const favCount = useMemo(() => all.reduce((n, a) => n + (a.favorite ? 1 : 0), 0), [all]);
   const digitalCount = useMemo(() => all.reduce((n, a) => n + (a.rollId ? 0 : 1), 0), [all]);
-  const viewFavs = useMemo(() => inView.reduce((n, a) => n + (a.favorite ? 1 : 0), 0), [inView]);
+  const viewUntagged = useMemo(() => shown.reduce((n, a) => n + (a.tags.length ? 0 : 1), 0), [shown]);
+  const toggleFilter = () => setFilter((f) => (f ? null : NO_FILTER));
+  const viewFavs = useMemo(() => shown.reduce((n, a) => n + (a.favorite ? 1 : 0), 0), [shown]);
   const collCounts = useMemo(() => {
     const m = new Map<string, number>();
     for (const a of all) for (const c of a.collections) m.set(c, (m.get(c) ?? 0) + 1);
@@ -260,6 +267,7 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
       })),
       { label: "Add to a new collection…", run: () => newCollection(ids) },
     ] : []),
+    { label: filter ? "Hide filters" : "Filter…", keys: "⇧F", run: toggleFilter },
     { label: "Import folder…", run: doImport },
     { label: "New collection", run: () => newCollection([]) },
     { label: "Go to All photos", run: () => go("all") },
@@ -317,7 +325,11 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
           <div className="topbar" data-tauri-drag-region>
             <span className="muted">{roll ? "Rolls" : collection ? "Collections" : "Library"}</span><span className="sep">›</span>
             <span className={roll ? "mono small" : ""}>{roll ? roll.name : title}</span>
+            <span className="spacer" data-tauri-drag-region />
+            <button className={"chip" + (filter ? " on" : "")} title="Filter (⇧F)" onClick={toggleFilter}><Icon n="filter" size={12} />Filter</button>
           </div>
+          {filter && <FilterBar f={filter} onChange={(f) => { setFilter(f); setSelected(null); setPicked(new Set()); }}
+            inView={inView} rolls={rollMap} collections={collections} />}
           {(notice || error) && (
             <div className={"note" + (error ? " error" : "")}>
               <span>{error ?? notice}</span>
@@ -348,8 +360,9 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
               )}
               {view !== "favourites" && (
                 <div className="tabs">
-                  <button className={tab === "all" ? "on" : ""} onClick={() => pickTab("all")}>All <span className="muted">{inView.length.toLocaleString()}</span></button>
+                  <button className={tab === "all" ? "on" : ""} onClick={() => pickTab("all")}>All <span className="muted">{shown.length.toLocaleString()}</span></button>
                   <button className={tab === "favourites" ? "on" : ""} onClick={() => pickTab("favourites")}>Favourites <span className="muted">{viewFavs.toLocaleString()}</span></button>
+                  {allTags.length > 0 && <button className={tab === "untagged" ? "on" : ""} onClick={() => pickTab("untagged")}>Untagged <span className="muted">{viewUntagged.toLocaleString()}</span></button>}
                 </div>
               )}
             </header>

@@ -15,6 +15,7 @@ const P = {
   rebuild: "M13 8a5 5 0 1 1-1.5-3.5M13 2v3h-3",
   close: "M3 13h10M8 3l5 6H3z",
   kit: "M3 3h10v10H3zM3 7h10M7 7v6",
+  filter: "M2 4h12M4 8h8M6 12h4",
   search: "M7 2.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 1 0 0-9M10.5 10.5 14 14",
 } as const;
 

@@ -113,4 +113,10 @@ input::placeholder, textarea::placeholder { color: #6A6A70; }
 .loupe { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 20px; }
 .loupe img { width: 100%; height: 100%; object-fit: contain; }
 
+.topbar .chip { height: 24px; background: none; }
+.chip.on, .filters .on { border-color: var(--moss); color: var(--text); }
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 20px; border-bottom: 1px solid var(--b1); }
+.filters select, .filters input { width: auto; height: 26px; padding: 0 8px; border: 1px solid var(--b2); border-radius: 6px; background: var(--panel); color: #D4D4D7; font-size: 12px; }
+.filters input { width: 104px; }
+
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
