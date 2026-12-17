@@ -2,8 +2,9 @@ import { useEffect, useState } from "react";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import {
   COLLECTION_KINDS, fmtDate, fmtRange, gearName, saveCollection, saveKit, stockName, updateFrame, updateRoll,
-  type Asset, type Collection, type Edit, type Kit, type RollItem,
+  type Asset, type Collection, type Edit, type Kit, type RollItem, type Suggestion,
 } from "./api";
+import Icon from "./Icon";
 
 type Props = {
   roll: RollItem | null;
@@ -20,6 +21,8 @@ type Props = {
   collection: Collection | null;
   /** Two or more photos picked together; edits go to all of them. */
   picked: Asset[];
+  /** Accept or reject waiting AI suggestions on the frame (or picked frames). */
+  onReview: (accept: boolean, pick?: Suggestion) => void;
 };
 
 /** Right panel: the selected frame, else the roll being viewed. */
@@ -82,12 +85,43 @@ function ManyPanel(p: Props) {
   );
 }
 
-function Meta({ a, onEdit, allTags, collections, many }: Props & { a: Asset; many?: boolean }) {
+/** AI suggestions waiting for a person: accept or reject each, or all with A / ⇧A. */
+function Suggestions({ a, onReview }: { a: Asset; onReview: Props["onReview"] }) {
+  if (!a.suggestions.length) return null;
+  const list = [...a.suggestions].sort((x, y) => y.confidence - x.confidence);
+  const caption = list.find((s) => s.kind === "caption");
+  const chips = list.filter((s) => s.kind !== "caption");
+  const actions = (s: Suggestion) => <>
+    <button className="link" aria-label={`Accept ${s.value}`} title="Accept" onClick={() => onReview(true, s)}>✓</button>
+    <button className="link" aria-label={`Reject ${s.value}`} title="Reject" onClick={() => onReview(false, s)}>×</button>
+  </>;
+  return (
+    <section className="suggest">
+      <div className="row between"><span className="moss"><Icon n="sparkle" size={12} /></span>
+        <span className="grow small">Suggested by Claude</span>
+        <button className="link small" title="Accept all (A)" onClick={() => onReview(true)}>Accept all</button>
+        <button className="link small" title="Reject all (⇧A)" onClick={() => onReview(false)}>Reject</button></div>
+      {caption && <p className="cap small">{caption.value} {actions(caption)}</p>}
+      <span className="tags">
+        {chips.map((s) => (
+          <span key={s.kind + s.value} className="tag ai" title={s.kind === "place" ? `Place: ${s.value}` : s.value}>
+            {s.kind === "place" ? <><span className="muted">Place</span>&nbsp;{s.value}</> : s.value.split("|").pop()}{actions(s)}
+          </span>
+        ))}
+      </span>
+    </section>
+  );
+}
+
+function Meta({ a, onEdit, allTags, collections, many, onReview }: Props & { a: Asset; many?: boolean }) {
   const [tag, setTag] = useState("");
   return (
     <>
+      {!many && <Suggestions a={a} onReview={onReview} />}
       {!many && <Field label="Name" value={a.title ?? ""} placeholder={a.originalFilename} id="title-input"
         onSave={(value) => onEdit({ kind: "title", value })} />}
+      {!many && <Field label="Caption" value={a.caption ?? ""} placeholder="What's in the frame" multiline
+        onSave={(value) => onEdit({ kind: "caption", value })} />}
       <div className="field">
         <span className="flabel">Rating</span>
         <span className="stars" role="radiogroup" aria-label="Rating">

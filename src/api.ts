@@ -35,6 +35,7 @@ export const listAssets = () => invoke<Asset[]>("list_assets");
 export const importFolder = (source: string) => invoke<ImportReport>("import_folder", { source });
 export type Edit =
   | { kind: "rating"; value: number } | { kind: "favorite"; value: boolean } | { kind: "title"; value: string }
+  | { kind: "caption"; value: string }
   | { kind: "addTags"; value: string[] } | { kind: "removeTags"; value: string[] }
   | { kind: "addToCollection"; value: string } | { kind: "removeFromCollection"; value: string };
 export const editAssets = (ids: number[], edit: Edit) => invoke<void>("edit_assets", { ids, edit });
@@ -44,6 +45,7 @@ export const applyEdit = (a: Asset, e: Edit): Asset => {
     case "rating": return { ...a, rating: Math.max(0, Math.min(5, e.value)) };
     case "favorite": return { ...a, favorite: e.value };
     case "title": return { ...a, title: e.value.trim() || null };
+    case "caption": return { ...a, caption: e.value.trim() || null };
     case "addTags": return { ...a, tags: [...new Set([...a.tags, ...e.value.map(tagPath).filter(Boolean)])] };
     case "removeTags": return { ...a, tags: a.tags.filter((t) => !e.value.includes(t)) };
     case "addToCollection": return a.collections.includes(e.value) ? a : { ...a, collections: [...a.collections, e.value] };
@@ -52,6 +54,20 @@ export const applyEdit = (a: Asset, e: Edit): Asset => {
 };
 /** ` Places | Boston ` → `Places|Boston`. */
 export const tagPath = (t: string) => t.split("|").map((p) => p.trim()).filter(Boolean).join("|");
+/** Accept or reject waiting suggestions: all of them, or one kind and value. */
+export const reviewSuggestions = (ids: number[], accept: boolean, pick?: { kind: string; value: string }) =>
+  invoke<void>("review_suggestions", { ids, accept, kind: pick?.kind ?? null, value: pick?.value ?? null });
+/** The same review, applied to the in-memory copy (mirrors `Sidecar::accept` / `reject`). */
+export const applyReview = (a: Asset, accept: boolean, pick?: { kind: string; value: string }): Asset => {
+  const hit = (s: Suggestion) => !pick || (s.kind === pick.kind && s.value === pick.value);
+  if (!accept) return { ...a, suggestions: a.suggestions.filter((s) => !hit(s)) };
+  let x = { ...a, suggestions: a.suggestions.filter((s) => !hit(s)) };
+  for (const s of a.suggestions.filter(hit)) {
+    if (s.kind === "caption") x = { ...x, caption: s.value };
+    else x = applyEdit(x, { kind: "addTags", value: [s.kind === "place" ? `Places|${s.value}` : s.value] });
+  }
+  return x;
+};
 export const listCollections = () => invoke<Collection[]>("list_collections");
 export const saveCollection = (collection: Collection) => invoke<Collection>("save_collection", { collection });
 export const COLLECTION_KINDS = ["shoot", "trip", "event", "project"];

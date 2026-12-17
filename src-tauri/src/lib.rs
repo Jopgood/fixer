@@ -140,6 +140,8 @@ enum Edit {
     Favorite(bool),
     /// Display name only; the file keeps its name.
     Title(String),
+    /// dc:description.
+    Caption(String),
     AddTags(Vec<String>),
     RemoveTags(Vec<String>),
     AddToCollection(String),
@@ -166,6 +168,7 @@ async fn edit_assets(state: State<'_, Current>, ids: Vec<i64>, edit: Edit) -> Re
             Edit::Rating(n) => sc.rating = (*n).clamp(0, 5),
             Edit::Favorite(f) => sc.favorite = *f,
             Edit::Title(t) => sc.title = t.trim().into(),
+            Edit::Caption(t) => sc.caption = t.trim().into(),
             Edit::AddTags(tags) => {
                 for t in tags.iter().map(|t| tag_path(t)).filter(|t| !t.is_empty()) {
                     if !sc.tags.contains(&t) {

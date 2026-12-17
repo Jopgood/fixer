@@ -4,7 +4,7 @@ import { listen } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
-  applyEdit, editAssets, fmtRange, getKit, importFolder, listAssets, listCollections, listRolls, markFolderAsRoll,
+  applyEdit, applyReview, reviewSuggestions, editAssets, fmtRange, getKit, importFolder, listAssets, listCollections, listRolls, markFolderAsRoll,
   rebuildIndex, saveCollection, suggestEstimate, suggest, cancelSuggest, type Estimate, type SuggestProgress, type Asset, type Collection, type Edit, type Kit, type RollItem, type Vault,
 } from "./api";
 import Icon, { type IconName } from "./Icon";
@@ -173,6 +173,14 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
   // What an edit applies to: every picked photo, or else the one in focus.
   const targets = picked.size > 1 ? assets.filter((a) => picked.has(a.id)) : sel ? [sel] : [];
   const ids = targets.map((a) => a.id);
+  const review = (accept: boolean, pick?: { kind: string; value: string }) => {
+    const on = targets.filter((a) => a.suggestions.length).map((a) => a.id);
+    if (!on.length) return;
+    const p = pick && { kind: pick.kind, value: pick.value };
+    reviewSuggestions(on, accept, p)
+      .then(() => setAll((xs) => xs.map((x) => (on.includes(x.id) ? applyReview(x, accept, p) : x))))
+      .catch((err) => setError(String(err)));
+  };
   const toggleFav = () => edit(ids, { kind: "favorite", value: !targets.every((a) => a.favorite) });
   const focus = (id: string) => setTimeout(() => document.getElementById(id)?.focus());
 
@@ -185,8 +193,8 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
     const at = sel ? list.findIndex((a) => a.id === sel.id) : -1;
     setPresent({ list, start: Math.max(0, at) });
   };
-  const live = useRef({ assets, selected, cols, busy, doRebuild, toggleFav, edit, loupe, ids, toggleFilter: () => {}, startPresent: () => {} });
-  live.current = { assets, selected, cols, busy, doRebuild, toggleFav, edit, loupe, ids, toggleFilter: () => setFilter((f) => (f ? null : NO_FILTER)), startPresent };
+  const live = useRef({ assets, selected, cols, busy, doRebuild, toggleFav, edit, loupe, ids, review, toggleFilter: () => {}, startPresent: () => {} });
+  live.current = { assets, selected, cols, busy, doRebuild, toggleFav, edit, loupe, ids, review, toggleFilter: () => setFilter((f) => (f ? null : NO_FILTER)), startPresent };
 
   useEffect(() => {
     const un = listen("select-all", () => {
@@ -211,6 +219,7 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
       }
       if (e.metaKey || e.ctrlKey || e.altKey || !assets.length) return;
       if (e.key === "F") { live.current.toggleFilter(); return; }
+      if (e.key.toLowerCase() === "a" && selected !== null) { live.current.review(!e.shiftKey); return; }
       if (e.key === "f" && selected !== null) {
         live.current.toggleFav();
         return;
@@ -298,6 +307,10 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
         : [{ label: "Open large", keys: "↩", run: () => setLoupe(true) }]),
       ...(many ? [] : [{ label: "Rename…", keys: "R", run: () => focus("title-input") }]),
       { label: "Add tag…", keys: "T", run: () => focus("tag-input") },
+      ...(targets.some((a) => a.suggestions.length) ? [
+        { label: "Accept suggestions", keys: "A", run: () => review(true) },
+        { label: "Reject suggestions", keys: "⇧A", run: () => review(false) },
+      ] : []),
       ...collections.filter((c) => !targets.every((a) => a.collections.includes(c.id))).map((c) => ({
         label: `Add to ${c.name}`, keys: "C", run: () => edit(ids, { kind: "addToCollection", value: c.id }),
       })),
@@ -455,7 +468,7 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
           </div>
         </main>
         <Panel roll={frameRoll} frame={sel} picked={many ? targets : []} kit={kit} onKit={setKit} onChanged={reload} onError={setError}
-          onEdit={(e) => ids.length && edit(ids, e)} allTags={allTags} collections={collections} collection={collection} />
+          onEdit={(e) => ids.length && edit(ids, e)} onReview={review} allTags={allTags} collections={collections} collection={collection} />
         </>}
       </div>
     </div>
