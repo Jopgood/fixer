@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import {
   fmtDate, fmtRange, gearName, saveKit, stockName, updateFrame, updateRoll,
-  type Asset, type Kit, type RollItem,
+  type Asset, type Edit, type Kit, type RollItem,
 } from "./api";
 
 type Props = {
@@ -12,12 +12,15 @@ type Props = {
   onKit: (k: Kit) => void;
   onChanged: () => Promise<void>;
   onError: (e: string) => void;
+  onEdit: (e: Edit) => void;
+  /** Every tag in the library, for the tag field's suggestions. */
+  allTags: string[];
 };
 
 /** Right panel: the selected frame, else the roll being viewed. */
 export default function Panel(p: Props) {
   if (p.frame && p.frame.rollId) return <FramePanel {...p} frame={p.frame} />;
-  if (p.frame) return <DigitalPanel a={p.frame} />;
+  if (p.frame) return <DigitalPanel {...p} a={p.frame} />;
   if (p.roll) return <RollPanel {...p} roll={p.roll} />;
   return <aside className="panel muted small">Select a photo or a roll.</aside>;
 }
@@ -29,13 +32,13 @@ function Preview({ a }: { a: Asset }) {
 /** A text field that saves on blur or Enter, and only if it changed. */
 function Field(p: {
   label: string; value: string; onSave: (v: string) => void; placeholder?: string; list?: string;
-  mono?: boolean; hint?: React.ReactNode; multiline?: boolean;
+  mono?: boolean; hint?: React.ReactNode; multiline?: boolean; id?: string;
 }) {
   const [v, setV] = useState(p.value);
   useEffect(() => setV(p.value), [p.value]);
   const save = () => { if (v.trim() !== p.value) p.onSave(v.trim()); };
   const common = {
-    value: v, placeholder: p.placeholder, className: p.mono ? "mono" : undefined,
+    id: p.id, value: v, placeholder: p.placeholder, className: p.mono ? "mono" : undefined,
     onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setV(e.target.value),
     onBlur: save,
   };
@@ -49,6 +52,43 @@ function Field(p: {
             if (e.key === "Escape") { setV(p.value); setTimeout(() => (e.target as HTMLInputElement).blur()); }
           }} />}
     </label>
+  );
+}
+
+/** Name, stars and tags: the same for film and digital. */
+function Meta({ a, onEdit, allTags }: { a: Asset; onEdit: (e: Edit) => void; allTags: string[] }) {
+  const [tag, setTag] = useState("");
+  return (
+    <>
+      <Field label="Name" value={a.title ?? ""} placeholder={a.originalFilename} id="title-input"
+        onSave={(value) => onEdit({ kind: "title", value })} />
+      <div className="field">
+        <span className="flabel">Rating</span>
+        <span className="stars" role="radiogroup" aria-label="Rating">
+          {[1, 2, 3, 4, 5].map((n) => (
+            <button key={n} className={"star" + (n <= a.rating ? " on" : "")} aria-label={`${n} stars`} title={`${n} (key ${n})`}
+              onClick={() => onEdit({ kind: "rating", value: n === a.rating ? 0 : n })}>★</button>
+          ))}
+        </span>
+      </div>
+      <div className="field">
+        <span className="flabel">Tags</span>
+        <span className="tags">
+          {a.tags.map((t) => (
+            <span key={t} className="tag" title={t}>{t.split("|").pop()}
+              <button className="link clear" aria-label={`Remove ${t}`} onClick={() => onEdit({ kind: "removeTags", value: [t] })}>×</button>
+            </span>
+          ))}
+          <datalist id="all-tags">{allTags.map((t) => <option key={t} value={t} />)}</datalist>
+          <input id="tag-input" className="tag add" list="all-tags" placeholder="+ Tag" value={tag}
+            onChange={(e) => setTag(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && tag.trim()) { onEdit({ kind: "addTags", value: [tag] }); setTag(""); }
+              if (e.key === "Escape") { setTag(""); (e.target as HTMLInputElement).blur(); }
+            }} />
+        </span>
+      </div>
+    </>
   );
 }
 
@@ -139,6 +179,7 @@ function FramePanel(p: Props & { frame: Asset }) {
         <strong>Frame {a.frameNo ?? "?"}{roll ? <span className="muted"> of {roll.count}</span> : ""}</strong>
         <span className="mono small muted">{a.originalFilename}</span>
       </div>
+      <Meta a={a} onEdit={p.onEdit} allTags={p.allTags} />
       <Field label="Shot" value={a.setShotDate ?? ""} mono
         placeholder={roll?.shotFrom ? fmtRange(roll.shotFrom, roll.shotTo) : "2026-08-14 or 2026-08-14T10:30"}
         hint={hint(a.setShotDate, () => save(null, cur[1], cur[2]))}
@@ -158,7 +199,7 @@ function FramePanel(p: Props & { frame: Asset }) {
   );
 }
 
-function DigitalPanel({ a }: { a: Asset }) {
+function DigitalPanel({ a, onEdit, allTags }: Props & { a: Asset }) {
   return (
     <aside className="panel">
       <Preview a={a} />
@@ -166,6 +207,7 @@ function DigitalPanel({ a }: { a: Asset }) {
         <strong className="mono small">{a.originalFilename}</strong>
         <span className="small muted">{a.width && `${a.width} × ${a.height}`}</span>
       </div>
+      <Meta a={a} onEdit={onEdit} allTags={allTags} />
       <dl className="facts">
         <dt>Shot</dt><dd>{a.capturedAt ? `${fmtDate(a.capturedAt)} ${a.capturedAt.slice(11, 16)}` : "Unknown"} <span className="hint">EXIF</span></dd>
         <dt>Camera</dt><dd>{a.camera || "—"}</dd>

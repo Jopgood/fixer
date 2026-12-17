@@ -1,13 +1,15 @@
 //! XMP sidecars (`DSC_4812.ARW.xmp`): the source of truth for a photo's metadata.
-//! Fixer only touches properties in its own namespace; anything else in the file
-//! (written by Lightroom, darktable, …) is kept as it is.
+//! Rating, title and tags use the standard fields other apps read (`xmp:Rating`,
+//! `dc:title`, `dc:subject`, `lr:hierarchicalSubject`); the rest is in Fixer's own
+//! namespace. Anything else in the file (Lightroom, darktable, …) is kept as it is.
 
 use crate::{Res, err};
 use std::fs;
 use std::path::{Path, PathBuf};
-use xmp_toolkit::{ToStringOptions, XmpMeta, XmpValue};
+use xmp_toolkit::{ToStringOptions, XmpMeta, XmpValue, xmp_ns};
 
 pub const NS: &str = "https://ns.fixer.photos/1.0/";
+const LR: &str = "http://ns.adobe.com/lightroom/1.0/";
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Sidecar {
@@ -23,6 +25,12 @@ pub struct Sidecar {
     pub shot_date: String,
     pub camera: String,
     pub lens: String,
+    /// `xmp:Rating`: 0 none, 1–5 stars. Other apps may write -1 (rejected); kept as is.
+    pub rating: i32,
+    /// Display name (`dc:title`). The file itself is never renamed.
+    pub title: String,
+    /// `Places|Boston` style paths; a plain tag has no `|`.
+    pub tags: Vec<String>,
 }
 
 pub fn path_for(photo: &Path) -> PathBuf {
@@ -33,6 +41,7 @@ pub fn path_for(photo: &Path) -> PathBuf {
 
 fn load(path: &Path) -> Res<Option<XmpMeta>> {
     XmpMeta::register_namespace(NS, "fixer").map_err(err)?;
+    XmpMeta::register_namespace(LR, "lr").map_err(err)?;
     match fs::read_to_string(path) {
         Ok(s) => s.parse::<XmpMeta>().map(Some).map_err(|e| format!("{}: {e}", path.display())),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
@@ -54,7 +63,22 @@ pub fn read(photo: &Path) -> Res<Option<Sidecar>> {
         shot_date: s("ShotDate"),
         camera: s("Camera"),
         lens: s("Lens"),
+        rating: meta.property_i32(xmp_ns::XMP, "Rating").map_or(0, |v| v.value),
+        title: meta.localized_text(xmp_ns::DC, "title", None, "x-default").map(|(v, _)| v.value).unwrap_or_default(),
+        tags: read_tags(&meta),
     }))
+}
+
+/// Hierarchical keywords first; then any flat `dc:subject` keyword that isn't part of one.
+fn read_tags(meta: &XmpMeta) -> Vec<String> {
+    let mut tags: Vec<String> = meta.property_array(LR, "hierarchicalSubject").map(|v| v.value).collect();
+    for s in meta.property_array(xmp_ns::DC, "subject") {
+        let known = tags.iter().any(|t| t.split('|').any(|p| p == s.value));
+        if !known && !s.value.is_empty() {
+            tags.push(s.value);
+        }
+    }
+    tags
 }
 
 /// The sidecar, or a fresh one for a photo added outside Fixer (nothing is written).
@@ -97,6 +121,28 @@ pub fn write(photo: &Path, sc: &Sidecar) -> Res<()> {
         Some(n) => meta.set_property_i32(NS, "FrameNumber", &XmpValue::new(n as i32)).map_err(err)?,
         None => meta.delete_property(NS, "FrameNumber").map_err(err)?,
     }
+    match sc.rating {
+        0 => meta.delete_property(xmp_ns::XMP, "Rating").map_err(err)?,
+        n => meta.set_property_i32(xmp_ns::XMP, "Rating", &XmpValue::new(n)).map_err(err)?,
+    }
+    meta.delete_property(xmp_ns::DC, "title").map_err(err)?;
+    if !sc.title.is_empty() {
+        meta.set_localized_text(xmp_ns::DC, "title", None, "x-default", &sc.title).map_err(err)?;
+    }
+    // Full paths go in lr:hierarchicalSubject, leaf names in dc:subject (what most apps search).
+    meta.delete_property(LR, "hierarchicalSubject").map_err(err)?;
+    meta.delete_property(xmp_ns::DC, "subject").map_err(err)?;
+    let mut leaves: Vec<&str> = Vec::new();
+    for t in &sc.tags {
+        meta.append_array_item(LR, &XmpValue::from("hierarchicalSubject").set_is_array(true), &t.as_str().into())
+            .map_err(err)?;
+        let leaf = t.rsplit('|').next().unwrap_or(t);
+        if !leaves.contains(&leaf) {
+            leaves.push(leaf);
+            meta.append_array_item(xmp_ns::DC, &XmpValue::from("subject").set_is_array(true), &leaf.into())
+                .map_err(err)?;
+        }
+    }
     let xml = meta.to_string_with_options(ToStringOptions::default()).map_err(err)?;
     crate::vault::write_atomic(&path, xml.as_bytes())
 }
@@ -117,7 +163,7 @@ mod tests {
         fs::write(
             path_for(&photo),
             r#"<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
-<rdf:Description rdf:about="" xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmp:Rating="4"/></rdf:RDF></x:xmpmeta>"#,
+<rdf:Description rdf:about="" xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmp:CreatorTool="darktable"/></rdf:RDF></x:xmpmeta>"#,
         )
         .unwrap();
 
@@ -150,8 +196,62 @@ mod tests {
         assert_eq!(read(&photo).unwrap(), Some(sc));
 
         let xml = fs::read_to_string(path_for(&photo)).unwrap();
-        assert!(xml.contains("xmp:Rating=\"4\"") || xml.contains("<xmp:Rating>4</xmp:Rating>"), "{xml}");
+        assert!(xml.contains("darktable"), "{xml}");
         assert!(!xml.contains("RollID") && !xml.contains("FrameNumber"), "{xml}");
         assert!(!dir.path().join(".DSC_4812.ARW.xmp.fixer-tmp").exists());
+    }
+
+    #[test]
+    fn rating_title_tags_use_standard_fields() {
+        let dir = tempfile::tempdir().unwrap();
+        let photo = dir.path().join("IMG_0001.JPG");
+        fs::write(&photo, b"jpg").unwrap();
+        let mut sc = Sidecar {
+            hash: "blake3:abc".into(),
+            rating: 4,
+            title: "Press night, curtain call".into(),
+            tags: vec!["night".into(), "Places|Boston".into(), "People|Ana".into()],
+            ..Default::default()
+        };
+        write(&photo, &sc).unwrap();
+        assert_eq!(read(&photo).unwrap(), Some(sc.clone()));
+        let xml = fs::read_to_string(path_for(&photo)).unwrap();
+        for s in ["xmp:Rating", "dc:title", "x-default", "dc:subject", "lr:hierarchicalSubject", ">Boston<", ">Places|Boston<"] {
+            assert!(xml.contains(s), "{s} missing in {xml}");
+        }
+
+        // Renaming changes only the title; the file keeps its name.
+        sc.title = "Curtain call".into();
+        write(&photo, &sc).unwrap();
+        assert_eq!(read(&photo).unwrap().unwrap().title, "Curtain call");
+        assert!(photo.exists());
+
+        // Clearing removes them.
+        sc.rating = 0;
+        sc.title.clear();
+        sc.tags.clear();
+        write(&photo, &sc).unwrap();
+        let xml = fs::read_to_string(path_for(&photo)).unwrap();
+        assert!(!xml.contains("Rating") && !xml.contains("dc:title") && !xml.contains("subject"), "{xml}");
+    }
+
+    #[test]
+    fn reads_keywords_written_by_other_apps() {
+        let dir = tempfile::tempdir().unwrap();
+        let photo = dir.path().join("DSC_0001.NEF");
+        fs::write(&photo, b"raw").unwrap();
+        fs::write(
+            path_for(&photo),
+            r#"<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+<rdf:Description rdf:about="" xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmlns:dc="http://purl.org/dc/elements/1.1/"
+ xmlns:lr="http://ns.adobe.com/lightroom/1.0/" xmp:Rating="-1">
+<dc:subject><rdf:Bag><rdf:li>Places</rdf:li><rdf:li>Boston</rdf:li><rdf:li>dusk</rdf:li></rdf:Bag></dc:subject>
+<lr:hierarchicalSubject><rdf:Bag><rdf:li>Places|Boston</rdf:li></rdf:Bag></lr:hierarchicalSubject>
+</rdf:Description></rdf:RDF></x:xmpmeta>"#,
+        )
+        .unwrap();
+        let sc = read(&photo).unwrap().unwrap();
+        assert_eq!(sc.tags, vec!["Places|Boston", "dusk"]);
+        assert_eq!(sc.rating, -1); // a reject from another app is kept, not turned into 0
     }
 }

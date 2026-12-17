@@ -4,8 +4,8 @@ import { listen } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
-  fmtRange, getKit, importFolder, listAssets, listRolls, markFolderAsRoll, rebuildIndex, toggleFavorite,
-  type Asset, type Kit, type RollItem, type Vault,
+  applyEdit, editAssets, fmtRange, getKit, importFolder, listAssets, listRolls, markFolderAsRoll, rebuildIndex,
+  type Asset, type Edit, type Kit, type RollItem, type Vault,
 } from "./api";
 import Icon, { type IconName } from "./Icon";
 import Panel from "./Panel";
@@ -27,8 +27,9 @@ const Tile = memo(function Tile(p: { a: Asset; index: number; selected: boolean;
       <div className={"thumb" + (p.selected ? " selected" : "")}>
         {a.thumb && <img src={convertFileSrc(a.thumb)} alt="" loading="lazy" decoding="async" draggable={false} />}
       </div>
-      <div className="label mono" title={a.originalFilename}>
-        <span className="name">{p.frames ? String(a.frameNo ?? "–").padStart(2, "0") : a.originalFilename}</span>
+      <div className="label mono" title={a.title ? `${a.title} (${a.originalFilename})` : a.originalFilename}>
+        <span className="name">{p.frames ? String(a.frameNo ?? "–").padStart(2, "0") : a.title || a.originalFilename}</span>
+        {a.rating > 0 && <span className="moss">{"★".repeat(a.rating)}</span>}
         {a.favorite && <span className="moss" aria-label="Favourite"><Icon n="heart" size={11} /></span>}
       </div>
     </div>
@@ -124,14 +125,17 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
     await reload();
   });
 
-  const toggleFav = (a: Asset) =>
-    toggleFavorite(a.id)
-      .then((fav) => setAll((xs) => xs.map((x) => (x.id === a.id ? { ...x, favorite: fav } : x))))
+  // Sidecars first; the grid updates when they're written.
+  const edit = (ids: number[], e: Edit) =>
+    editAssets(ids, e)
+      .then(() => setAll((xs) => xs.map((x) => (ids.includes(x.id) ? applyEdit(x, e) : x))))
       .catch((err) => setError(String(err)));
+  const toggleFav = (a: Asset) => edit([a.id], { kind: "favorite", value: !a.favorite });
+  const focus = (id: string) => setTimeout(() => document.getElementById(id)?.focus());
 
   // Handlers read latest state via a ref so the key listener is registered once.
-  const live = useRef({ assets, selected, cols, busy, doRebuild, toggleFav });
-  live.current = { assets, selected, cols, busy, doRebuild, toggleFav };
+  const live = useRef({ assets, selected, cols, busy, doRebuild, toggleFav, edit });
+  live.current = { assets, selected, cols, busy, doRebuild, toggleFav, edit };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -146,6 +150,13 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
       if (e.key.toLowerCase() === "f" && selected !== null) {
         live.current.toggleFav(assets[selected]);
         return;
+      }
+      if (/^[0-5]$/.test(e.key) && selected !== null) {
+        live.current.edit([assets[selected].id], { kind: "rating", value: +e.key });
+        return;
+      }
+      if (selected !== null && (e.key === "r" || e.key === "t")) {
+        e.preventDefault(); focus(e.key === "r" ? "title-input" : "tag-input"); return;
       }
       if (e.key === "Escape") { setSelected(null); return; }
       const d = ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: -cols, ArrowDown: cols } as Record<string, number>)[e.key];
@@ -162,6 +173,7 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
   const favCount = useMemo(() => all.reduce((n, a) => n + (a.favorite ? 1 : 0), 0), [all]);
   const digitalCount = useMemo(() => all.reduce((n, a) => n + (a.rollId ? 0 : 1), 0), [all]);
   const viewFavs = useMemo(() => inView.reduce((n, a) => n + (a.favorite ? 1 : 0), 0), [inView]);
+  const allTags = useMemo(() => [...new Set(all.flatMap((a) => a.tags))].sort(), [all]);
   const isView = (v: View) => JSON.stringify(view) === JSON.stringify(v);
   const nav = (v: View, icon: React.ReactNode, label: React.ReactNode, count?: number) => (
     <button key={JSON.stringify(v)} className={"nav" + (isView(v) ? " on" : "")} onClick={() => go(v)}>
@@ -177,7 +189,12 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
   const frameRoll = sel?.rollId ? rolls.find((r) => r.id === sel.rollId) ?? null : roll;
   const onSelect = useCallback((i: number) => setSelected(i), []);
   const commands: Command[] = [
-    ...(sel ? [{ label: sel.favorite ? "Remove from favourites" : "Add to favourites", keys: "F", run: () => toggleFav(sel) }] : []),
+    ...(sel ? [
+      { label: sel.favorite ? "Remove from favourites" : "Add to favourites", keys: "F", run: () => toggleFav(sel) },
+      ...[0, 1, 2, 3, 4, 5].map((n) => ({ label: n ? `Rate ${"★".repeat(n)}` : "Clear rating", keys: String(n), run: () => edit([sel.id], { kind: "rating", value: n }) })),
+      { label: "Rename…", keys: "R", run: () => focus("title-input") },
+      { label: "Add tag…", keys: "T", run: () => focus("tag-input") },
+    ] : []),
     { label: "Import folder…", run: doImport },
     { label: "Go to All photos", run: () => go("all") },
     { label: "Go to Favourites", run: () => go("favourites") },
@@ -276,7 +293,8 @@ export default function Library({ vault, onClose }: { vault: Vault; onClose: () 
             )}
           </div>
         </main>
-        <Panel roll={frameRoll} frame={sel} kit={kit} onKit={setKit} onChanged={reload} onError={setError} />
+        <Panel roll={frameRoll} frame={sel} kit={kit} onKit={setKit} onChanged={reload} onError={setError}
+          onEdit={(e) => sel && edit([sel.id], e)} allTags={allTags} />
         </>}
       </div>
     </div>

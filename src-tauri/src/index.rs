@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 /// Bump when the tables change: an older index is dropped and rebuilt from the vault.
-const SCHEMA: i32 = 2;
+const SCHEMA: i32 = 3;
 
 pub struct Index {
     conn: Connection,
@@ -59,6 +59,9 @@ pub struct Asset {
     pub set_shot_date: Option<String>,
     pub set_camera: Option<String>,
     pub set_lens: Option<String>,
+    pub rating: i32,
+    pub title: Option<String>,
+    pub tags: Vec<String>,
 }
 
 fn opt(s: &str) -> Option<&str> {
@@ -86,7 +89,10 @@ impl Index {
                    captured_at TEXT, camera TEXT, lens TEXT,
                    roll_id TEXT, frame_no INTEGER,
                    shot_date TEXT, date_source TEXT NOT NULL,
-                   set_shot_date TEXT, set_camera TEXT, set_lens TEXT);
+                   set_shot_date TEXT, set_camera TEXT, set_lens TEXT,
+                   rating INTEGER NOT NULL DEFAULT 0, title TEXT,
+                   -- ponytail: newline-joined, filtered in the UI; a tags table when search needs SQL
+                   tags TEXT NOT NULL DEFAULT '');
                  CREATE INDEX assets_hash ON assets(hash);
                  CREATE INDEX assets_roll ON assets(roll_id);
                  PRAGMA user_version = {SCHEMA};"
@@ -120,13 +126,6 @@ impl Index {
         self.conn.query_row("SELECT path FROM assets WHERE id = ?1", [id], |r| r.get(0)).map_err(err)
     }
 
-    pub fn set_favorite(&self, id: i64, favorite: bool) -> Res<()> {
-        self.conn
-            .execute("UPDATE assets SET favorite = ?2 WHERE id = ?1", params![id, favorite])
-            .map(|_| ())
-            .map_err(err)
-    }
-
     pub fn roll_paths(&self, roll_id: &str) -> Res<Vec<String>> {
         let mut stmt = self.conn.prepare("SELECT path FROM assets WHERE roll_id = ?1").map_err(err)?;
         let rows = stmt.query_map([roll_id], |r| r.get(0)).map_err(err)?;
@@ -148,7 +147,7 @@ impl Index {
             .prepare(
                 "SELECT id, path, original_filename, hash, favorite, captured_at, camera, lens,
                         width, height, roll_id, frame_no, shot_date, date_source,
-                        set_shot_date, set_camera, set_lens
+                        set_shot_date, set_camera, set_lens, rating, title, tags
                  FROM assets ORDER BY COALESCE(shot_date, imported_at), frame_no, path",
             )
             .map_err(err)?;
@@ -174,6 +173,9 @@ impl Index {
                     set_shot_date: r.get(14)?,
                     set_camera: r.get(15)?,
                     set_lens: r.get(16)?,
+                    rating: r.get(17)?,
+                    title: r.get(18)?,
+                    tags: r.get::<_, String>(19)?.lines().map(String::from).collect(),
                 })
             })
             .map_err(err)?;
@@ -233,13 +235,13 @@ fn upsert(conn: &Connection, r: &Row) -> Res<()> {
         "INSERT INTO assets (path, hash, original_filename, imported_at, favorite,
                              width, height, captured_at, camera, lens,
                              roll_id, frame_no, shot_date, date_source,
-                             set_shot_date, set_camera, set_lens)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)
+                             set_shot_date, set_camera, set_lens, rating, title, tags)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20)
              ON CONFLICT(path) DO UPDATE SET hash = ?2, original_filename = ?3,
                imported_at = ?4, favorite = ?5, width = ?6, height = ?7,
                captured_at = ?8, camera = ?9, lens = ?10, roll_id = ?11, frame_no = ?12,
                shot_date = ?13, date_source = ?14, set_shot_date = ?15, set_camera = ?16,
-               set_lens = ?17",
+               set_lens = ?17, rating = ?18, title = ?19, tags = ?20",
         params![
             r.path,
             sc.hash,
@@ -258,6 +260,9 @@ fn upsert(conn: &Connection, r: &Row) -> Res<()> {
             opt(&sc.shot_date),
             opt(&sc.camera),
             opt(&sc.lens),
+            sc.rating,
+            opt(&sc.title),
+            sc.tags.join("\n"),
         ],
     )
     .map(|_| ())

@@ -99,4 +99,12 @@ input::placeholder, textarea::placeholder { color: #6A6A70; }
 .cmd { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border-radius: 6px; }
 .cmd.on { background: #222226; }
 
+.stars { display: flex; gap: 2px; }
+.star { background: none; border: 0; padding: 0 2px; font-size: 15px; color: #3A3A3F; cursor: pointer; }
+.star.on, .star:hover { color: var(--moss); }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.tag { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: 11px; border: 1px solid var(--b2); font-size: 12px; }
+.panel input.tag.add { width: 80px; height: 22px; margin: 0; padding: 0 8px; border: 1px dashed var(--b2); border-radius: 11px; font-size: 12px; }
+.panel input.tag.add:focus { width: 160px; border-style: solid; }
+
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

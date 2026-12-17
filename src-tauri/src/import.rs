@@ -223,6 +223,9 @@ mod tests {
         let photo = vault.join(&fav.path);
         let mut sc = sidecar::read(&photo).unwrap().unwrap();
         sc.favorite = true;
+        sc.rating = 3;
+        sc.title = "Curtain call".into();
+        sc.tags = vec!["Places|Boston".into()];
         sidecar::write(&photo, &sc).unwrap();
         drop(index);
 
@@ -251,6 +254,8 @@ mod tests {
             row.2 = true;
         }
         assert_eq!(a, b);
+        let b = after.iter().find(|a| a.original_filename == "b.jpg").unwrap();
+        assert_eq!((b.rating, b.title.as_deref(), b.tags.clone()), (3, Some("Curtain call"), vec!["Places|Boston".to_string()]));
         // Rebuild writes nothing into the vault: only photos, sidecars and .fixer/.
         for f in vault::walk(&vault).unwrap() {
             let n = f.to_string_lossy();

@@ -121,24 +121,55 @@ async fn rebuild_index(state: State<'_, Current>) -> Res<usize> {
 }
 
 /// Sidecar first, then the index: if the sidecar can't be written, nothing changes.
-#[tauri::command]
-async fn toggle_favorite(state: State<'_, Current>, id: i64) -> Res<bool> {
-    let s = session(&state)?;
-    let index = index::Index::open(&s.index_dir)?;
-    let photo = s.vault.path.join(index.path_of(id)?);
-    let mut sc = sidecar::read_or_new(&photo)?;
-    sc.favorite = !sc.favorite;
-    sidecar::write(&photo, &sc)?;
-    index.set_favorite(id, sc.favorite)?;
-    Ok(sc.favorite)
-}
-
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct RollItem {
     #[serde(flatten)]
     roll: roll::Roll,
     count: i64,
+}
+
+/// One change applied to every selected photo.
+#[derive(serde::Deserialize)]
+#[serde(tag = "kind", content = "value", rename_all = "camelCase")]
+enum Edit {
+    Rating(i32),
+    Favorite(bool),
+    /// Display name only; the file keeps its name.
+    Title(String),
+    AddTags(Vec<String>),
+    RemoveTags(Vec<String>),
+}
+
+#[tauri::command]
+async fn edit_assets(state: State<'_, Current>, ids: Vec<i64>, edit: Edit) -> Res<()> {
+    let s = session(&state)?;
+    let index = index::Index::open(&s.index_dir)?;
+    for id in ids {
+        let photo = s.vault.path.join(index.path_of(id)?);
+        let mut sc = sidecar::read_or_new(&photo)?;
+        match &edit {
+            Edit::Rating(n) => sc.rating = (*n).clamp(0, 5),
+            Edit::Favorite(f) => sc.favorite = *f,
+            Edit::Title(t) => sc.title = t.trim().into(),
+            Edit::AddTags(tags) => {
+                for t in tags.iter().map(|t| tag_path(t)).filter(|t| !t.is_empty()) {
+                    if !sc.tags.contains(&t) {
+                        sc.tags.push(t);
+                    }
+                }
+            }
+            Edit::RemoveTags(tags) => sc.tags.retain(|t| !tags.contains(t)),
+        }
+        sidecar::write(&photo, &sc)?;
+        index.reindex(&s.vault.path, &photo)?;
+    }
+    Ok(())
+}
+
+/// ` Places | Boston ` → `Places|Boston`.
+fn tag_path(t: &str) -> String {
+    t.split('|').map(str::trim).filter(|p| !p.is_empty()).collect::<Vec<_>>().join("|")
 }
 
 #[tauri::command]
@@ -233,7 +264,7 @@ pub fn run() {
             list_assets,
             import_folder,
             rebuild_index,
-            toggle_favorite,
+            edit_assets,
             list_rolls,
             update_roll,
             update_frame,

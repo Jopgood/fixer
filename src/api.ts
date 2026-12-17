@@ -8,6 +8,7 @@ export type Asset = {
   rollId: string | null; frameNo: number | null;
   shotDate: string | null; dateSource: "frame" | "roll" | "exif" | "unknown";
   setShotDate: string | null; setCamera: string | null; setLens: string | null;
+  rating: number; title: string | null; tags: string[];
 };
 export type Roll = {
   id: string; name: string; folder: string; stock: string; format: string; camera: string; lens: string;
@@ -27,7 +28,22 @@ export const createVault = (path: string) => invoke<Vault>("create_vault", { pat
 export const openVault = (path: string) => invoke<Vault>("open_vault", { path });
 export const listAssets = () => invoke<Asset[]>("list_assets");
 export const importFolder = (source: string) => invoke<ImportReport>("import_folder", { source });
-export const toggleFavorite = (id: number) => invoke<boolean>("toggle_favorite", { id });
+export type Edit =
+  | { kind: "rating"; value: number } | { kind: "favorite"; value: boolean } | { kind: "title"; value: string }
+  | { kind: "addTags"; value: string[] } | { kind: "removeTags"; value: string[] };
+export const editAssets = (ids: number[], edit: Edit) => invoke<void>("edit_assets", { ids, edit });
+/** The same change, applied to the in-memory copy (mirrors `edit_assets` in lib.rs). */
+export const applyEdit = (a: Asset, e: Edit): Asset => {
+  switch (e.kind) {
+    case "rating": return { ...a, rating: Math.max(0, Math.min(5, e.value)) };
+    case "favorite": return { ...a, favorite: e.value };
+    case "title": return { ...a, title: e.value.trim() || null };
+    case "addTags": return { ...a, tags: [...new Set([...a.tags, ...e.value.map(tagPath).filter(Boolean)])] };
+    case "removeTags": return { ...a, tags: a.tags.filter((t) => !e.value.includes(t)) };
+  }
+};
+/** ` Places | Boston ` → `Places|Boston`. */
+export const tagPath = (t: string) => t.split("|").map((p) => p.trim()).filter(Boolean).join("|");
 export const rebuildIndex = () => invoke<number>("rebuild_index");
 export const listRolls = () => invoke<RollItem[]>("list_rolls");
 export const updateRoll = (roll: Roll) => invoke<void>("update_roll", { roll });
