@@ -1,5 +1,6 @@
 import type { Asset, Suggestion } from "@/lib/api/assets";
 import type { BrowseTab } from "@/lib/browse-search";
+import { isPlace } from "@/lib/tags";
 
 export type View =
   | { kind: "all" | "favourites" | "digital" }
@@ -47,7 +48,8 @@ export function selectViewAssets(assets: Asset[], view: View): Asset[] {
 
 export function selectTab(assets: Asset[], tab: BrowseTab): Asset[] {
   if (tab === "favourites") return assets.filter((asset) => asset.favorite);
-  if (tab === "untagged") return assets.filter((asset) => asset.tags.length === 0);
+  // A place has its own field, so it doesn't count as tagging.
+  if (tab === "untagged") return assets.filter((asset) => asset.tags.every(isPlace));
   return assets;
 }
 

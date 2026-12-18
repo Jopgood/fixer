@@ -5,10 +5,8 @@ use super::Library;
 use crate::error::{Error, Result};
 use crate::media::{self, Kind};
 use crate::vault::roll::{self, Roll};
-use crate::vault::{files, relative_path, sidecar, walk};
+use crate::vault::{files, sidecar, walk};
 use serde::Serialize;
-use std::collections::BTreeSet;
-use std::fs;
 use std::path::PathBuf;
 
 #[derive(Serialize)]
@@ -40,36 +38,13 @@ impl Library {
         Ok(())
     }
 
-    /// "Make a roll": every folder of photos under `folder` (vault-relative) becomes a
-    /// roll named after it. Folders already on a roll are left as they are. Returns how
-    /// many rolls were made.
-    pub fn mark_folder_as_roll(&self, folder: &str) -> Result<usize> {
+    /// Make `folder` (vault-relative) one roll named after it: write the roll file, then
+    /// point every photo under it, subfolders included, at the roll, numbering the frames
+    /// in path order.
+    pub fn make_roll(&self, folder: &str) -> Result<Roll> {
         let root = self.vault.folder(folder)?;
-        let folders: BTreeSet<PathBuf> =
-            walk(&root)?.into_iter().filter_map(|file| Some(file.parent()?.to_path_buf())).collect();
-        let mut made = 0;
-        for dir in folders {
-            let name = dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-            match self.make_roll(&relative_path(&self.vault.path, &dir), &name) {
-                Ok(_) => made += 1,
-                // No photos, or already a roll: nothing to do for this folder.
-                Err(Error::Invalid(_)) => {}
-                Err(e) => return Err(e),
-            }
-        }
-        Ok(made)
-    }
-
-    /// Make `folder` (vault-relative) a roll: write the roll file, then point every photo
-    /// directly inside it at the roll, numbering the frames in name order.
-    pub fn make_roll(&self, folder: &str, name: &str) -> Result<Roll> {
-        let mut photos: Vec<PathBuf> = fs::read_dir(self.vault.folder(folder)?)?
-            .filter_map(|entry| entry.ok().map(|e| e.path()))
-            .filter(|path| {
-                let hidden = path.file_name().is_some_and(|n| n.to_string_lossy().starts_with('.'));
-                path.is_file() && !hidden && media::kind(path) == Kind::Photo
-            })
-            .collect();
+        let mut photos: Vec<PathBuf> =
+            walk(&root)?.into_iter().filter(|path| media::kind(path) == Kind::Photo).collect();
         photos.sort();
         if photos.is_empty() {
             return Err(Error::invalid("That folder has no photos."));
@@ -81,7 +56,7 @@ impl Library {
         }
         let roll = Roll {
             id: files::new_id(),
-            name: name.to_string(),
+            name: root.file_name().unwrap_or_default().to_string_lossy().into_owned(),
             folder: folder.to_string(),
             ..Default::default()
         };
@@ -102,7 +77,6 @@ mod tests {
     use crate::dates::DateSource;
     use crate::library::test_support::*;
     use crate::vault::sidecar;
-    use std::fs;
 
     #[test]
     fn a_roll_survives_a_rebuild() {
@@ -111,7 +85,7 @@ mod tests {
         assert_eq!((report.imported, report.other), (3, 0), "{report:?}");
         assert!(library.rolls().unwrap().is_empty(), "import never makes a roll");
 
-        let mut roll = library.make_roll(&report.folder.unwrap(), "scans").unwrap();
+        let mut roll = library.make_roll(&report.folder.unwrap()).unwrap();
         assert!(roll.stock.is_empty() && roll.scanned.is_empty(), "a new roll is a draft");
         let assets = library.assets().unwrap();
         let frames: Vec<_> = assets.iter().map(|a| (a.frame_no, a.date_source)).collect();
@@ -149,37 +123,32 @@ mod tests {
     }
 
     #[test]
-    fn any_folder_can_be_marked_as_a_roll() {
+    fn a_folder_and_its_subfolders_make_one_roll() {
         let (tmp, library) = new_library();
         let source = copy_fixture("source", &tmp.path().join("Press night"));
         let folder = library.import(&source, |_, _| {}).unwrap().folder.unwrap();
 
-        let roll = library.make_roll(&folder, "Press night").unwrap();
-        // Frames are numbered in name order (a-copy.jpg is a.jpg's twin, imported first).
+        let roll = library.make_roll(&folder).unwrap();
+        assert!(folder.ends_with(&roll.name), "named after the folder: {}", roll.name);
+        assert_eq!(library.rolls().unwrap().len(), 1);
+        // Frames are numbered in path order (a-copy.jpg is a.jpg's twin, imported first).
         let mut frames: Vec<_> = library
             .assets()
             .unwrap()
             .into_iter()
-            .filter(|a| a.roll_id.as_deref() == Some(roll.id.as_str()))
-            .map(|a| (a.original_filename, a.frame_no))
+            .map(|a| (a.frame_no, a.original_filename, a.roll_id))
             .collect();
         frames.sort();
-        assert_eq!(frames, [("a-copy.jpg".into(), Some(1)), ("b.jpg".into(), Some(2))]);
-        // Only photos directly in the folder; and a folder can't be made a roll twice.
-        assert!(library.make_roll(&folder, "again").is_err());
-    }
-
-    #[test]
-    fn marking_a_folder_makes_a_roll_of_each_photo_folder_once() {
-        let (tmp, library) = new_library();
-        let source = copy_fixture("source", &tmp.path().join("Press night"));
-        fs::create_dir_all(source.join("roll/more")).unwrap();
-        fs::copy(fixtures("scans/01.jpg"), source.join("roll/more/x.jpg")).unwrap();
-        let folder = library.import(&source, |_, _| {}).unwrap().folder.unwrap();
-
-        // The import folder, `roll/` and `roll/more/`.
-        assert_eq!(library.mark_folder_as_roll(&folder).unwrap(), 3);
-        assert_eq!(library.mark_folder_as_roll(&folder).unwrap(), 0, "already rolls");
-        assert!(library.mark_folder_as_roll("../outside").is_err());
+        let on_roll = Some(roll.id.clone());
+        assert_eq!(
+            frames,
+            [
+                (Some(1), "a-copy.jpg".into(), on_roll.clone()),
+                (Some(2), "b.jpg".into(), on_roll.clone()),
+                (Some(3), "c.jpg".into(), on_roll),
+            ]
+        );
+        assert!(library.make_roll(&folder).is_err(), "a photo is only ever on one roll");
+        assert!(library.make_roll("../outside").is_err());
     }
 }

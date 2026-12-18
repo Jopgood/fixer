@@ -16,6 +16,6 @@ pub async fn update_roll(state: State<'_, AppState>, roll: Roll) -> Result<()> {
 }
 
 #[tauri::command]
-pub async fn mark_folder_as_roll(state: State<'_, AppState>, folder: String) -> Result<usize> {
-    on_library(&state, move |library| library.mark_folder_as_roll(&folder)).await
+pub async fn make_roll(state: State<'_, AppState>, folder: String) -> Result<Roll> {
+    on_library(&state, move |library| library.make_roll(&folder)).await
 }

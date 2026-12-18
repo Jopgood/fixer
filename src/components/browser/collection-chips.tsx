@@ -4,9 +4,9 @@ import { InfoChip } from "@/components/browser/info-chip";
 import type { Collection } from "@/lib/api/collections";
 import { formatDateRange } from "@/lib/format";
 
-/** A collection's dates, place and kind, under its title. Nothing if it has neither. */
+/** A collection's dates and kind, under its title. Nothing if it has no dates. */
 export function CollectionChips({ collection }: { collection: Collection }) {
-  if (!collection.from && !collection.place) return null;
+  if (!collection.from) return null;
 
   return (
     <div className="flex flex-wrap gap-1.5">
@@ -16,7 +16,6 @@ export function CollectionChips({ collection }: { collection: Collection }) {
           {formatDateRange(collection.from, collection.to)}
         </InfoChip>
       )}
-      {collection.place && <InfoChip>{collection.place}</InfoChip>}
       <InfoChip className="text-muted-foreground capitalize">{collection.kind}</InfoChip>
     </div>
   );

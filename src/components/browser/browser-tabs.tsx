@@ -3,6 +3,7 @@ import { useBrowseSearch, useUpdateBrowseSearch } from "@/hooks/use-browse-searc
 import { useAllTags } from "@/hooks/use-all-tags";
 import { useViewAssets } from "@/hooks/use-view-assets";
 import { BROWSE_TABS, type BrowseTab } from "@/lib/browse-search";
+import { selectTab } from "@/lib/views";
 
 const LABELS: Record<BrowseTab, string> = { all: "All", favourites: "Favourites", untagged: "Untagged" };
 
@@ -16,8 +17,8 @@ export function BrowserTabs() {
 
   const counts: Record<BrowseTab, number> = {
     all: filtered.length,
-    favourites: filtered.filter((asset) => asset.favorite).length,
-    untagged: filtered.filter((asset) => asset.tags.length === 0).length,
+    favourites: selectTab(filtered, "favourites").length,
+    untagged: selectTab(filtered, "untagged").length,
   };
 
   return (

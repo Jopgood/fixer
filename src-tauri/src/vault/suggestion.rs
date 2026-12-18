@@ -2,7 +2,7 @@
 //! confidence. Nothing here is a fact until a person accepts it; rejected ones stay, so
 //! they aren't suggested again.
 
-use crate::tags;
+use crate::vault::edit::Edit;
 use crate::vault::sidecar::Sidecar;
 use serde::{Deserialize, Serialize};
 
@@ -117,22 +117,21 @@ impl Sidecar {
         self.suggestions.iter().filter(|s| s.status == Status::Suggested)
     }
 
-    /// Accept the waiting suggestions `pick` matches: tags and places become ordinary
-    /// tags (`Places|…`), a caption fills `dc:description`.
+    /// Accept the waiting suggestions `pick` matches: a tag is added, and a place or
+    /// caption replaces the photo's own, as editing it would.
     pub fn accept(&mut self, pick: impl Fn(&Suggestion) -> bool) {
+        let mut edits = Vec::new();
         for suggestion in self.suggestions.iter_mut().filter(|s| s.status == Status::Suggested && pick(s)) {
-            let tag = match &suggestion.kind {
-                SuggestionKind::Caption => {
-                    self.caption = suggestion.value.clone();
-                    None
-                }
-                SuggestionKind::Place => Some(format!("{}|{}", tags::PLACES, suggestion.value)),
-                SuggestionKind::Tag | SuggestionKind::Other(_) => Some(suggestion.value.clone()),
-            };
-            if let Some(tag) = tag.filter(|tag| !self.tags.contains(tag)) {
-                self.tags.push(tag);
-            }
+            let value = suggestion.value.clone();
+            edits.push(match &suggestion.kind {
+                SuggestionKind::Caption => Edit::Caption(value),
+                SuggestionKind::Place => Edit::Place(value),
+                SuggestionKind::Tag | SuggestionKind::Other(_) => Edit::AddTags(vec![value]),
+            });
             suggestion.status = Status::Accepted;
+        }
+        for edit in &edits {
+            self.apply(edit);
         }
     }
 
@@ -169,9 +168,10 @@ mod tests {
     }
 
     #[test]
-    fn accept_files_places_and_sets_the_caption() {
+    fn accept_adds_tags_and_replaces_the_place_and_caption() {
         let mut sidecar = Sidecar {
-            tags: vec!["night".into()],
+            tags: vec!["night".into(), "Places|Boston".into()],
+            caption: "Street".into(),
             suggestions: vec![
                 suggestion("tag", "dusk"),
                 suggestion("tag", "night"),

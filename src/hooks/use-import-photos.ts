@@ -1,7 +1,6 @@
 import { toast } from "sonner";
 
-import { useImportFolder, useMarkFolderAsRoll, type ImportReport } from "@/lib/api/library";
-import { pluralize } from "@/lib/format";
+import { useImportFolder, useMakeRoll, type ImportReport } from "@/lib/api/library";
 import { reported } from "@/lib/query-client";
 import { pickFolder } from "@/lib/tauri";
 import { activityStore } from "@/stores/activity-store";
@@ -19,21 +18,17 @@ function summarise(report: ImportReport) {
 
 /**
  * Pick a folder and copy it into the vault, with progress across the top.
- * Film scans arrive as plain photos; the result offers to make them a roll,
- * because Fixer never guesses that from folder names.
+ * Film scans arrive as plain photos; the result offers to make the whole
+ * import one roll, because Fixer never guesses rolls from folders.
  */
 export function useImportPhotos() {
   const importFolder = useImportFolder();
-  const markFolderAsRoll = useMarkFolderAsRoll();
+  const makeRollFrom = useMakeRoll();
 
   const makeRoll = (folder: string) =>
-    markFolderAsRoll
+    makeRollFrom
       .mutateAsync(folder)
-      .then((count) =>
-        toast.success(
-          `Made ${pluralize(count, "roll")}. Fill in the film stock to finish ${count === 1 ? "it" : "them"}.`,
-        ),
-      )
+      .then(() => toast.success("Made a roll. Fill in the film stock to finish it."))
       .catch(reported);
 
   return async () => {

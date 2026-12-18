@@ -48,7 +48,7 @@ function AiSettingsPage() {
       <Heading>What is sent</Heading>
       <ul className="m-0 list-disc pl-4.5 text-[11px] leading-[1.7] text-muted-foreground">
         <li>A 1024-pixel copy of each frame you choose, with all metadata removed (no GPS, no EXIF)</li>
-        <li>The roll's film stock, and the names and places of its collections</li>
+        <li>The roll's film stock, the names of the frame's collections, and the frame's tags and place</li>
         <li>Never your original files, file or folder names, or anything about you</li>
       </ul>
       <Label className="font-normal">

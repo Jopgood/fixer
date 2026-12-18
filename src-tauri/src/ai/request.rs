@@ -9,7 +9,6 @@ use serde_json::{Value, json};
 #[derive(Default)]
 pub struct Context {
     pub stock: String,
-    /// "Name (place)" of each collection the frame is in.
     pub collections: Vec<String>,
     pub tags: Vec<String>,
     /// Values already suggested or rejected: don't offer them again.

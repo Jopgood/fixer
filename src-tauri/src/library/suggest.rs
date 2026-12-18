@@ -112,9 +112,7 @@ impl Library {
             collections: collections
                 .iter()
                 .filter(|c| frame.collections.contains(&c.id))
-                .map(
-                    |c| if c.place.is_empty() { c.name.clone() } else { format!("{} ({})", c.name, c.place) },
-                )
+                .map(|c| c.name.clone())
                 .collect(),
             tags: frame.tags.clone(),
             avoid: frame.suggestions.iter().map(|s| s.value.clone()).collect(),

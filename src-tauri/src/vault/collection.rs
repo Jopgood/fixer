@@ -18,7 +18,6 @@ pub struct Collection {
     /// `YYYY`, `YYYY-MM` or `YYYY-MM-DD`; empty when unknown.
     pub from: String,
     pub to: String,
-    pub place: String,
 }
 
 fn dir(vault: &Path) -> PathBuf {

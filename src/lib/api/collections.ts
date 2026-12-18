@@ -9,7 +9,6 @@ export type Collection = {
   kind: string;
   from: string;
   to: string;
-  place: string;
 };
 
 export const COLLECTION_KINDS = ["shoot", "trip", "event", "project"];
