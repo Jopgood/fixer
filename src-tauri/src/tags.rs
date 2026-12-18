@@ -9,6 +9,11 @@ pub fn normalise(tag: &str) -> String {
     tag.split('|').map(str::trim).filter(|level| !level.is_empty()).collect::<Vec<_>>().join("|")
 }
 
+/// `Places` itself or any tag under it: a photo's place.
+pub fn is_place(tag: &str) -> bool {
+    tag.strip_prefix(PLACES).is_some_and(|rest| rest.is_empty() || rest.starts_with('|'))
+}
+
 /// `Places|Boston` → `Boston`: the name a flat keyword list (`dc:subject`) gets.
 pub fn leaf(tag: &str) -> &str {
     tag.rsplit('|').next().unwrap_or(tag)
@@ -25,5 +30,7 @@ mod tests {
         assert_eq!(normalise("  "), "");
         assert_eq!(leaf("Places|US|Boston"), "Boston");
         assert_eq!(leaf("dusk"), "dusk");
+        assert!(is_place("Places|US|Boston") && is_place("Places"));
+        assert!(!is_place("Placesetting") && !is_place("dusk"));
     }
 }

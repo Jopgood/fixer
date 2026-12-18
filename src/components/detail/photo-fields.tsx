@@ -7,9 +7,10 @@ import { Rating } from "@/components/ui/rating";
 import { useSelectionActions } from "@/hooks/use-selection-actions";
 import type { Asset } from "@/lib/api/assets";
 import { useCollections } from "@/lib/api/collections";
+import { isPlace, placeOf } from "@/lib/tags";
 
 /**
- * Name, caption, stars, tags and collections: the same for film and digital.
+ * Name, caption, place, stars, tags and collections: the same for film and digital.
  * Edits go to the whole selection. With several photos (`many`), `asset`
  * holds only what they share, and the per-photo fields are left out.
  */
@@ -39,6 +40,12 @@ export function PhotoFields({ asset, many = false }: { asset: Asset; many?: bool
           />
         </>
       )}
+      <AutosaveField
+        label="Place"
+        value={placeOf(asset.tags)}
+        placeholder="Where it was taken"
+        onSave={(value) => edit({ kind: "place", value })}
+      />
       <FieldRow label="Rating">
         <Rating
           aria-label="Rating"
@@ -48,7 +55,7 @@ export function PhotoFields({ asset, many = false }: { asset: Asset; many?: bool
       </FieldRow>
       <FieldRow label="Tags">
         <TagEditor
-          tags={asset.tags}
+          tags={asset.tags.filter((tag) => !isPlace(tag))}
           onAdd={(tag) => edit({ kind: "addTags", value: [tag] })}
           onRemove={(tag) => edit({ kind: "removeTags", value: [tag] })}
         />

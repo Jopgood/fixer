@@ -143,6 +143,7 @@ fn every_command_answers_the_page() {
         json!({ "kind": "favorite", "value": true }),
         json!({ "kind": "title", "value": "Curtain call" }),
         json!({ "kind": "addTags", "value": ["Stage", "Places|Leeds"] }),
+        json!({ "kind": "place", "value": "York" }),
         json!({ "kind": "addToCollection", "value": "c1" }),
     ] {
         edited = page.ok("edit_assets", json!({ "ids": [id], "edit": edit }))[0].take();
@@ -152,7 +153,7 @@ fn every_command_answers_the_page() {
         (&edited["rating"], &edited["favorite"], &edited["title"]),
         (&json!(4), &json!(true), &json!("Curtain call"))
     );
-    assert_eq!(edited["tags"], json!(["Stage", "Places|Leeds"]));
+    assert_eq!(edited["tags"], json!(["Stage", "Places|York"]));
     assert_eq!(edited["collections"], json!(["c1"]));
     let listed = page.ok("list_assets", json!({}));
     assert_eq!(listed.as_array().unwrap().iter().find(|a| a["id"] == id), Some(&edited));
@@ -173,8 +174,10 @@ fn every_command_answers_the_page() {
     assert_eq!(reviewed.as_array().unwrap().len(), ids.len());
     page.ok("review_suggestions", json!({ "ids": ids, "accept": false, "kind": "tag", "value": "Stage" }));
 
-    assert_eq!(page.ok("mark_folder_as_roll", json!({ "folder": folder })), 2);
+    let made = page.ok("make_roll", json!({ "folder": folder }));
+    assert_eq!(keys(&made), set(ROLL_KEYS));
     let rolls = page.ok("list_rolls", json!({}));
+    assert_eq!(rolls.as_array().unwrap().len(), 1);
     let mut roll_keys = set(ROLL_KEYS);
     roll_keys.insert("count");
     assert_eq!(keys(&rolls[0]), roll_keys);
@@ -190,7 +193,7 @@ fn every_command_answers_the_page() {
 
     let saved =
         page.ok("save_collection", json!({ "collection": { "id": "", "name": " Press ", "kind": "event" } }));
-    assert_eq!(keys(&saved), set(&["id", "name", "kind", "from", "to", "place"]));
+    assert_eq!(keys(&saved), set(&["id", "name", "kind", "from", "to"]));
     assert_eq!(saved["name"], "Press");
     assert_eq!(page.ok("list_collections", json!({})), json!([saved]));
 

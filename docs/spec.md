@@ -44,8 +44,8 @@ Each photo’s sidecar holds its metadata, indexed in a local SQLite database th
 | Frame | asset, roll, frame number, shot date, date source | Shot date can be exact, estimated from the roll, or unknown |
 | Film stock | maker, name, format (35mm, 120), type (colour negative, B&W, slide), box ISO | Seeded with common stocks, user-editable |
 | Camera / lens | maker, model, nickname | Your own kit list |
-| Collection | name, kind (shoot, trip, event, project), date range, place | A frame can sit in several |
-| Place | name, optional coordinates | Trips and frames link to places |
+| Collection | name, kind (shoot, trip, event, project), date range | A frame can sit in several |
+| Place | name, filed as a tag under Places (e.g. Places > Boston) | Set per photo; coordinates later |
 | Person | name | Linked manually, faces later |
 | Tag | name, parent | Hierarchical, e.g. Places > Boston |
 | Frame tag | frame, tag, source (human or AI), confidence, status (suggested, accepted, rejected) | Keeps AI suggestions separate until confirmed |
@@ -114,7 +114,7 @@ The core loop is import a roll, describe the roll once, then go through its fram
 **Import**
 
 - Point at a folder; the app hashes, reads EXIF and makes thumbnails in the background
-- No roll detection: after an import the user chooses Make a roll, and each folder of the import becomes a draft roll named after it. Fixer never reads a lab's folder names or info files
+- No roll detection: after an import the user can choose Make a roll, which makes the whole import one draft roll named after its folder, subfolders included. To make several rolls, import one folder at a time. Fixer never reads a lab's folder names or info files
 - Already-imported files are recognised by hash and skipped
 
 **Splitting a batch into shoots (on hold: not decided yet)**
@@ -189,7 +189,7 @@ AI is off by default and opt-in per library; search and grouping run locally, an
 
 | Feature | Runs | How |
 | --- | --- | --- |
-| Tag and caption suggestions | Cloud (Claude API) | Send a small preview per frame plus the roll’s context (stock, collection, place); get back tags, a one-line caption and a guessed place. Batched per roll |
+| Tag and caption suggestions | Cloud (Claude API) | Send a small preview per frame plus the frame’s context (roll stock, collection names, its tags and place); get back tags, a one-line caption and a guessed place. Batched per roll |
 | Trip and scene grouping | Local | Cluster frames by image embedding and shot date to propose collections |
 | Plain-language search | Local | CLIP-style image and text embeddings via ONNX Runtime, stored in sqlite-vec |
 | Similar frames and duplicates | Local | Nearest neighbours on embeddings; catches re-scans of the same negative |

@@ -14,6 +14,7 @@ const frame1 = makeAsset({
 const digital = makeAsset({
   id: 3,
   collections: ["c1"],
+  tags: ["Places|Boston"],
   suggestions: [makeSuggestion("tag", "dusk"), makeSuggestion("place", "Boston")],
 });
 const all = [frame3, frame1, digital];

@@ -44,7 +44,6 @@ export function CollectionDetail({ collection }: { collection: Collection }) {
         placeholder="optional"
         onSave={(to) => save({ to })}
       />
-      <AutosaveField label="Place" value={collection.place} onSave={(place) => save({ place })} />
       <p className="text-[11px] text-muted-foreground">Select photos anywhere and press C to add them.</p>
     </>
   );

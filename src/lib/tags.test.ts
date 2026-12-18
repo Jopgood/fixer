@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { normaliseTag, tagLabel, tagLeaf, tagMatches, tagWithAncestors } from "@/lib/tags";
+import { isPlace, normaliseTag, placeOf, tagLabel, tagLeaf, tagMatches, tagWithAncestors } from "@/lib/tags";
 
 describe("tags", () => {
   it("normalises spacing and empty levels", () => {
@@ -23,5 +23,12 @@ describe("tags", () => {
     expect(tagMatches("Places|Boston", "Places")).toBe(true);
     expect(tagMatches("Places", "Places")).toBe(true);
     expect(tagMatches("Placesque", "Places")).toBe(false);
+  });
+
+  it("reads a photo's place from its tags", () => {
+    expect(placeOf(["dusk", "Places|US|Boston"])).toBe("US | Boston");
+    expect(placeOf(["dusk", "Places"])).toBe("");
+    expect(isPlace("Places|Leeds")).toBe(true);
+    expect(isPlace("Placesetting")).toBe(false);
   });
 });
