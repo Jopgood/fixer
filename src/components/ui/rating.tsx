@@ -17,11 +17,15 @@ function Rating({
   onValueChange: (value: number) => void;
   max?: number;
 }) {
+  const [hovered, setHovered] = React.useState(0);
+  const shown = hovered || value;
+
   return (
     <div
       data-slot="rating"
       role="radiogroup"
       className={cn("flex items-center gap-0.5", className)}
+      onMouseLeave={() => setHovered(0)}
       {...props}
     >
       {Array.from({ length: max }, (_, i) => i + 1).map((n) => (
@@ -32,9 +36,10 @@ function Rating({
           aria-checked={n === value}
           aria-label={`${n} ${n === 1 ? "star" : "stars"}`}
           title={`${n} (key ${n})`}
-          data-on={n <= value}
+          data-on={n <= shown}
+          onMouseEnter={() => setHovered(n)}
           onClick={() => onValueChange(n === value ? 0 : n)}
-          className="px-0.5 text-[15px] leading-none text-input transition-colors outline-none hover:text-primary focus-visible:text-primary data-[on=true]:text-primary"
+          className="px-0.5 text-[15px] leading-none text-input transition-colors outline-none focus-visible:text-primary data-[on=true]:text-primary"
         >
           ★
         </button>
