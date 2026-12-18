@@ -28,6 +28,12 @@ export function useBrowserHotkeys() {
       callback: () => uiStore.actions.openCommandMenu("add to "),
       options: { enabled: focused !== null },
     },
+    // Like Quick Look in Finder: the same key opens and closes. Holding it down doesn't flicker.
+    {
+      hotkey: SHORTCUTS.toggleLarge,
+      callback: () => uiStore.actions.setLoupe(!loupe),
+      options: { enabled: focused !== null, requireReset: true },
+    },
     {
       hotkey: SHORTCUTS.back,
       callback: () => (loupe ? uiStore.actions.setLoupe(false) : selectionStore.actions.clear()),
