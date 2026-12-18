@@ -1,6 +1,7 @@
 import { createStore, useSelector } from "@tanstack/react-store";
 
 import type { SuggestEstimate } from "@/lib/api/suggestions";
+import { FIT, zoomBy, type Zoom } from "@/lib/zoom";
 
 /** Fields a shortcut or command can send the cursor to. */
 export type FocusTarget = "title" | "tag" | "collection-name";
@@ -8,6 +9,8 @@ export type FocusTarget = "title" | "tag" | "collection-name";
 type UiState = {
   /** The focused photo is shown large in place of the grid. */
   loupe: boolean;
+  /** How far the photo in the loupe or Present mode is zoomed; back to fit for each new photo. */
+  zoom: Zoom;
   commandMenu: { open: boolean; query: string };
   /** Present mode's slideshow: photo ids in order, and where to start. */
   presenting: { ids: number[]; startIndex: number } | null;
@@ -22,6 +25,7 @@ type UiState = {
 
 const initialUi: UiState = {
   loupe: false,
+  zoom: FIT,
   commandMenu: { open: false, query: "" },
   presenting: null,
   suggestRequest: null,
@@ -29,12 +33,15 @@ const initialUi: UiState = {
 };
 
 export const uiStore = createStore(initialUi, ({ setState }) => ({
-  setLoupe: (loupe: boolean) => setState((s) => ({ ...s, loupe })),
+  setLoupe: (loupe: boolean) => setState((s) => ({ ...s, loupe, zoom: FIT })),
+  setZoom: (zoom: Zoom) => setState((s) => ({ ...s, zoom })),
+  zoomBy: (factor: number) => setState((s) => ({ ...s, zoom: zoomBy(s.zoom, factor) })),
+  resetZoom: () => setState((s) => ({ ...s, zoom: FIT })),
   openCommandMenu: (query = "") => setState((s) => ({ ...s, commandMenu: { open: true, query } })),
   closeCommandMenu: () => setState((s) => ({ ...s, commandMenu: { open: false, query: "" } })),
   present: (ids: number[], startIndex: number) =>
-    setState((s) => ({ ...s, presenting: { ids, startIndex } })),
-  stopPresenting: () => setState((s) => ({ ...s, presenting: null })),
+    setState((s) => ({ ...s, presenting: { ids, startIndex }, zoom: FIT })),
+  stopPresenting: () => setState((s) => ({ ...s, presenting: null, zoom: FIT })),
   askToSuggest: (request: NonNullable<UiState["suggestRequest"]>) =>
     setState((s) => ({ ...s, suggestRequest: request })),
   dismissSuggestRequest: () => setState((s) => ({ ...s, suggestRequest: null })),

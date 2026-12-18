@@ -7,9 +7,9 @@ mod imageio;
 mod unsupported;
 
 #[cfg(target_os = "macos")]
-pub use imageio::{read, thumbnail};
+pub use imageio::{full_size, read, thumbnail};
 #[cfg(not(target_os = "macos"))]
-pub use unsupported::{read, thumbnail};
+pub use unsupported::{full_size, read, thumbnail};
 
 use std::path::Path;
 

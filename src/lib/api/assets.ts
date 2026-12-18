@@ -111,3 +111,15 @@ export function previewQueryOptions(id: number) {
     meta: { quiet: true },
   });
 }
+
+/**
+ * A full-size copy of one photo, for zooming in past what the preview holds.
+ * Made on first request and cached on disk; quiet on failure, so the preview stays up.
+ */
+export function fullPreviewQueryOptions(id: number) {
+  return queryOptions({
+    queryKey: ["full-preview", id],
+    queryFn: () => invoke<string>("full_preview", { id }),
+    meta: { quiet: true },
+  });
+}

@@ -1,6 +1,6 @@
 //! Images Fixer makes from a photo, named by its content hash so they follow the photo
-//! anywhere in the vault: grid thumbnails, loupe previews and the small copies sent to
-//! Claude. They live beside the index, never in the vault.
+//! anywhere in the vault: grid thumbnails, loupe previews, full-size copies for zooming in
+//! and the small copies sent to Claude. They live beside the index, never in the vault.
 
 use crate::content_hash;
 use crate::error::Result;
@@ -32,7 +32,8 @@ impl Cache {
 
     /// Make the thumbnail if it isn't there yet. A failure only means a blank tile.
     pub fn ensure_thumb(&self, photo: &Path, hash: &str) {
-        if let Err(e) = make_once(photo, &self.thumb_path(hash), THUMB_SIZE) {
+        let path = self.thumb_path(hash);
+        if let Err(e) = make_once(&path, || media::thumbnail(photo, &path, THUMB_SIZE)) {
             eprintln!("thumbnail for {}: {e}", photo.display());
         }
     }
@@ -41,14 +42,22 @@ impl Cache {
     /// ponytail: never pruned; add an LRU sweep if the previews folder gets big.
     pub fn preview(&self, photo: &Path, hash: &str) -> Result<PathBuf> {
         let path = self.sharded("previews", hash);
-        make_once(photo, &path, PREVIEW_SIZE)?;
+        make_once(&path, || media::thumbnail(photo, &path, PREVIEW_SIZE))?;
+        Ok(path)
+    }
+
+    /// The whole photo as a JPEG, for zooming in past the preview; made on first request.
+    /// ponytail: never pruned, and big; add an LRU sweep with the previews'.
+    pub fn full(&self, photo: &Path, hash: &str) -> Result<PathBuf> {
+        let path = self.sharded("full", hash);
+        make_once(&path, || media::full_size(photo, &path))?;
         Ok(path)
     }
 
     /// A small copy with no metadata, as sent to Claude: ImageIO writes only the pixels.
     pub fn ai_copy(&self, photo: &Path, hash: &str) -> Result<PathBuf> {
         let path = self.dir.join("ai").join(format!("{}.jpg", content_hash::hex(hash)));
-        make_once(photo, &path, AI_COPY_SIZE)?;
+        make_once(&path, || media::thumbnail(photo, &path, AI_COPY_SIZE))?;
         Ok(path)
     }
 
@@ -58,14 +67,14 @@ impl Cache {
     }
 }
 
-fn make_once(photo: &Path, out: &Path, max: i64) -> Result<()> {
+fn make_once(out: &Path, make: impl FnOnce() -> Result<()>) -> Result<()> {
     if out.exists() {
         return Ok(());
     }
     if let Some(dir) = out.parent() {
         fs::create_dir_all(dir)?;
     }
-    media::thumbnail(photo, out, max)
+    make()
 }
 
 #[cfg(test)]
