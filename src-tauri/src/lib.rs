@@ -54,7 +54,7 @@ fn handler<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + Sync
         commands::edits::update_frame,
         commands::rolls::list_rolls,
         commands::rolls::update_roll,
-        commands::rolls::mark_folder_as_roll,
+        commands::rolls::make_roll,
         commands::collections::list_collections,
         commands::collections::save_collection,
         commands::kit::get_kit,

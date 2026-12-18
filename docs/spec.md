@@ -114,7 +114,7 @@ The core loop is import a roll, describe the roll once, then go through its fram
 **Import**
 
 - Point at a folder; the app hashes, reads EXIF and makes thumbnails in the background
-- No roll detection: after an import the user chooses Make a roll, and each folder of the import becomes a draft roll named after it. Fixer never reads a lab's folder names or info files
+- No roll detection: after an import the user can choose Make a roll, which makes the whole import one draft roll named after its folder, subfolders included. To make several rolls, import one folder at a time. Fixer never reads a lab's folder names or info files
 - Already-imported files are recognised by hash and skipped
 
 **Splitting a batch into shoots (on hold: not decided yet)**

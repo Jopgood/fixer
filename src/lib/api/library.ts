@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { invalidateRolls } from "@/lib/api/rolls";
+import { invalidateRolls, type Roll } from "@/lib/api/rolls";
 import { withEvents } from "@/lib/tauri";
 
 export type Progress = { done: number; total: number };
@@ -47,13 +47,12 @@ export function useRebuildIndex() {
   });
 }
 
-/** Make a roll of each folder of an import. Resolves to how many were made. */
-export function useMarkFolderAsRoll() {
+export function useMakeRoll() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationKey: [...LIBRARY_WORK, "mark-roll"],
-    mutationFn: (folder: string) => invoke<number>("mark_folder_as_roll", { folder }),
+    mutationKey: [...LIBRARY_WORK, "make-roll"],
+    mutationFn: (folder: string) => invoke<Roll>("make_roll", { folder }),
     onSuccess: () => invalidateRolls(queryClient),
   });
 }

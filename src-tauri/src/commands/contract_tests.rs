@@ -173,8 +173,10 @@ fn every_command_answers_the_page() {
     assert_eq!(reviewed.as_array().unwrap().len(), ids.len());
     page.ok("review_suggestions", json!({ "ids": ids, "accept": false, "kind": "tag", "value": "Stage" }));
 
-    assert_eq!(page.ok("mark_folder_as_roll", json!({ "folder": folder })), 2);
+    let made = page.ok("make_roll", json!({ "folder": folder }));
+    assert_eq!(keys(&made), set(ROLL_KEYS));
     let rolls = page.ok("list_rolls", json!({}));
+    assert_eq!(rolls.as_array().unwrap().len(), 1);
     let mut roll_keys = set(ROLL_KEYS);
     roll_keys.insert("count");
     assert_eq!(keys(&rolls[0]), roll_keys);
