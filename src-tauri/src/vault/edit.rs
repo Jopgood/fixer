@@ -15,6 +15,8 @@ pub enum Edit {
     Title(String),
     /// `dc:description`.
     Caption(String),
+    /// Replaces the photo's `Places|…` tags with this place; empty clears them.
+    Place(String),
     AddTags(Vec<String>),
     RemoveTags(Vec<String>),
     AddToCollection(String),
@@ -28,6 +30,13 @@ impl Sidecar {
             Edit::Favorite(favorite) => self.favorite = *favorite,
             Edit::Title(title) => self.title = title.trim().into(),
             Edit::Caption(caption) => self.caption = caption.trim().into(),
+            Edit::Place(place) => {
+                self.tags.retain(|tag| !tags::is_place(tag));
+                let place = tags::normalise(place);
+                if !place.is_empty() {
+                    self.tags.push(format!("{}|{place}", tags::PLACES));
+                }
+            }
             Edit::AddTags(added) => {
                 for tag in added.iter().map(|t| tags::normalise(t)).filter(|t| !t.is_empty()) {
                     if !self.tags.contains(&tag) {
@@ -74,6 +83,11 @@ mod tests {
         assert_eq!(sidecar.title, "Lobby");
         sidecar.apply(&Edit::AddTags(vec!["dusk".into(), " Places | Boston ".into(), "".into()]));
         assert_eq!(sidecar.tags, ["dusk", "Places|Boston"]);
+        sidecar.apply(&Edit::Place(" US | New York ".into()));
+        assert_eq!(sidecar.tags, ["dusk", "Places|US|New York"]);
+        sidecar.apply(&Edit::Place("".into()));
+        assert_eq!(sidecar.tags, ["dusk"]);
+        sidecar.apply(&Edit::Place("Boston".into()));
         sidecar.apply(&Edit::RemoveTags(vec!["dusk".into()]));
         assert_eq!(sidecar.tags, ["Places|Boston"]);
         sidecar.apply(&Edit::AddToCollection("c1".into()));

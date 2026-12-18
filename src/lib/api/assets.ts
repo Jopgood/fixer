@@ -54,6 +54,7 @@ export type AssetEdit =
   | { kind: "favorite"; value: boolean }
   | { kind: "title"; value: string }
   | { kind: "caption"; value: string }
+  | { kind: "place"; value: string }
   | { kind: "addTags"; value: string[] }
   | { kind: "removeTags"; value: string[] }
   | { kind: "addToCollection"; value: string }

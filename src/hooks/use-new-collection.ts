@@ -18,7 +18,6 @@ export function useNewCollection() {
       kind: "shoot",
       from: "",
       to: "",
-      place: "",
     });
     if (ids.length) {
       await editAssets.mutateAsync({ ids, edit: { kind: "addToCollection", value: collection.id } });
