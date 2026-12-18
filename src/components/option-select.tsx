@@ -27,7 +27,7 @@ export function OptionSelect({
       <SelectContent>
         {emptyLabel !== undefined && <SelectItem value={EMPTY}>{emptyLabel}</SelectItem>}
         {options.map((option) => (
-          <SelectItem key={option.value} value={option.value}>
+          <SelectItem className={className} key={option.value} value={option.value}>
             {option.label}
           </SelectItem>
         ))}

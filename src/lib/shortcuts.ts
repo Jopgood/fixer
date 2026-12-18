@@ -14,6 +14,7 @@ export const SHORTCUTS = {
   rename: "R",
   addTag: "T",
   openLarge: "Enter",
+  toggleLarge: "Space",
   back: "Escape",
   previous: "ArrowLeft",
   next: "ArrowRight",
