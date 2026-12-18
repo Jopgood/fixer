@@ -12,3 +12,7 @@ pub fn read(_photo: &Path) -> Result<Info> {
 pub fn thumbnail(_photo: &Path, _out: &Path, _max: i64) -> Result<()> {
     Err(Error::Unsupported)
 }
+
+pub fn full_size(_photo: &Path, _out: &Path) -> Result<()> {
+    Err(Error::Unsupported)
+}

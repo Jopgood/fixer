@@ -7,6 +7,7 @@ import { useEditTargets } from "@/hooks/use-edit-targets";
 import { usePresent } from "@/hooks/use-present";
 import { useSelectionActions } from "@/hooks/use-selection-actions";
 import { useViewAssets } from "@/hooks/use-view-assets";
+import { useZoomCommands } from "@/hooks/use-zoom-commands";
 
 /** The grid's key-bound commands: registered as hotkeys and listed in ⌘K from this one list. */
 export function useKeyCommands(): { selection: KeyCommand[]; viewing: KeyCommand[] } {
@@ -18,6 +19,7 @@ export function useKeyCommands(): { selection: KeyCommand[]; viewing: KeyCommand
   const updateSearch = useUpdateBrowseSearch();
   const present = usePresent();
   const selected = focused !== null;
+  const zoom = useZoomCommands(selected && loupe);
 
   const ratings = RATING_KEYS.map((key, stars): KeyCommand => ({
     label: stars ? `Rate ${"★".repeat(stars)}` : "Clear rating",
@@ -79,6 +81,7 @@ export function useKeyCommands(): { selection: KeyCommand[]; viewing: KeyCommand
       run: () => void updateSearch({ filter: filter ? undefined : {} }),
       enabled: view !== null,
     },
+    ...zoom,
   ];
 
   return { selection, viewing };

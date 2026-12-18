@@ -44,3 +44,8 @@ pub async fn rebuild_index(state: State<'_, AppState>) -> Result<usize> {
 pub async fn preview(state: State<'_, AppState>, id: i64) -> Result<String> {
     on_library(&state, move |library| Ok(library.preview(id)?.to_string_lossy().into_owned())).await
 }
+
+#[tauri::command]
+pub async fn full_preview(state: State<'_, AppState>, id: i64) -> Result<String> {
+    on_library(&state, move |library| Ok(library.full_preview(id)?.to_string_lossy().into_owned())).await
+}

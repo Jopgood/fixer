@@ -57,6 +57,12 @@ impl Library {
         self.cache.preview(&photo, &sidecar::read_or_new(&photo)?.hash)
     }
 
+    /// The photo at full size as a JPEG, for zooming in; made the first time it's asked for.
+    pub fn full_preview(&self, id: i64) -> Result<PathBuf> {
+        let photo = self.photo(id)?;
+        self.cache.full(&photo, &sidecar::read_or_new(&photo)?.hash)
+    }
+
     pub fn collections(&self) -> Result<Vec<Collection>> {
         collection::load_all(&self.vault.path)
     }
