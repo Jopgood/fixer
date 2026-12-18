@@ -19,6 +19,9 @@ export const SHORTCUTS = {
   previous: "ArrowLeft",
   next: "ArrowRight",
   playPause: "Space",
+  zoomIn: "Mod+=",
+  zoomOut: "Mod+-",
+  zoomToFit: "Mod+0",
 } as const;
 
 /** Number keys set the rating; 0 clears it. */

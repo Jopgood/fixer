@@ -57,7 +57,7 @@ export function PhotoBrowser({
         <BrowserTopbar crumbs={crumbs} />
         {filter && <FilterBar filter={filter} />}
         <SuggestBanner />
-        {showLoupe && <Loupe asset={focused} />}
+        {showLoupe && <Loupe key={focused.id} asset={focused} />}
         <PhotoGrid
           assets={visible}
           header={

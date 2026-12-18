@@ -32,21 +32,36 @@ pub fn read(path: &Path) -> Result<Info> {
 /// Write an orientation-corrected JPEG no larger than `max` px on its long edge. Only
 /// pixels are written, so no metadata from the original (GPS, camera, date) survives.
 pub fn thumbnail(path: &Path, out: &Path, max: i64) -> Result<()> {
+    write_jpeg(path, out, Some(max))
+}
+
+/// As `thumbnail`, at the original's full size. A RAW is decoded rather than its embedded
+/// preview used, since that is often smaller than the sensor.
+pub fn full_size(path: &Path, out: &Path) -> Result<()> {
+    write_jpeg(path, out, None)
+}
+
+fn write_jpeg(path: &Path, out: &Path, max: Option<i64>) -> Result<()> {
     let source = source(path)?;
     // ponytail: RAWs use their embedded preview (fast); everything else is decoded, because
     // JPEGs often embed only a 160px EXIF thumbnail. Revisit if a RAW's preview is tiny.
     let mode = unsafe {
-        if is_raw(path) {
+        if max.is_some() && is_raw(path) {
             kCGImageSourceCreateThumbnailFromImageIfAbsent
         } else {
             kCGImageSourceCreateThumbnailFromImageAlways
         }
     };
-    let size = CFNumber::new_i64(max);
-    let keys =
-        unsafe { [mode, kCGImageSourceCreateThumbnailWithTransform, kCGImageSourceThumbnailMaxPixelSize] };
     let yes: &CFType = CFBoolean::new(true);
-    let options = Dict::from_slices(&keys, &[yes, yes, &size]);
+    let size = max.map(CFNumber::new_i64);
+    let mut keys = unsafe { vec![mode, kCGImageSourceCreateThumbnailWithTransform] };
+    let mut values: Vec<&CFType> = vec![yes, yes];
+    // With no maximum, ImageIO makes the image at its own size.
+    if let Some(size) = &size {
+        keys.push(unsafe { kCGImageSourceThumbnailMaxPixelSize });
+        values.push(size);
+    }
+    let options = Dict::from_slices(&keys, &values);
     let image = unsafe { source.thumbnail_at_index(0, Some(options.as_opaque())) }
         .ok_or_else(|| Error::Media(format!("can't make a thumbnail for {}", path.display())))?;
 
@@ -56,7 +71,8 @@ pub fn thumbnail(path: &Path, out: &Path, max: i64) -> Result<()> {
     let jpeg = CFString::from_static_str("public.jpeg");
     let destination = unsafe { CGImageDestination::with_url(&url, &jpeg, 1, None) }
         .ok_or_else(|| Error::Media("can't create thumbnail file".into()))?;
-    let quality = CFNumber::new_f64(0.8);
+    // Higher for full size, where it is looked at up close.
+    let quality = CFNumber::new_f64(if max.is_some() { 0.8 } else { 0.9 });
     let destination_keys = unsafe { [kCGImageDestinationLossyCompressionQuality] };
     let destination_options = Dict::from_slices(&destination_keys, &[&quality]);
     unsafe { destination.add_image(&image, Some(destination_options.as_opaque())) };

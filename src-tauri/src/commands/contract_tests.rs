@@ -135,6 +135,14 @@ fn every_command_answers_the_page() {
     let id = asset["id"].as_i64().unwrap();
     let ids: Vec<i64> = assets.as_array().unwrap().iter().map(|a| a["id"].as_i64().unwrap()).collect();
 
+    // Copies for the loupe come back as a path the page loads; off a Mac there's no ImageIO.
+    for cmd in ["preview", "full_preview"] {
+        #[cfg(target_os = "macos")]
+        assert!(page.ok(cmd, json!({ "id": id })).as_str().unwrap().ends_with(".jpg"));
+        #[cfg(not(target_os = "macos"))]
+        assert_eq!(page.err(cmd, json!({ "id": id })), "Fixer can't do that on this computer.");
+    }
+
     // Edits, as `Edit` in assets.ts: `{ kind, value }` with camelCase kinds. Each returns the
     // photos as they now are, which the page puts straight into its cache.
     let mut edited = Value::Null;
