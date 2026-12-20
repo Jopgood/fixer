@@ -14,7 +14,7 @@ const SUGGEST_PROGRESS: &str = "suggest-progress";
 pub struct AiInfo {
     #[serde(flatten)]
     settings: ai::Settings,
-    /// Whether a key is saved; the key itself never goes to the page.
+    /// Whether a key is saved for the chosen provider; the key itself never goes to the page.
     has_key: bool,
     models: Vec<AiModel>,
 }
@@ -35,7 +35,8 @@ pub async fn get_ai(state: State<'_, AppState>) -> Result<AiInfo> {
         .iter()
         .map(|m| AiModel { id: m.id, label: m.label, per_roll: ai::estimate(m.id, 36) })
         .collect();
-    Ok(AiInfo { settings, has_key: keychain::key().is_some(), models })
+    let has_key = keychain::key(settings.provider).is_some();
+    Ok(AiInfo { settings, has_key, models })
 }
 
 #[tauri::command]
@@ -44,8 +45,8 @@ pub async fn save_ai(state: State<'_, AppState>, settings: ai::Settings) -> Resu
 }
 
 #[tauri::command]
-pub async fn set_api_key(key: String) -> Result<()> {
-    keychain::set_key(&key)
+pub async fn set_api_key(provider: ai::Provider, key: String) -> Result<()> {
+    keychain::set_key(provider, &key)
 }
 
 #[tauri::command]

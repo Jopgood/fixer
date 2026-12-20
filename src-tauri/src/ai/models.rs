@@ -9,10 +9,12 @@ pub struct Model {
 }
 
 /// The first is the default.
-pub const MODELS: [Model; 3] = [
+pub const MODELS: [Model; 4] = [
     Model { id: "claude-opus-5-5", label: "Claude Opus 5.5", input: 4.0, output: 20.0 },
     Model { id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5", input: 2.0, output: 10.0 },
     Model { id: "claude-haiku-5-5", label: "Claude Haiku 5.5", input: 0.10, output: 0.50 },
+    // Older, but open to every Bedrock account; AWS limits who gets the ones above.
+    Model { id: "claude-haiku-4-5", label: "Claude Haiku 4.5", input: 1.0, output: 5.0 },
 ];
 
 /// The model with this id, or the default if it's no longer offered.

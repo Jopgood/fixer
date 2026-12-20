@@ -2,20 +2,19 @@ use crate::error::{Error, Result};
 use serde_json::Value;
 use std::time::Duration;
 
-const URL: &str = "https://api.anthropic.com/v1/messages";
 const API_VERSION: &str = "2026-10-21";
 /// Tries after the first, for rate limits, server errors and dropped connections.
 const RETRIES: u32 = 3;
 
 /// One call, retried with growing waits; a rate limit's `retry-after` is honoured.
-pub async fn call(client: &reqwest::Client, key: &str, body: &Value) -> Result<Value> {
+pub async fn call(client: &reqwest::Client, url: &str, key: &str, body: &Value) -> Result<Value> {
     let mut wait = 2;
     let mut attempt = 0;
     loop {
         let retry = attempt < RETRIES;
         attempt += 1;
         let response = match client
-            .post(URL)
+            .post(url)
             .header("x-api-key", key)
             .header("anthropic-version", API_VERSION)
             .json(body)
@@ -45,7 +44,7 @@ pub async fn call(client: &reqwest::Client, key: &str, body: &Value) -> Result<V
         }
         let details = json["error"]["message"].as_str().unwrap_or("no details");
         return Err(Error::Ai(match status.as_u16() {
-            401 => format!("The API key was refused ({details}). Check it in AI settings."),
+            401 | 403 => format!("The API key was refused ({details}). Check it in AI settings."),
             _ => format!("Claude returned an error ({status}): {details}"),
         }));
     }
