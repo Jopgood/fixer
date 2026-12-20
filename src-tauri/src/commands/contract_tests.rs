@@ -216,15 +216,18 @@ fn every_command_answers_the_page() {
 
     // AI: off by default, and nothing is sent while it is.
     let ai = page.ok("get_ai", json!({}));
-    assert_eq!(keys(&ai), set(&["enabled", "model", "sendTags", "hasKey", "models"]));
+    assert_eq!(keys(&ai), set(&["enabled", "provider", "region", "model", "sendTags", "hasKey", "models"]));
     assert_eq!(ai["enabled"], false);
     assert_eq!(keys(&ai["models"][0]), set(&["id", "label", "perRoll"]));
     let estimate = page.ok("suggest_estimate", json!({ "ids": ids, "again": false }));
     assert_eq!(keys(&estimate), set(&["frames", "dollars", "model", "blocked"]));
     assert!(estimate["blocked"].is_string());
-    let settings = json!({ "enabled": true, "model": ai["model"], "sendTags": false });
+    let settings = json!({
+        "enabled": true, "provider": "bedrock", "region": "eu-west-1", "model": ai["model"], "sendTags": false
+    });
     page.ok("save_ai", json!({ "settings": settings }));
-    assert_eq!(page.ok("get_ai", json!({}))["enabled"], true);
+    let saved = page.ok("get_ai", json!({}));
+    assert_eq!((&saved["enabled"], &saved["provider"]), (&json!(true), &json!("bedrock")));
     page.ok("cancel_suggest", json!({}));
 
     // The index can be thrown away and rebuilt from the vault.

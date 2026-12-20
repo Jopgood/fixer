@@ -2,11 +2,11 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { useSetApiKey } from "@/lib/api/ai-settings";
+import { type AiProvider, useSetApiKey } from "@/lib/api/ai-settings";
 
-/** The Anthropic API key: saved to the Keychain, never shown again, removable. */
-export function ApiKeyField({ hasKey }: { hasKey: boolean }) {
-  const setApiKey = useSetApiKey();
+/** The provider's API key: saved to the Keychain, never shown again, removable. */
+export function ApiKeyField({ provider, hasKey }: { provider: AiProvider; hasKey: boolean }) {
+  const setApiKey = useSetApiKey(provider);
   const [key, setKey] = useState("");
 
   if (hasKey) {
@@ -36,7 +36,7 @@ export function ApiKeyField({ hasKey }: { hasKey: boolean }) {
       <Input
         type="password"
         autoComplete="off"
-        placeholder="sk-ant-…"
+        placeholder={provider === "bedrock" ? "Bedrock API key" : "sk-ant-…"}
         aria-label="API key"
         value={key}
         onChange={(e) => setKey(e.target.value)}

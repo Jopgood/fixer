@@ -62,7 +62,7 @@ impl Library {
         let frames = self.frames_to_suggest(ids, again)?.len();
         let blocked = if !settings.enabled {
             Some(AI_OFF)
-        } else if keychain::key().is_none() {
+        } else if keychain::key(settings.provider).is_none() {
             Some(NO_KEY)
         } else {
             None
@@ -134,6 +134,7 @@ impl Library {
 struct SuggestRun {
     library: Arc<Library>,
     settings: ai::Settings,
+    url: String,
     key: String,
     collections: Vec<Collection>,
     vocabulary: Vec<String>,
@@ -159,7 +160,8 @@ pub async fn suggest(
     if !settings.enabled {
         return Err(Error::Ai(AI_OFF.into()));
     }
-    let key = keychain::key().ok_or_else(|| Error::Ai(NO_KEY.into()))?;
+    let url = settings.url()?;
+    let key = keychain::key(settings.provider).ok_or_else(|| Error::Ai(NO_KEY.into()))?;
     let send_tags = settings.send_tags;
     let prepared = library.clone();
     let (frames, collections, vocabulary) = spawn_blocking(move || -> Result<_> {
@@ -172,6 +174,7 @@ pub async fn suggest(
     let run = Arc::new(SuggestRun {
         library,
         settings,
+        url,
         key,
         collections,
         vocabulary,
@@ -228,7 +231,8 @@ impl SuggestRun {
                 .await??;
 
         let model = &self.settings.model;
-        let answer = ai::call(&self.client, &self.key, &ai::request(model, &copy, &context)).await?;
+        let request = ai::request(&self.settings.provider_model(), &copy, &context);
+        let answer = ai::call(&self.client, &self.url, &self.key, &request).await?;
         let suggestions = ai::parse(&answer, model, &dates::timestamp(), &context)?;
 
         let library = self.library.clone();

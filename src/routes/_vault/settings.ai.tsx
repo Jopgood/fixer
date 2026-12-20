@@ -4,8 +4,15 @@ import type { ReactNode } from "react";
 import { ApiKeyField } from "@/components/ai/api-key-field";
 import { ModelPicker } from "@/components/ai/model-picker";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { aiSettingsQueryOptions, useAiSettings, useSaveAiSettings } from "@/lib/api/ai-settings";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import {
+  type AiProvider,
+  aiSettingsQueryOptions,
+  useAiSettings,
+  useSaveAiSettings,
+} from "@/lib/api/ai-settings";
 
 export const Route = createFileRoute("/_vault/settings/ai")({
   loader: ({ context: { queryClient } }) => queryClient.ensureQueryData(aiSettingsQueryOptions),
@@ -16,6 +23,8 @@ function AiSettingsPage() {
   const settings = useAiSettings();
   const saveSettings = useSaveAiSettings();
   const save = (patch: Partial<typeof settings>) => saveSettings.mutate({ ...settings, ...patch });
+
+  const bedrock = settings.provider === "bedrock";
 
   return (
     <div className="flex max-w-[640px] flex-1 flex-col items-start gap-2.5 overflow-y-auto px-6 py-5">
@@ -33,10 +42,45 @@ function AiSettingsPage() {
       </Label>
 
       <Heading>API key</Heading>
+      <RadioGroup
+        aria-label="Provider"
+        value={settings.provider}
+        onValueChange={(provider) => save({ provider: provider as AiProvider })}
+        className="flex gap-5"
+      >
+        <Label className="font-normal">
+          <RadioGroupItem value="anthropic" />
+          Anthropic
+        </Label>
+        <Label className="font-normal">
+          <RadioGroupItem value="bedrock" />
+          Amazon Bedrock
+        </Label>
+      </RadioGroup>
       <Note>
-        An Anthropic API key, from console.anthropic.com. Kept in your Mac's Keychain, never in the vault.
+        {bedrock
+          ? "An Amazon Bedrock API key, from the Bedrock console in AWS. "
+          : "An Anthropic API key, from console.anthropic.com. "}
+        Kept in your Mac's Keychain, never in the vault.
       </Note>
-      <ApiKeyField hasKey={settings.hasKey} />
+      {bedrock && (
+        <Label className="font-normal">
+          AWS region
+          <Input
+            key={settings.region}
+            defaultValue={settings.region}
+            placeholder="us-east-1"
+            autoComplete="off"
+            spellCheck={false}
+            className="w-40 font-mono"
+            onBlur={(e) => {
+              const region = e.target.value.trim();
+              if (region !== settings.region) save({ region });
+            }}
+          />
+        </Label>
+      )}
+      <ApiKeyField key={settings.provider} provider={settings.provider} hasKey={settings.hasKey} />
 
       <Heading>Model</Heading>
       <ModelPicker

@@ -41,7 +41,7 @@ pub fn request(model: &str, jpeg: &[u8], ctx: &Context) -> Value {
         json!({"type": "object", "properties": {name: {"type": "string"}, "confidence": {"type": "number"}},
                "required": [name, "confidence"], "additionalProperties": false})
     };
-    json!({
+    let mut request = json!({
         "model": model,
         "max_tokens": 4000,
         "system": PROMPT,
@@ -59,7 +59,14 @@ pub fn request(model: &str, jpeg: &[u8], ctx: &Context) -> Value {
                 "data": base64::engine::general_purpose::STANDARD.encode(jpeg)}},
             {"type": "text", "text": about},
         ]}],
-    })
+    });
+    // Haiku 4.5 refuses a request that sets effort.
+    if model.contains("haiku-4-5")
+        && let Some(config) = request["output_config"].as_object_mut()
+    {
+        config.remove("effort");
+    }
+    request
 }
 
 #[cfg(test)]
@@ -75,6 +82,9 @@ mod tests {
         };
         let r = request("claude-haiku-5-5", b"jpegbytes", &ctx);
         assert_eq!(r["model"], "claude-haiku-5-5");
+        assert_eq!(r["output_config"]["effort"], "low");
+        let older = request("eu.anthropic.claude-haiku-4-5-20251001-v1:0", b"jpegbytes", &ctx);
+        assert!(older["output_config"].get("effort").is_none());
         assert_eq!(r["output_config"]["format"]["type"], "json_schema");
         assert_eq!(r["messages"][0]["content"][0]["source"]["media_type"], "image/jpeg");
         let text = r["messages"][0]["content"][1]["text"].as_str().unwrap();
