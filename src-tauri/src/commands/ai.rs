@@ -14,7 +14,6 @@ const SUGGEST_PROGRESS: &str = "suggest-progress";
 pub struct AiInfo {
     #[serde(flatten)]
     settings: ai::Settings,
-    /// Whether a key is saved for the chosen provider; the key itself never goes to the page.
     has_key: bool,
     models: Vec<AiModel>,
 }

@@ -7,7 +7,6 @@ use crate::vault::files;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
-/// Who serves Claude. Both take the same Messages API request and `x-api-key` header.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub enum Provider {
@@ -21,7 +20,6 @@ pub enum Provider {
 pub struct Settings {
     pub enabled: bool,
     pub provider: Provider,
-    /// The AWS region to call; only Bedrock uses it.
     pub region: String,
     pub model: String,
     /// Send the vault's most-used tags so Claude reuses them.
@@ -54,8 +52,6 @@ impl Settings {
         files::write_json(&path(index_dir), self)
     }
 
-    /// Where requests go. The region becomes part of the host the key is sent to, so
-    /// anything that could point it elsewhere is refused.
     pub fn url(&self) -> Result<String> {
         match self.provider {
             Provider::Anthropic => Ok("https://api.anthropic.com/v1/messages".into()),
@@ -73,15 +69,12 @@ impl Settings {
         }
     }
 
-    /// The chosen model's id as the provider spells it. Bedrock serves these models through
-    /// inference profiles: EU and US ones keep photos in that geography, `global` works elsewhere.
     pub fn provider_model(&self) -> String {
         match self.provider {
             Provider::Anthropic => self.model.clone(),
             Provider::Bedrock => {
                 let geography =
                     ["eu", "us"].into_iter().find(|g| self.region.starts_with(g)).unwrap_or("global");
-                // Haiku 4.5 is from before Bedrock dropped dates and versions from its ids.
                 let version = if self.model == "claude-haiku-4-5" { "-20251001-v1:0" } else { "" };
                 format!("{geography}.anthropic.{}{version}", self.model)
             }

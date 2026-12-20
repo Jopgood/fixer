@@ -60,7 +60,6 @@ pub fn request(model: &str, jpeg: &[u8], ctx: &Context) -> Value {
             {"type": "text", "text": about},
         ]}],
     });
-    // Haiku 4.5 refuses a request that sets effort.
     if model.contains("haiku-4-5")
         && let Some(config) = request["output_config"].as_object_mut()
     {

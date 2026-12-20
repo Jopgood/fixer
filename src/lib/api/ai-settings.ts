@@ -5,7 +5,6 @@ import { queryOptions, useMutation, useQueryClient, useSuspenseQuery } from "@ta
 type AiSettings = {
   enabled: boolean;
   provider: AiProvider;
-  /** AWS region; only Bedrock uses it. */
   region: string;
   model: string;
   sendTags: boolean;
@@ -36,7 +35,6 @@ export function useSaveAiSettings() {
       queryClient.setQueryData(aiSettingsQueryOptions.queryKey, (info) =>
         info ? { ...info, ...settings } : info,
       ),
-    // `hasKey` depends on the provider, so it has to come back from Rust.
     onSettled: () => queryClient.invalidateQueries(aiSettingsQueryOptions),
   });
 }

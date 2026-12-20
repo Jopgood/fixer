@@ -1,6 +1,4 @@
-//! API keys live in the login Keychain, one per provider for the whole Mac, so one
-//! provider's key is never sent to the other. A key is never written to a file or sent
-//! to the page.
+//! API keys live in the login Keychain, one per provider, never in a file or the page.
 
 use super::Provider;
 use crate::error::Result;
