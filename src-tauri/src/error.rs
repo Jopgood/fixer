@@ -12,6 +12,7 @@ pub enum Error {
     #[error("No vault is open.")]
     NoVault,
     /// ImageIO or the Keychain, on a machine that isn't a Mac.
+    #[cfg_attr(target_os = "macos", allow(dead_code, reason = "made only off macOS"))]
     #[error("Fixer can't do that on this computer.")]
     Unsupported,
     /// A photo ImageIO couldn't read or write.
