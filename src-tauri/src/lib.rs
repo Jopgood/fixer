@@ -12,6 +12,7 @@ mod commands;
 mod content_hash;
 mod dates;
 mod error;
+mod finder;
 mod index;
 mod library;
 mod media;
@@ -43,6 +44,8 @@ pub fn run() {
 fn handler<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + Sync + 'static {
     tauri::generate_handler![
         commands::vault::recent_vaults,
+        commands::vault::forget_recent_vault,
+        commands::vault::reveal_in_finder,
         commands::vault::create_vault,
         commands::vault::open_vault,
         commands::library::list_assets,

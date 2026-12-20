@@ -94,6 +94,7 @@ fn every_command_answers_the_page() {
     let vault = page.ok("create_vault", json!({ "path": vault_path }));
     assert_eq!(keys(&vault), set(&["path", "name", "id"]));
     assert_eq!(page.ok("recent_vaults", json!({})), json!([vault_path]));
+    assert_eq!(page.ok("forget_recent_vault", json!({ "path": vault_path })), json!([]));
     assert_eq!(page.ok("open_vault", json!({ "path": vault_path }))["id"], vault["id"]);
 
     let source = crate::library::test_support::copy_fixture("source", &tmp.path().join("Press night"));

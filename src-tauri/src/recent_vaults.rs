@@ -36,6 +36,12 @@ pub fn remember(app_dir: &Path, vault: &Path) -> Result<()> {
     files::write_json(&settings_path(app_dir), &settings)
 }
 
+pub fn forget(app_dir: &Path, vault: &str) -> Result<()> {
+    let mut settings = load(app_dir);
+    settings.recent_vaults.retain(|recent| recent != vault);
+    files::write_json(&settings_path(app_dir), &settings)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -54,5 +60,7 @@ mod tests {
         assert_eq!(list(&app), [path(&a), path(&b)]);
         std::fs::remove_dir_all(&b).unwrap();
         assert_eq!(list(&app), [path(&a)]);
+        forget(&app, &path(&a)).unwrap();
+        assert!(list(&app).is_empty());
     }
 }

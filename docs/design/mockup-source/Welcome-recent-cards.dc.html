@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Option B: recent vaults as cards</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0B0B0C}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace}
+.card:hover{border-color:#3A3A40}
+</style>
+</helmet>
+<div style="width: 1100px; height: 720px; display: flex; flex-direction: column; font-family: Inter, system-ui, sans-serif; font-size: 13px; color: #F2F2F3; background: #0B0B0C; overflow: hidden">
+<div style="height: 44px; flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 0 16px" aria-hidden="true">
+<span style="width: 12px; height: 12px; border-radius: 6px; background: #2A2A2E"></span><span style="width: 12px; height: 12px; border-radius: 6px; background: #2A2A2E"></span><span style="width: 12px; height: 12px; border-radius: 6px; background: #2A2A2E"></span>
+</div>
+<main style="flex: 1; display: flex; flex-direction: column; gap: 28px; padding: 28px 72px 48px">
+<header style="display: flex; align-items: flex-end; gap: 16px">
+<div style="flex: 1; display: flex; align-items: center; gap: 14px">
+<svg width="36" height="36" viewBox="0 0 44 44" fill="none" aria-hidden="true"><rect x="1" y="1" width="42" height="42" rx="11" fill="#A3B86C"/><circle cx="22" cy="22" r="10" stroke="#0B0B0C" stroke-width="3"/><circle cx="22" cy="22" r="3.5" fill="#0B0B0C"/></svg>
+<div style="display: flex; flex-direction: column; gap: 2px"><h1 style="margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.03em">Pick up where you left off</h1><span style="color: #8A8A8F">Your vaults on this Mac</span></div>
+</div>
+<button style="height: 34px; padding: 0 14px; border: 1px solid #26262A; border-radius: 8px; background: none; color: #F2F2F3; font: inherit">Open folder…</button>
+<button style="height: 34px; padding: 0 16px; border: 0; border-radius: 8px; background: #A3B86C; color: #0B0B0C; font: inherit; font-weight: 600">New vault</button>
+</header>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px">
+<sc-for list="{{vaults}}" as="v" hint-placeholder-count="3">
+<button class="card" style="display: flex; flex-direction: column; padding: 0; border: 1px solid {{v.border}}; border-radius: 12px; background: #121214; color: #F2F2F3; font: inherit; text-align: left; overflow: hidden">
+<span style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; height: 150px" aria-hidden="true">
+<span style="background: {{v.c1}}"></span><span style="background: {{v.c2}}"></span><span style="background: {{v.c3}}"></span>
+</span>
+<span style="display: flex; flex-direction: column; gap: 6px; padding: 14px 16px 16px">
+<span style="font-size: 14px; font-weight: 600">{{v.name}}</span>
+<span class="mono" style="font-size: 11px; color: #8A8A8F; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{v.path}}</span>
+<span style="font-size: 12px; color: #A0A0A5">{{v.meta}}</span>
+</span>
+</button>
+</sc-for>
+</div>
+<div style="display: flex; flex-direction: column; gap: 2px">
+<div style="font-size: 11px; font-weight: 600; color: #8A8A8F; letter-spacing: 0.04em; padding: 0 0 8px">OLDER</div>
+<sc-for list="{{older}}" as="o" hint-placeholder-count="2">
+<button style="display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 12px; border: 0; border-radius: 8px; background: none; color: #F2F2F3; font: inherit; text-align: left">
+<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#8A8A8F" stroke-width="1.5" aria-hidden="true"><path d="M2 4.5h4l1.5 1.5H14v6.5H2z"/></svg>
+<span style="width: 180px; font-weight: 500">{{o.name}}</span>
+<span class="mono" style="flex: 1; font-size: 11px; color: #8A8A8F">{{o.path}}</span>
+<span style="font-size: 12px; color: #8A8A8F">{{o.when}}</span>
+</button>
+</sc-for>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1100,"height":720}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      vaults: [
+        { name: 'Film archive', path: '~/Pictures/Film archive', meta: 'Opened today', c1: '#3B342C', c2: '#5A4A3A', c3: '#2C3330', border: '#A3B86C' },
+        { name: 'Press nights', path: 'iCloud Drive/Press nights', meta: 'Opened 3 days ago', c1: '#1E2533', c2: '#3A2630', c3: '#2A2A2E', border: '#1F1F22' },
+        { name: 'Family 2026', path: '/Volumes/Photo SSD/Family 2026', meta: 'Drive not connected', c1: '#2A2A2E', c2: '#232326', c3: '#1C1C1F', border: '#1F1F22' },
+      ],
+      older: [
+        { name: 'Test vault', path: '~/Desktop/Test vault', when: 'Last month' },
+        { name: 'Scans 2024', path: '~/Pictures/Scans 2024', when: 'In May' },
+      ],
+    };
+  }
+}
+</script>
+</body>
+</html>

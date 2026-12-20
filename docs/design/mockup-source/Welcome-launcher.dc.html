@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Option C: keyboard launcher</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0B0B0C}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace}
+.kbd{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11px;color:#8A8A8F;border:1px solid #26262A;border-radius:4px;padding:1px 5px}
+</style>
+</helmet>
+<div style="width: 1100px; height: 720px; display: flex; flex-direction: column; font-family: Inter, system-ui, sans-serif; font-size: 13px; color: #F2F2F3; background: #0B0B0C; overflow: hidden">
+<div style="height: 44px; flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 0 16px" aria-hidden="true">
+<span style="width: 12px; height: 12px; border-radius: 6px; background: #2A2A2E"></span><span style="width: 12px; height: 12px; border-radius: 6px; background: #2A2A2E"></span><span style="width: 12px; height: 12px; border-radius: 6px; background: #2A2A2E"></span>
+</div>
+<main style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 28px; padding-top: 72px">
+<div style="display: flex; align-items: center; gap: 12px">
+<svg width="28" height="28" viewBox="0 0 44 44" fill="none" aria-hidden="true"><rect x="1" y="1" width="42" height="42" rx="11" fill="#A3B86C"/><circle cx="22" cy="22" r="10" stroke="#0B0B0C" stroke-width="3"/><circle cx="22" cy="22" r="3.5" fill="#0B0B0C"/></svg>
+<h1 style="margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.03em">Fixer</h1>
+</div>
+<div style="width: 560px; display: flex; flex-direction: column; border: 1px solid #26262A; border-radius: 12px; background: #121214; overflow: hidden">
+<label style="display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 16px; border-bottom: 1px solid #1F1F22">
+<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#8A8A8F" stroke-width="1.5" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg>
+<input placeholder="Open a vault…" aria-label="Search vaults" style="flex: 1; border: 0; background: none; color: #F2F2F3; font: inherit; font-size: 14px; outline: none">
+</label>
+<div style="padding: 10px 16px 4px; font-size: 11px; font-weight: 600; color: #8A8A8F; letter-spacing: 0.04em">RECENT</div>
+<div style="display: flex; flex-direction: column; padding: 0 6px">
+<sc-for list="{{vaults}}" as="v" hint-placeholder-count="4">
+<button style="display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 10px; border: 0; border-radius: 7px; background: {{v.bg}}; color: #F2F2F3; font: inherit; text-align: left">
+<span style="width: 150px; font-weight: 500">{{v.name}}</span>
+<span class="mono" style="flex: 1; min-width: 0; font-size: 11px; color: #8A8A8F; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{v.path}}</span>
+<span class="kbd">{{v.key}}</span>
+</button>
+</sc-for>
+</div>
+<div style="padding: 12px 16px 4px; font-size: 11px; font-weight: 600; color: #8A8A8F; letter-spacing: 0.04em">ACTIONS</div>
+<div style="display: flex; flex-direction: column; padding: 0 6px 6px">
+<button style="display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 10px; border: 0; border-radius: 7px; background: none; color: #F2F2F3; font: inherit; text-align: left">
+<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#A3B86C" stroke-width="1.5" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg><span style="flex: 1">Create a new vault</span><span class="kbd">⌘N</span></button>
+<button style="display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 10px; border: 0; border-radius: 7px; background: none; color: #F2F2F3; font: inherit; text-align: left">
+<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#8A8A8F" stroke-width="1.5" aria-hidden="true"><path d="M2 4.5h4l1.5 1.5H14v6.5H2z"/></svg><span style="flex: 1">Open folder as vault</span><span class="kbd">⌘O</span></button>
+</div>
+<div style="display: flex; gap: 16px; padding: 10px 16px; border-top: 1px solid #1F1F22; font-size: 11px; color: #8A8A8F">
+<span>↑↓ to move</span><span>↵ to open</span><span>⌫ to remove from list</span>
+</div>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1100,"height":720}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const v = [
+      ['Film archive', '~/Pictures/Film archive'],
+      ['Press nights', 'iCloud Drive/Press nights'],
+      ['Family 2026', '/Volumes/Photo SSD/Family 2026'],
+      ['Test vault', '~/Desktop/Test vault'],
+    ];
+    return { vaults: v.map(([name, path], i) => ({ name, path, key: '⌘' + (i + 1), bg: i === 0 ? '#1F1F22' : 'transparent' })) };
+  }
+}
+</script>
+</body>
+</html>

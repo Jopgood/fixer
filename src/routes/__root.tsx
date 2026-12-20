@@ -3,6 +3,7 @@ import { HotkeysProvider } from "@tanstack/react-hotkeys";
 import { createRootRouteWithContext, Outlet } from "@tanstack/react-router";
 
 import { Toaster } from "@/components/ui/sonner";
+import { TooltipProvider } from "@/components/ui/tooltip";
 
 export type RouterContext = { queryClient: QueryClient };
 
@@ -13,8 +14,10 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 function Root() {
   return (
     <HotkeysProvider>
-      <Outlet />
-      <Toaster position="bottom-right" />
+      <TooltipProvider>
+        <Outlet />
+        <Toaster position="bottom-right" />
+      </TooltipProvider>
     </HotkeysProvider>
   );
 }

@@ -13,6 +13,17 @@ pub fn recent_vaults(state: State<AppState>) -> Vec<String> {
 }
 
 #[tauri::command]
+pub fn forget_recent_vault(state: State<AppState>, path: String) -> Result<Vec<String>> {
+    recent_vaults::forget(state.app_dir(), &path)?;
+    Ok(recent_vaults::list(state.app_dir()))
+}
+
+#[tauri::command]
+pub fn reveal_in_finder(path: String) -> Result<()> {
+    crate::finder::reveal(&PathBuf::from(path))
+}
+
+#[tauri::command]
 pub async fn create_vault(state: State<'_, AppState>, path: String) -> Result<Vault> {
     start(&state, PathBuf::from(path), Vault::create).await
 }

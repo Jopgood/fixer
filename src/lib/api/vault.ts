@@ -25,3 +25,16 @@ export function useOpenVault() {
     },
   });
 }
+
+export function useForgetRecentVault() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (path: string) => invoke<string[]>("forget_recent_vault", { path }),
+    onSuccess: (recent) => queryClient.setQueryData(recentVaultsQueryOptions.queryKey, recent),
+  });
+}
+
+export function revealInFinder(path: string) {
+  return invoke<void>("reveal_in_finder", { path });
+}
