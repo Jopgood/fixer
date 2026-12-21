@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Milestone 6: multi-device sync plan</title>
+<meta name="claude:search" content="A build plan for keeping a photo library folder in step across several Macs through a synced folder such as iCloud Drive. It shows how file changes flow into the app's index, how sync conflict copies are merged, and five decisions with a recommended option each. Similar to a design doc or RFC.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fafaf9,#0B0B0C);--panel:light-dark(#fff,#121214);--line:light-dark(#e4e4e2,#26262A);--ink:light-dark(#111113,#F2F2F3);--mute:light-dark(#62626a,#8A8A8F);--moss:light-dark(#5f7426,#A3B86C);--mossbg:light-dark(#eef2e2,#1a1f12)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+main{max-width:980px;margin:0 auto;padding:40px 20px 80px}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;font-weight:800;margin:0 0 14px;letter-spacing:-.02em}
+h2{font-size:22px;font-weight:800;margin:56px 0 12px}
+h3{font-size:17px;margin:0 0 4px}
+p{max-width:68ch;margin:0 0 12px}
+code,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.86em}
+.lede{font-size:18px;color:var(--mute);max-width:62ch}
+.flow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:32px 0 8px;align-items:stretch}
+.step{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;position:relative}
+.step b{display:block;font-size:14px}
+.step span{font-size:13px;color:var(--mute);line-height:1.4;display:block;margin-top:4px}
+.step.key{border-color:var(--moss);background:var(--mossbg)}
+.step:not(:last-child)::after{content:"→";position:absolute;right:-12px;top:50%;transform:translateY(-50%);color:var(--moss);font-weight:700}
+@media(max-width:720px){.flow{grid-template-columns:1fr}.step:not(:last-child)::after{content:"↓";right:auto;left:20px;top:auto;bottom:-15px;transform:none}}
+ul{padding-left:20px;max-width:68ch}li{margin:4px 0}
+.dec{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px;margin:16px 0}
+.dec>p{color:var(--mute);font-size:15px}
+.opts{display:grid;gap:8px;margin-top:12px}
+.opt{display:grid;grid-template-columns:28px minmax(0,1fr);gap:8px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;font-size:15px}
+.opt.rec{border-color:var(--moss);background:var(--mossbg)}
+.opt .l{font-weight:800;color:var(--mute)}.opt.rec .l{color:var(--moss)}
+.opt em{font-style:normal;font-size:12px;font-weight:700;color:var(--moss);margin-left:6px}
+.opt small{display:block;color:var(--mute);font-size:13px;margin-top:2px}
+table{border-collapse:collapse;width:100%;font-size:14px;margin:10px 0 4px}
+td,th{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top}
+th{font-weight:700;color:var(--mute);font-size:13px}
+.note{font-size:13px;color:var(--mute)}
+.ask{background:var(--mossbg);border-left:3px solid var(--moss);padding:14px 16px;border-radius:6px;margin:20px 0;max-width:68ch}
+</style>
+</head>
+<body>
+<main>
+<h1>Milestone 6: a vault that keeps up when another Mac changes it</h1>
+<p class="lede">Fixer will notice files that iCloud Drive, Finder or a second Mac add, change or remove, and update the grid. Without asking, it will merge the sync conflict copies that appear when two Macs edit the same photo. It never deletes anything.</p>
+
+<div class="flow" aria-label="How a change on another Mac reaches the grid">
+  <div class="step"><b>Other Mac</b><span>Tags a photo; its sidecar is rewritten</span></div>
+  <div class="step"><b>Sync folder</b><span>iCloud Drive, Dropbox or a NAS copies the file here</span></div>
+  <div class="step"><b>Watcher</b><span>macOS reports the changed paths; a 1 s pause batches them</span></div>
+  <div class="step key"><b>Reconcile</b><span>Only files whose size or modified time differ are read</span></div>
+  <div class="step"><b>Grid</b><span>The index row updates and the page refreshes its cache</span></div>
+</div>
+<p class="note">Built the same way whichever options you pick below.</p>
+
+<div class="ask">Reply with a letter for each decision, or “all recommended”. Each recommended option is in green.</div>
+
+<h2>How reconciling works</h2>
+<ul>
+  <li>The index keeps each photo's size and modified time, and the same for its sidecar (schema 7). A pass reads the folder listing only, then opens just the files that changed. A big vault costs a directory walk, not a reread.</li>
+  <li><b>New photo:</b> read it and add a row. <b>Changed sidecar:</b> reindex the row. <b>Photo gone:</b> remove the row only. Its files are not touched.</li>
+  <li>Row ids stay the same. Today's <code>rebuild</code> deletes every row and adds it back, which gives each photo a new id. Selection uses ids, so syncing must not work that way. Rebuild stays as the manual reset.</li>
+  <li>Fixer's own writes record their new size and time, so the watcher sees nothing to do. Temporary <code>.fixer-tmp</code> files and dotfiles are skipped. Skipping dotfiles also covers the <code>.name.icloud</code> placeholders older macOS versions use.</li>
+  <li>Conflict copies are found by what they contain, not their names (rule 8). A conflict sidecar is one whose photo doesn't exist but whose hash matches a photo in the same folder, such as <code>DSC_4812.ARW 2.xmp</code>. A conflict roll or collection is a second file with the same id. The same checks work for iCloud's “ 2”, Dropbox's “conflicted copy” and Syncthing's <code>.sync-conflict</code>.</li>
+</ul>
+
+<h2>Decisions</h2>
+
+<div class="dec">
+  <h3>1. When Fixer looks for changes</h3>
+  <p>Changes made while Fixer was closed are caught by a pass when the vault opens. The question is what happens while it's open.</p>
+  <div class="opts">
+    <div class="opt rec"><span class="l">A</span><div>Watch the folder with <code>notify</code> (FSEvents), and also check when the vault opens<em>Recommended</em><small>Edits from another Mac show up within a few seconds. This is what the spec describes.</small></div></div>
+    <div class="opt"><span class="l">B</span><div>Check only when the vault opens and when the window comes back into focus<small>No new dependency, but a Mac left open beside another one shows stale photos.</small></div></div>
+  </div>
+</div>
+
+<div class="dec">
+  <h3>2. Sidecar conflict copies</h3>
+  <p>Two Macs edit the same photo before syncing. iCloud keeps both sidecars and names one <code>DSC_4812.ARW 2.xmp</code>.</p>
+  <div class="opts">
+    <div class="opt rec"><span class="l">A</span><div>Merge on its own, then move the copy into <code>.fixer/conflicts/</code><em>Recommended</em><small>Nothing is lost and nothing needs you. The copy is kept in case a merge is ever wrong.</small></div></div>
+    <div class="opt"><span class="l">B</span><div>Show each conflict side by side and let me choose<small>Full control, but it needs a new screen for something that rarely happens.</small></div></div>
+    <div class="opt"><span class="l">C</span><div>Merge on its own and leave the copy where it is<small>Less code, but the extra file stays next to your photos.</small></div></div>
+  </div>
+  <table>
+    <tr><th>Field</th><th>Merged as</th></tr>
+    <tr><td>Tags, collections, AI suggestions</td><td>Both kept (union)</td></tr>
+    <tr><td>Favourite</td><td>On if either has it on</td></tr>
+    <tr><td>Rating, display name, caption, shot date, camera, lens</td><td>The more recently changed file wins</td></tr>
+  </table>
+  <p class="note">The one weak spot: a tag one Mac removed comes back if the other still had it. That's a small, visible cost and needs no record of edits.</p>
+</div>
+
+<div class="dec">
+  <h3>3. Roll and collection conflict copies</h3>
+  <p>Two files in <code>.fixer/rolls</code> or <code>.fixer/collections</code> with the same id. Today both would load, and the roll or collection would appear twice.</p>
+  <div class="opts">
+    <div class="opt rec"><span class="l">A</span><div>The more recently changed file wins, and the other moves to <code>.fixer/conflicts/</code><em>Recommended</em><small>These are short records that rarely change. A collection's members live in sidecars, so none are lost.</small></div></div>
+    <div class="opt"><span class="l">B</span><div>Ask me which to keep<small>Same new screen as 2B.</small></div></div>
+  </div>
+</div>
+
+<div class="dec">
+  <h3>4. Photos this Mac hasn't downloaded yet</h3>
+  <p>Since Sonoma, iCloud keeps files it hasn't downloaded as empty placeholders. Reading one makes it download. A new Mac opening a big vault would download each photo to make its thumbnail and read its EXIF.</p>
+  <div class="opts">
+    <div class="opt rec"><span class="l">A</span><div>Read each photo as it arrives. The grid fills in one photo at a time, and the top bar shows progress<em>Recommended</em><small>This is how import already works. No photo is ever half indexed.</small></div></div>
+    <div class="opt"><span class="l">B</span><div>Show every photo straight away from its sidecar, with thumbnails and EXIF filling in later<small>The grid is complete sooner, but it takes a second pass and a “not ready yet” state in every view.</small></div></div>
+  </div>
+</div>
+
+<div class="dec">
+  <h3>5. What you see when a sync happens</h3>
+  <div class="opts">
+    <div class="opt rec"><span class="l">A</span><div>The grid updates quietly. The top bar appears for more than 20 files, and a toast appears after a merge: “Merged changes from another Mac into 2 photos”<em>Recommended</em><small>You're told only when Fixer decided something for you.</small></div></div>
+    <div class="opt"><span class="l">B</span><div>Completely silent<small>The least to see, but a merge happens without you knowing.</small></div></div>
+    <div class="opt"><span class="l">C</span><div>A Sync panel that lists every change and merge<small>The most to build. Keep it for later.</small></div></div>
+  </div>
+</div>
+
+<h2>What gets built</h2>
+<ul>
+  <li><b>Rust:</b>
+    <ul>
+      <li><code>library/sync.rs</code>: reconcile and merge.</li>
+      <li><code>vault/conflict.rs</code>: finds conflict copies.</li>
+      <li>File stamps added to the index (schema 7).</li>
+      <li>A watcher started with the vault, running on <code>on_library</code> threads.</li>
+      <li>A <code>library-changed</code> event.</li>
+    </ul>
+  </li>
+  <li><b>Front end:</b>
+    <ul>
+      <li>One hook listens for <code>library-changed</code> and refreshes photos, rolls and collections.</li>
+      <li>The top bar and the merge toast use what's already there.</li>
+      <li>A “Check vault for changes” command in ⌘K.</li>
+    </ul>
+  </li>
+  <li><b>Tests:</b> two libraries with separate index folders open one vault folder, standing in for two Macs. They cover:
+    <ul>
+      <li>An edit on one Mac shows up on the other.</li>
+      <li>A conflict copy merges, and the original copy is kept.</li>
+      <li>A removed photo drops its row.</li>
+      <li>Ids stay the same.</li>
+      <li>Fixer's own writes do nothing.</li>
+    </ul>
+    After that, a real test with the vault in iCloud Drive on two Macs.
+  </li>
+</ul>
+
+<h2>Left out</h2>
+<ul>
+  <li>Conflict copies of <code>kit.json</code> and <code>vault.json</code>: left where they are, unread. These are single files that rarely change. I'll add handling if one ever turns up.</li>
+  <li>Showing iCloud's own upload and download status, and duplicates (skipped in milestone 5).</li>
+  <li>Moving or renaming photo folders from Finder: these look like one photo removed and another added. Tags survive in the sidecar that moves with the photo.</li>
+</ul>
+</main>
+</body>
+</html>

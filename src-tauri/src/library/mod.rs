@@ -4,15 +4,16 @@
 
 mod edits;
 mod import;
-mod rebuild;
 mod rolls;
 mod smart;
 mod suggest;
+mod sync;
 
 pub use edits::FrameOverrides;
 pub use import::ImportReport;
 pub use rolls::RollWithCount;
 pub use suggest::{SuggestEstimate, SuggestReport, suggest};
+pub use sync::SyncReport;
 
 use crate::ai;
 use crate::error::Result;
@@ -21,8 +22,9 @@ use crate::media;
 use crate::vault::collection::{self, Collection};
 use crate::vault::kit::{self, Kit};
 use crate::vault::sidecar::{self, Sidecar};
-use crate::vault::{Vault, relative_path, roll};
+use crate::vault::{self, Vault, relative_path, roll};
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 pub struct Library {
     vault: Vault,
@@ -30,18 +32,23 @@ pub struct Library {
     cache: Cache,
     /// This vault's folder on this Mac, outside the vault: index, cache, AI settings.
     dir: PathBuf,
+    /// Held by a sync or an import, so one never reads files the other is halfway through.
+    busy: Mutex<()>,
+    /// Held while a sidecar is read, changed and written, so two changes can't interleave.
+    editing: Mutex<()>,
 }
 
 impl Library {
-    /// Open `vault` with its index in `dir`, rebuilding the index first if it's new.
+    /// Open `vault` with its index in `dir`. The index catches up at the next `sync`.
     pub fn open(vault: Vault, dir: &Path) -> Result<Library> {
-        let library =
-            Library { index: Index::open(dir)?, cache: Cache::new(dir), dir: dir.to_path_buf(), vault };
-        if library.index.is_new() {
-            // ponytail: a big vault takes a while here; report progress if that's ever felt.
-            library.rebuild()?;
-        }
-        Ok(library)
+        Ok(Library {
+            index: Index::open(dir)?,
+            cache: Cache::new(dir),
+            dir: dir.to_path_buf(),
+            vault,
+            busy: Mutex::default(),
+            editing: Mutex::default(),
+        })
     }
 
     pub fn vault(&self) -> &Vault {
@@ -94,6 +101,7 @@ impl Library {
 
     /// Read one photo's sidecar, change it, write it back, then reindex the photo.
     fn update_sidecar(&self, photo: &Path, change: impl FnOnce(&mut Sidecar)) -> Result<Sidecar> {
+        let _editing = self.editing.lock().unwrap_or_else(PoisonError::into_inner);
         let mut sidecar = sidecar::read_or_new(photo)?;
         change(&mut sidecar);
         sidecar::write(photo, &sidecar)?;
@@ -103,15 +111,34 @@ impl Library {
 
     /// Bring one photo's index row up to date with its sidecar, file and roll.
     fn reindex(&self, photo: &Path) -> Result<()> {
+        // Stamped before reading, so a change made during the read is caught next time.
+        let files = self.files_stamp(photo);
+        let path = relative_path(&self.vault.path, photo);
         let sidecar = sidecar::read_or_new(photo)?;
+        self.cache.ensure_thumb(photo, &sidecar.hash);
+        let stamp = format!("{files} {}", roll::stamp(&self.vault.path, &sidecar.roll_id));
         let roll = roll::load(&self.vault.path, &sidecar.roll_id)?;
-        let info = media::read(photo).unwrap_or_default();
-        self.index.upsert(&IndexRow::new(
-            relative_path(&self.vault.path, photo),
-            sidecar,
-            info,
-            roll.as_ref(),
-        ))
+        // Reading a file iCloud has offloaded downloads all of it, so an unchanged photo's
+        // details come from the index.
+        let info = match self.index.indexed(&path)? {
+            Some((old, info)) if old.split(' ').next() == files.split(' ').next() => info,
+            _ => media::read(photo).unwrap_or_default(),
+        };
+        self.index.upsert(&IndexRow::new(path, sidecar, info, roll.as_ref(), stamp))
+    }
+
+    /// What a photo's index row is read from: the photo, its sidecar and its roll. When the
+    /// stamp differs from the one in the index, the row is out of date.
+    fn stamp(&self, photo: &Path, roll_id: &str) -> String {
+        format!("{} {}", self.files_stamp(photo), roll::stamp(&self.vault.path, roll_id))
+    }
+
+    fn files_stamp(&self, photo: &Path) -> String {
+        format!("{} {}", vault::stamp(photo), vault::stamp(&sidecar::path_for(photo)))
+    }
+
+    fn lock(&self) -> MutexGuard<'_, ()> {
+        self.busy.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
@@ -137,7 +164,9 @@ pub(crate) mod test_support {
         let vault = library.vault().clone();
         drop(library);
         fs::remove_dir_all(tmp.path().join("index")).unwrap();
-        Library::open(vault, &tmp.path().join("index")).unwrap()
+        let library = Library::open(vault, &tmp.path().join("index")).unwrap();
+        library.sync(|_, _| {}).unwrap();
+        library
     }
 
     /// A copy of a fixture folder, so a test can change it.

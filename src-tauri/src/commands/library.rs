@@ -1,7 +1,7 @@
 use super::on_library;
 use crate::error::Result;
 use crate::index::Asset;
-use crate::library::ImportReport;
+use crate::library::{ImportReport, SyncReport};
 use crate::state::AppState;
 use serde::Serialize;
 use std::path::Path;
@@ -38,6 +38,11 @@ pub async fn import_folder<R: Runtime>(
 #[tauri::command]
 pub async fn rebuild_index(state: State<'_, AppState>) -> Result<usize> {
     on_library(&state, |library| library.rebuild()).await
+}
+
+#[tauri::command]
+pub async fn sync_vault<R: Runtime>(app: AppHandle<R>, state: State<'_, AppState>) -> Result<SyncReport> {
+    on_library(&state, move |library| crate::watch::sync(&app, library, true)).await
 }
 
 #[tauri::command]

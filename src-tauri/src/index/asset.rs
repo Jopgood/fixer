@@ -16,12 +16,13 @@ pub struct IndexRow {
     pub info: Info,
     pub shot_date: Option<String>,
     pub date_source: DateSource,
+    pub stamp: String,
 }
 
 impl IndexRow {
-    pub fn new(path: String, sidecar: Sidecar, info: Info, roll: Option<&Roll>) -> IndexRow {
+    pub fn new(path: String, sidecar: Sidecar, info: Info, roll: Option<&Roll>, stamp: String) -> IndexRow {
         let (shot_date, date_source) = dates::shot_date(&sidecar, roll, info.captured_at.as_deref());
-        IndexRow { path, sidecar, info, shot_date, date_source }
+        IndexRow { path, sidecar, info, shot_date, date_source, stamp }
     }
 }
 

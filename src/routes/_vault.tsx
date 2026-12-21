@@ -9,6 +9,7 @@ import { PresentMode } from "@/components/present/present-mode";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { useEmbedPhotosInBackground } from "@/hooks/use-embed-photos-in-background";
 import { useResetOnNavigate } from "@/hooks/use-reset-on-navigate";
+import { useVaultSync } from "@/hooks/use-vault-sync";
 import { useVaultHotkeys } from "@/hooks/use-vault-hotkeys";
 import { assetsQueryOptions } from "@/lib/api/assets";
 import { collectionsQueryOptions } from "@/lib/api/collections";
@@ -36,6 +37,7 @@ function VaultLayout() {
   useVaultHotkeys();
   useResetOnNavigate();
   useEmbedPhotosInBackground();
+  useVaultSync();
 
   return (
     <SidebarProvider

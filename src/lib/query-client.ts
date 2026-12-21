@@ -10,9 +10,8 @@ function describe(error: unknown) {
  * One place for errors: any failed read or write shows as a toast, so no
  * component has to catch and report its own.
  *
- * Data never goes stale on its own: the index only changes through this app's
- * own commands, and each one updates or invalidates what it touched. That
- * changes once the vault is watched for outside edits (milestone 6).
+ * Data never goes stale on its own: each of the app's commands updates or
+ * invalidates what it touched, and `useVaultSync` reloads after outside edits.
  */
 export const queryClient = new QueryClient({
   queryCache: new QueryCache({

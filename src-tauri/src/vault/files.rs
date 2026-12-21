@@ -45,7 +45,7 @@ pub fn read_json_dir<T: DeserializeOwned>(dir: &Path) -> Result<Vec<T>> {
     let mut records = Vec::new();
     for entry in entries {
         let path = entry?.path();
-        if path.extension().is_none_or(|ext| ext != "json") {
+        if !is_record(&path) {
             continue;
         }
         match read_json(&path) {
@@ -55,6 +55,15 @@ pub fn read_json_dir<T: DeserializeOwned>(dir: &Path) -> Result<Vec<T>> {
         }
     }
     Ok(records)
+}
+
+/// `<id>.json`. Any other name in a records folder is a sync service's conflict copy.
+pub fn is_record(path: &Path) -> bool {
+    path.extension().is_some_and(|ext| ext == "json")
+        && path
+            .file_stem()
+            .and_then(|stem| stem.to_str())
+            .is_some_and(|stem| uuid::Uuid::parse_str(stem).is_ok())
 }
 
 pub fn new_id() -> String {
@@ -83,9 +92,11 @@ mod tests {
     #[test]
     fn a_broken_record_is_skipped() {
         let dir = tempfile::tempdir().unwrap();
-        write_json(&dir.path().join("a.json"), &1).unwrap();
-        fs::write(dir.path().join("b.json"), "{ not json").unwrap();
-        fs::write(dir.path().join("c.txt"), "2").unwrap();
+        let name = |ext: &str| dir.path().join(format!("{}.{ext}", new_id()));
+        write_json(&name("json"), &1).unwrap();
+        fs::write(name("json"), "{ not json").unwrap();
+        fs::write(name("txt"), "2").unwrap();
+        write_json(&dir.path().join("copy 2.json"), &3).unwrap();
         assert_eq!(read_json_dir::<u32>(dir.path()).unwrap(), vec![1]);
         assert!(read_json_dir::<u32>(&dir.path().join("missing")).unwrap().is_empty());
     }

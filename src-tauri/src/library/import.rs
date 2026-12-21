@@ -38,6 +38,7 @@ struct NewPhoto {
 impl Library {
     /// Import `source`. `progress(done, total)` counts each photo twice: hashed, then copied.
     pub fn import(&self, source: &Path, progress: impl Fn(usize, usize)) -> Result<ImportReport> {
+        let _busy = self.lock();
         let vault = self.vault.path.canonicalize()?;
         let source = source.canonicalize()?;
         if source.starts_with(&vault) || vault.starts_with(&source) {
@@ -127,7 +128,8 @@ impl Library {
         };
         sidecar::write(&dest, &sidecar)?;
         self.cache.ensure_thumb(&dest, &sidecar.hash);
-        self.index.upsert(&IndexRow::new(relative_path(vault, &dest), sidecar, photo.info, None))
+        let stamp = self.stamp(&dest, "");
+        self.index.upsert(&IndexRow::new(relative_path(vault, &dest), sidecar, photo.info, None, stamp))
     }
 }
 

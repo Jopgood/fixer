@@ -241,6 +241,7 @@ fn every_command_answers_the_page() {
 
     // The index can be thrown away and rebuilt from the vault.
     assert_eq!(page.ok("rebuild_index", json!({})), 3);
+    assert_eq!(page.ok("sync_vault", json!({})), json!({ "changed": 0, "merged": 0 }));
     let rebuilt = page.ok("list_assets", json!({}));
     let rebuilt =
         rebuilt.as_array().unwrap().iter().find(|a| a["originalFilename"] == edited["originalFilename"]);

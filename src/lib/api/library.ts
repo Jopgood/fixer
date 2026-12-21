@@ -47,6 +47,17 @@ export function useRebuildIndex() {
   });
 }
 
+/** What a sync found (mirrors `SyncReport` in Rust). */
+export type SyncReport = { changed: number; merged: number };
+
+/** Bring the index up to date with the vault. Not library work: it runs alongside, quietly. */
+export function useSyncVault() {
+  return useMutation({
+    mutationKey: ["sync"],
+    mutationFn: () => invoke<SyncReport>("sync_vault"),
+  });
+}
+
 export function useMakeRoll() {
   const queryClient = useQueryClient();
 

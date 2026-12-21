@@ -4,8 +4,8 @@ use crate::recent_vaults;
 use crate::state::AppState;
 use crate::vault::Vault;
 use std::path::PathBuf;
-use tauri::State;
 use tauri::async_runtime::spawn_blocking;
+use tauri::{AppHandle, Runtime, State};
 
 #[tauri::command]
 pub fn recent_vaults(state: State<AppState>) -> Vec<String> {
@@ -24,17 +24,26 @@ pub fn reveal_in_finder(path: String) -> Result<()> {
 }
 
 #[tauri::command]
-pub async fn create_vault(state: State<'_, AppState>, path: String) -> Result<Vault> {
-    start(&state, PathBuf::from(path), Vault::create).await
+pub async fn create_vault<R: Runtime>(
+    app: AppHandle<R>,
+    state: State<'_, AppState>,
+    path: String,
+) -> Result<Vault> {
+    start(&app, &state, PathBuf::from(path), Vault::create).await
 }
 
 #[tauri::command]
-pub async fn open_vault(state: State<'_, AppState>, path: String) -> Result<Vault> {
-    start(&state, PathBuf::from(path), Vault::open).await
+pub async fn open_vault<R: Runtime>(
+    app: AppHandle<R>,
+    state: State<'_, AppState>,
+    path: String,
+) -> Result<Vault> {
+    start(&app, &state, PathBuf::from(path), Vault::open).await
 }
 
-/// Open the library (building its index the first time on this Mac) and make it current.
-async fn start(
+/// Open the library and make it current. The page syncs it once it's showing.
+async fn start<R: Runtime>(
+    app: &AppHandle<R>,
     state: &AppState,
     path: PathBuf,
     make: fn(&std::path::Path) -> Result<Vault>,
@@ -48,6 +57,7 @@ async fn start(
     })
     .await??;
     let vault = library.vault().clone();
-    state.set_library(library);
+    let library = std::sync::Arc::new(library);
+    state.set_library(library.clone(), crate::watch::start(app, &library));
     Ok(vault)
 }

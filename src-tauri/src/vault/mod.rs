@@ -2,6 +2,7 @@
 //! it is the source of truth: photos, their XMP sidecars, and the records in `.fixer/`.
 
 pub mod collection;
+pub mod conflict;
 pub mod edit;
 pub mod files;
 pub mod kit;
@@ -13,6 +14,7 @@ use crate::error::{Error, Result};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Component, Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Fixer's own folder inside the vault: vault settings and records.
 pub const FIXER_DIR: &str = ".fixer";
@@ -77,6 +79,21 @@ pub fn relative_path(root: &Path, file: &Path) -> String {
     file.strip_prefix(root).unwrap_or(file).to_string_lossy().into_owned()
 }
 
+/// Size and modified time, which change whenever the file does; "-" if it's missing.
+pub fn stamp(path: &Path) -> String {
+    match fs::metadata(path) {
+        Ok(meta) => {
+            let time = meta.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok());
+            format!("{}:{}", meta.len(), time.map_or(0, |t| t.as_nanos()))
+        }
+        Err(_) => "-".into(),
+    }
+}
+
+pub fn modified(path: &Path) -> Option<SystemTime> {
+    fs::metadata(path).and_then(|meta| meta.modified()).ok()
+}
+
 /// Every non-hidden file under `root`, sorted. Hidden entries (`.fixer`, `.DS_Store`,
 /// Fixer's temp files) are skipped; symlinks are not followed.
 pub fn walk(root: &Path) -> Result<Vec<PathBuf>> {
@@ -85,6 +102,8 @@ pub fn walk(root: &Path) -> Result<Vec<PathBuf>> {
     while let Some(dir) = dirs.pop() {
         for entry in fs::read_dir(&dir)? {
             let entry = entry?;
+            // Safe because macOS 14 (the minimum) keeps offloaded iCloud files under their
+            // own names; older versions hid them as `.name.icloud`.
             if entry.file_name().to_string_lossy().starts_with('.') {
                 continue;
             }

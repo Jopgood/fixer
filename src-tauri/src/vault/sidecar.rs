@@ -89,6 +89,46 @@ pub fn read_or_new(photo: &Path) -> Result<Sidecar> {
     }
 }
 
+impl Sidecar {
+    /// Fold in a conflict copy of this sidecar. Lists are joined and a favourite from either
+    /// is kept; single values, and a suggestion's status, come from the file changed last.
+    /// ponytail: a tag one Mac removed comes back if the other still had it; needs an edit
+    /// log to fix.
+    pub fn merge(&mut self, theirs: Sidecar, theirs_newer: bool) {
+        let join = |ours: &mut Vec<String>, theirs: Vec<String>| {
+            for item in theirs {
+                if !ours.contains(&item) {
+                    ours.push(item);
+                }
+            }
+        };
+        join(&mut self.tags, theirs.tags);
+        join(&mut self.collections, theirs.collections);
+        for suggestion in theirs.suggestions {
+            match self
+                .suggestions
+                .iter_mut()
+                .find(|s| s.kind == suggestion.kind && s.value == suggestion.value)
+            {
+                Some(ours) if theirs_newer => *ours = suggestion,
+                Some(_) => {}
+                None => self.suggestions.push(suggestion),
+            }
+        }
+        self.favorite |= theirs.favorite;
+        if theirs_newer {
+            self.roll_id = theirs.roll_id;
+            self.frame_number = theirs.frame_number;
+            self.shot_date = theirs.shot_date;
+            self.camera = theirs.camera;
+            self.lens = theirs.lens;
+            self.rating = theirs.rating;
+            self.title = theirs.title;
+            self.caption = theirs.caption;
+        }
+    }
+}
+
 /// Write `sidecar` into the photo's XMP file, keeping every field Fixer doesn't own.
 pub fn write(photo: &Path, sidecar: &Sidecar) -> Result<()> {
     let path = path_for(photo);
@@ -236,6 +276,33 @@ fn write_suggestions(meta: &mut XmpMeta, list: &[Suggestion]) -> Result<()> {
 mod tests {
     use super::*;
     use crate::vault::suggestion::{Status, SuggestionKind};
+
+    #[test]
+    fn merging_a_conflict_copy() {
+        let tag = |value: &str, status| Suggestion { value: value.into(), status, ..Default::default() };
+        let mut ours = Sidecar {
+            tags: vec!["Night".into()],
+            rating: 2,
+            suggestions: vec![tag("Stage", Status::Suggested)],
+            ..Default::default()
+        };
+        let theirs = Sidecar {
+            tags: vec!["Night".into(), "Crowd".into()],
+            favorite: true,
+            rating: 5,
+            suggestions: vec![tag("Stage", Status::Accepted), tag("Lights", Status::Suggested)],
+            ..Default::default()
+        };
+        let mut older = ours.clone();
+        older.merge(theirs.clone(), false);
+        assert_eq!((older.rating, older.suggestions[0].status.clone()), (2, Status::Suggested));
+
+        ours.merge(theirs, true);
+        assert_eq!(ours.tags, ["Night", "Crowd"]);
+        assert!(ours.favorite);
+        assert_eq!(ours.rating, 5);
+        assert_eq!(ours.suggestions, [tag("Stage", Status::Accepted), tag("Lights", Status::Suggested)]);
+    }
 
     #[test]
     fn round_trip_and_keeps_foreign_fields() {

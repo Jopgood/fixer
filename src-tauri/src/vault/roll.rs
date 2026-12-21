@@ -54,6 +54,10 @@ pub fn load(vault: &Path, id: &str) -> Result<Option<Roll>> {
     }
 }
 
+pub fn stamp(vault: &Path, id: &str) -> String {
+    files::record_path(&dir(vault), id).map_or_else(|| "-".into(), |path| super::stamp(&path))
+}
+
 pub fn load_all(vault: &Path) -> Result<HashMap<String, Roll>> {
     Ok(files::read_json_dir::<Roll>(&dir(vault))?.into_iter().map(|roll| (roll.id.clone(), roll)).collect())
 }

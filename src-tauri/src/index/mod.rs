@@ -8,13 +8,14 @@ pub use asset::{Asset, IndexRow};
 pub use cache::Cache;
 
 use crate::error::Result;
+use crate::media::Info;
 use rusqlite::{Connection, OptionalExtension, Row, named_params};
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 /// Bump when the table changes: an older index is dropped and rebuilt from the vault.
-const SCHEMA_VERSION: i32 = 6;
+const SCHEMA_VERSION: i32 = 7;
 
 const SCHEMA: &str = "
     DROP TABLE IF EXISTS assets;
@@ -34,7 +35,9 @@ const SCHEMA: &str = "
       -- ponytail: newline-joined, filtered in the UI; a tags table when search needs SQL
       tags TEXT NOT NULL DEFAULT '', collections TEXT NOT NULL DEFAULT '',
       -- ponytail: waiting suggestions as JSON; a table if the queue needs SQL
-      caption TEXT, suggestions TEXT NOT NULL DEFAULT '[]');
+      caption TEXT, suggestions TEXT NOT NULL DEFAULT '[]',
+      -- `vault::stamp` when the row was last read; a different one means read it again
+      stamp TEXT NOT NULL DEFAULT '');
     CREATE INDEX assets_hash ON assets(hash);
     CREATE INDEX assets_roll ON assets(roll_id);
     -- Smart search's image vectors, by content hash so a rebuild keeps them.
@@ -46,11 +49,11 @@ const UPSERT: &str = "
     INSERT INTO assets (path, hash, original_filename, imported_at, favorite, width, height,
                         captured_at, camera, lens, roll_id, frame_no, shot_date, date_source,
                         set_shot_date, set_camera, set_lens, rating, title, tags, collections,
-                        caption, suggestions)
+                        caption, suggestions, stamp)
     VALUES (:path, :hash, :original_filename, :imported_at, :favorite, :width, :height,
             :captured_at, :camera, :lens, :roll_id, :frame_no, :shot_date, :date_source,
             :set_shot_date, :set_camera, :set_lens, :rating, :title, :tags, :collections,
-            :caption, :suggestions)
+            :caption, :suggestions, :stamp)
     ON CONFLICT(path) DO UPDATE SET
       hash = excluded.hash, original_filename = excluded.original_filename,
       imported_at = excluded.imported_at, favorite = excluded.favorite,
@@ -60,12 +63,10 @@ const UPSERT: &str = "
       date_source = excluded.date_source, set_shot_date = excluded.set_shot_date,
       set_camera = excluded.set_camera, set_lens = excluded.set_lens, rating = excluded.rating,
       title = excluded.title, tags = excluded.tags, collections = excluded.collections,
-      caption = excluded.caption, suggestions = excluded.suggestions";
+      caption = excluded.caption, suggestions = excluded.suggestions, stamp = excluded.stamp";
 
 pub struct Index {
     conn: Mutex<Connection>,
-    /// The index was just made, or its schema was out of date: it's empty until rebuilt.
-    created: bool,
 }
 
 impl Index {
@@ -74,32 +75,66 @@ impl Index {
         let conn = Connection::open(dir.join("index.sqlite"))?;
         conn.execute_batch("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;")?;
         let version: i32 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
-        let created = version != SCHEMA_VERSION;
-        if created {
+        if version != SCHEMA_VERSION {
             conn.execute_batch(SCHEMA)?;
             conn.pragma_update(None, "user_version", SCHEMA_VERSION)?;
         }
-        Ok(Index { conn: Mutex::new(conn), created })
-    }
-
-    pub fn is_new(&self) -> bool {
-        self.created
+        Ok(Index { conn: Mutex::new(conn) })
     }
 
     pub fn upsert(&self, row: &IndexRow) -> Result<()> {
         upsert(&self.conn(), row)
     }
 
-    /// Replace everything in one transaction, so a failed rebuild leaves the old index.
-    pub fn replace_all(&self, rows: &[IndexRow]) -> Result<()> {
-        let mut conn = self.conn();
-        let tx = conn.transaction()?;
-        tx.execute("DELETE FROM assets", [])?;
-        for row in rows {
-            upsert(&tx, row)?;
-        }
-        tx.commit()?;
+    /// Each photo's path, and the stamp and roll it was indexed with.
+    pub fn stamps(&self) -> Result<HashMap<String, (String, String)>> {
+        let conn = self.conn();
+        let mut stmt = conn.prepare("SELECT path, stamp, COALESCE(roll_id, '') FROM assets")?;
+        let stamps = stmt
+            .query_map([], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?))))?
+            .collect::<rusqlite::Result<_>>()?;
+        Ok(stamps)
+    }
+
+    /// Every photo is read again at the next sync.
+    pub fn forget_stamps(&self) -> Result<()> {
+        self.conn().execute("UPDATE assets SET stamp = ''", [])?;
         Ok(())
+    }
+
+    pub fn remove(&self, paths: &[String]) -> Result<()> {
+        let conn = self.conn();
+        let mut stmt = conn.prepare_cached("DELETE FROM assets WHERE path = ?1")?;
+        for path in paths {
+            stmt.execute([path])?;
+        }
+        Ok(())
+    }
+
+    /// The stamp and file details a photo was last indexed with.
+    pub fn indexed(&self, path: &str) -> Result<Option<(String, Info)>> {
+        let sql = "SELECT stamp, width, height, captured_at, camera, lens FROM assets WHERE path = ?1";
+        let found = self
+            .conn()
+            .query_row(sql, [path], |r| {
+                let info = Info {
+                    width: r.get(1)?,
+                    height: r.get(2)?,
+                    captured_at: r.get(3)?,
+                    camera: r.get(4)?,
+                    lens: r.get(5)?,
+                };
+                Ok((r.get(0)?, info))
+            })
+            .optional()?;
+        Ok(found)
+    }
+
+    pub fn paths_with_hash(&self, hash: &str) -> Result<Vec<String>> {
+        let conn = self.conn();
+        let mut stmt = conn.prepare("SELECT path FROM assets WHERE hash = ?1")?;
+        let paths = stmt.query_map([hash], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+        Ok(paths)
     }
 
     pub fn has_hash(&self, hash: &str) -> Result<bool> {
@@ -220,6 +255,7 @@ fn upsert(conn: &Connection, row: &IndexRow) -> Result<()> {
             ":collections": sidecar.collections.join("\n"),
             ":caption": non_empty(&sidecar.caption),
             ":suggestions": serde_json::to_string(&pending)?,
+            ":stamp": row.stamp,
         },
     )?;
     Ok(())
@@ -268,14 +304,13 @@ mod tests {
     use crate::vault::sidecar::Sidecar;
 
     fn row(path: &str, sidecar: Sidecar) -> IndexRow {
-        IndexRow::new(path.into(), sidecar, Info::default(), None)
+        IndexRow::new(path.into(), sidecar, Info::default(), None, path.into())
     }
 
     #[test]
     fn upserts_by_path_and_lists_in_shot_order() {
         let dir = tempfile::tempdir().unwrap();
         let index = Index::open(dir.path()).unwrap();
-        assert!(index.is_new());
         let later = Sidecar { hash: "blake3:aa".into(), shot_date: "2026-09".into(), ..Default::default() };
         let earlier = Sidecar { hash: "blake3:bb".into(), shot_date: "2026-08".into(), ..Default::default() };
         index.upsert(&row("b.jpg", later)).unwrap();
@@ -295,7 +330,14 @@ mod tests {
         assert_eq!(index.embeddings().unwrap(), [(assets[1].id, vec![0.5, -1.0])]);
         assert_eq!(index.unembedded().unwrap(), [(assets[0].id, "a.jpg".into(), "blake3:bb".into())]);
 
+        index.remove(&["b.jpg".into()]).unwrap();
+        index.forget_stamps().unwrap();
         drop(index);
-        assert!(!Index::open(dir.path()).unwrap().is_new(), "an up-to-date index is kept");
+        let stamps = Index::open(dir.path()).unwrap().stamps().unwrap();
+        assert_eq!(
+            stamps,
+            HashMap::from([("a.jpg".into(), (String::new(), String::new()))]),
+            "an up-to-date index is kept"
+        );
     }
 }

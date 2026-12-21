@@ -23,6 +23,7 @@ mod search;
 mod state;
 mod tags;
 mod vault;
+mod watch;
 
 use state::AppState;
 use tauri::{Manager, Runtime};
@@ -53,6 +54,7 @@ fn handler<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + Sync
         commands::library::list_assets,
         commands::library::import_folder,
         commands::library::rebuild_index,
+        commands::library::sync_vault,
         commands::library::preview,
         commands::library::full_preview,
         commands::edits::edit_assets,

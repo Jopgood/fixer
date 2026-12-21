@@ -4,6 +4,7 @@
 use crate::error::{Error, Result};
 use crate::library::Library;
 use crate::search::{self, Clip};
+use crate::watch::Watcher;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex, PoisonError, RwLock};
@@ -12,6 +13,7 @@ pub struct AppState {
     /// `~/Library/Application Support/Fixer`: app settings, plus one folder per vault.
     app_dir: PathBuf,
     library: RwLock<Option<Arc<Library>>>,
+    watcher: Mutex<Option<Watcher>>,
     pub cancel_suggest: Arc<AtomicBool>,
     clip: Mutex<Option<Arc<Clip>>>,
     /// Smart search is taking in photos; a second run waits its turn by not starting.
@@ -25,6 +27,7 @@ impl AppState {
         AppState {
             app_dir,
             library: RwLock::default(),
+            watcher: Mutex::default(),
             cancel_suggest: Arc::default(),
             clip: Mutex::default(),
             embedding: Arc::default(),
@@ -42,8 +45,10 @@ impl AppState {
         self.library.read().unwrap_or_else(PoisonError::into_inner).clone().ok_or(Error::NoVault)
     }
 
-    pub fn set_library(&self, library: Library) {
-        *self.library.write().unwrap_or_else(PoisonError::into_inner) = Some(Arc::new(library));
+    /// Make `library` current, watched by `watcher`, which stops watching the last one.
+    pub fn set_library(&self, library: Arc<Library>, watcher: Option<Watcher>) {
+        *self.library.write().unwrap_or_else(PoisonError::into_inner) = Some(library);
+        *self.watcher.lock().unwrap_or_else(PoisonError::into_inner) = watcher;
     }
 
     /// Smart search's model, loaded the first time it's needed.

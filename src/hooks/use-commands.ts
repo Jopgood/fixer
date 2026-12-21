@@ -11,6 +11,7 @@ import { useEditTargets } from "@/hooks/use-edit-targets";
 import { useImportPhotos } from "@/hooks/use-import-photos";
 import { useKeyCommands } from "@/hooks/use-key-commands";
 import { useNewCollection } from "@/hooks/use-new-collection";
+import { useCheckVault } from "@/hooks/use-check-vault";
 import { useRebuild } from "@/hooks/use-rebuild";
 import { useSelectionActions } from "@/hooks/use-selection-actions";
 import { useSuggestFlow } from "@/hooks/use-suggest-flow";
@@ -33,6 +34,7 @@ export function useCommands(): CommandGroup[] {
   const newCollection = useNewCollection();
   const importPhotos = useImportPhotos();
   const rebuild = useRebuild();
+  const checkVault = useCheckVault();
   const closeVault = useCloseVault();
 
   const selection: Command[] = focused
@@ -71,6 +73,7 @@ export function useCommands(): CommandGroup[] {
   const library: Command[] = [
     { label: "Import folder…", run: () => void importPhotos() },
     { label: "New collection", run: () => void newCollection() },
+    { label: "Check vault for changes", run: () => void checkVault() },
     { label: "Rebuild index", shortcut: SHORTCUTS.rebuildIndex, run: () => void rebuild() },
     { label: "Close vault", run: () => void closeVault() },
   ];
