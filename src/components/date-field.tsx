@@ -35,7 +35,8 @@ export function DateField({
 }: {
   label: string;
   value: string;
-  onSave: (date: string) => void;
+  /** Rejects if the date wasn't saved. */
+  onSave: (date: string) => Promise<unknown>;
   hint?: ReactNode;
   placeholder?: string;
   allowTime?: boolean;
@@ -47,57 +48,79 @@ export function DateField({
   near?: string;
 }) {
   const [saved, setSaved] = useState(value);
-  /** What's being typed; null while the field isn't being edited. */
+  const [open, setOpen] = useState(false);
+  /** What's been typed or picked; null until something is, so a change from elsewhere still shows. */
   const [draft, setDraft] = useState<string | null>(null);
   const [refused, setRefused] = useState<{ text: string; error: string } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+  const latestValue = useRef(value);
   const leaving = useRef(false);
+  const tabbing = useRef(false);
 
   // A save elsewhere replaces what's shown.
   useEffect(() => {
+    latestValue.current = value;
     setSaved(value);
     setRefused(null);
   }, [value]);
 
-  const open = draft !== null;
   const shown = refused?.text ?? formatDateTime(saved);
   const reading = readDate(draft ?? shown, { allowTime, near: saved || near });
 
-  const finish = (text: string) => {
+  const close = () => {
+    setOpen(false);
     setDraft(null);
-    if (text === shown) return;
+  };
+
+  const finish = (text: string | null) => {
+    close();
+    if (text === null || text === shown) return;
     const typed = readDate(text, { allowTime, near: saved || near });
     if (typed.date === null) {
       setRefused({ text, error: typed.error });
       return;
     }
+    const { date } = typed;
     setRefused(null);
-    setSaved(typed.date);
-    if (typed.date !== value) onSave(typed.date);
+    if (date === saved) return;
+    setSaved(date);
+    onSave(date).catch(() => setSaved((current) => (current === date ? latestValue.current : current)));
   };
 
-  /** Give up focus, saving `text`, or nothing when it's null. */
-  const leave = (text: string | null) => {
-    if (text !== null) finish(text);
-    else {
-      setDraft(null);
-      setRefused(null);
-    }
+  const cancel = () => {
+    close();
+    setRefused(null);
+  };
+
+  /** Give up focus after `finish` or `cancel`, without the blur saving again. */
+  const leave = () => {
     leaving.current = true;
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     leaving.current = false;
   };
 
   // The picker is still on screen while it fades out; a click then changes nothing.
-  const edit = (text: string) => setDraft((current) => (current === null ? null : text));
+  const edit = (text: string) => {
+    if (open) setDraft(text);
+  };
+
+  const pick = (date: string) => {
+    // Without a day the time box goes away, and focus would go with it.
+    if (date.length < 10 && contentRef.current?.contains(document.activeElement)) inputRef.current?.focus();
+    edit(formatDateTime(date));
+  };
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === "Enter") {
       e.preventDefault();
-      leave(draft);
+      finish(draft);
+      leave();
     }
-    if (e.key === "Escape") leave(null);
+    if (e.key === "Escape") {
+      cancel();
+      leave();
+    }
   };
 
   const problem = open ? null : refused ? `${refused.error}. Not saved.` : null;
@@ -119,13 +142,12 @@ export function DateField({
               className={cn(INLINE_CONTROL, "pr-7 text-ellipsis")}
               onMouseDown={focusWithoutCaret}
               onFocus={(e) => {
-                setDraft((current) => current ?? shown);
+                setOpen(true);
                 e.currentTarget.select();
               }}
               onChange={(e) => setDraft(e.target.value)}
               onBlur={(e) => {
-                if (!leaving.current && !contentRef.current?.contains(e.relatedTarget))
-                  finish(draft ?? shown);
+                if (!leaving.current && !contentRef.current?.contains(e.relatedTarget)) finish(draft);
               }}
               onKeyDown={(e) => {
                 onKeyDown(e);
@@ -147,6 +169,7 @@ export function DateField({
         </div>
         <PopoverContent
           ref={contentRef}
+          data-detail-field
           align="end"
           collisionPadding={8}
           aria-label={`Pick a date for ${label}`}
@@ -159,9 +182,22 @@ export function DateField({
             if (!(e.target instanceof HTMLInputElement)) e.preventDefault();
           }}
           onKeyDown={onKeyDown}
+          onKeyDownCapture={(e) => {
+            tabbing.current = e.key === "Tab";
+          }}
+          onKeyUpCapture={() => {
+            tabbing.current = false;
+          }}
+          onPointerDownCapture={() => {
+            tabbing.current = false;
+          }}
           onBlur={(e) => {
-            const stays = e.currentTarget.contains(e.relatedTarget) || e.relatedTarget === inputRef.current;
-            if (!leaving.current && !stays) finish(draft ?? shown);
+            if (leaving.current || e.currentTarget.contains(e.relatedTarget)) return;
+            // The picker is last in the page, so Tab goes back to the field, and on from there.
+            if (tabbing.current) {
+              tabbing.current = false;
+              inputRef.current?.focus();
+            } else if (e.relatedTarget !== inputRef.current) finish(draft);
           }}
         >
           <DatePicker
@@ -169,9 +205,15 @@ export function DateField({
             near={saved || near}
             allowTime={allowTime}
             inherits={!!inherited}
-            onPick={(date) => edit(formatDateTime(date))}
-            onClear={() => leave("")}
-            onDone={() => leave(draft)}
+            onPick={pick}
+            onClear={() => {
+              finish("");
+              leave();
+            }}
+            onDone={() => {
+              finish(draft);
+              leave();
+            }}
           />
         </PopoverContent>
       </Popover>

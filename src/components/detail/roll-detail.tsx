@@ -9,6 +9,7 @@ import { INLINE_CONTROL } from "@/lib/field-styles";
 import { parseIso, PUSH_STEPS, pushLabel } from "@/lib/film";
 import { pluralize } from "@/lib/format";
 import { KIT_LISTS, rememberInKit, stockName, type KitField } from "@/lib/kit";
+import { reported } from "@/lib/query-client";
 
 const PUSH_OPTIONS = PUSH_STEPS.map((stops) => ({ value: String(stops), label: pushLabel(stops) }));
 
@@ -21,7 +22,8 @@ export function RollDetail({ roll }: { roll: RollWithCount }) {
   const saveKit = useSaveKit();
   const updateRoll = useUpdateRoll();
 
-  const save = (patch: Partial<RollWithCount>) => updateRoll.mutate({ ...roll, ...patch });
+  const saveDate = (patch: Partial<RollWithCount>) => updateRoll.mutateAsync({ ...roll, ...patch });
+  const save = (patch: Partial<RollWithCount>) => void saveDate(patch).catch(reported);
 
   const pickFromKit = (field: KitField) => (value: string) => {
     const patch: Partial<RollWithCount> = { [field]: value };
@@ -79,26 +81,26 @@ export function RollDetail({ roll }: { roll: RollWithCount }) {
         onSave={pickFromKit("camera")}
       />
       <AutosaveField label="Lens" list={KIT_LISTS.lenses} value={roll.lens} onSave={pickFromKit("lens")} />
-      <DateField label="Shot from" value={roll.shotFrom} onSave={(shotFrom) => save({ shotFrom })} />
+      <DateField label="Shot from" value={roll.shotFrom} onSave={(shotFrom) => saveDate({ shotFrom })} />
       <DateField
         label="to"
         value={roll.shotTo}
         placeholder="optional"
         notBefore={roll.shotFrom}
-        onSave={(shotTo) => save({ shotTo })}
+        onSave={(shotTo) => saveDate({ shotTo })}
       />
       <AutosaveField label="Lab" grow value={roll.lab} onSave={(lab) => save({ lab })} />
       <DateField
         label="Developed"
         value={roll.developed}
         near={roll.shotTo || roll.shotFrom}
-        onSave={(developed) => save({ developed })}
+        onSave={(developed) => saveDate({ developed })}
       />
       <DateField
         label="Scanned"
         value={roll.scanned}
         near={roll.developed || roll.shotTo || roll.shotFrom}
-        onSave={(scanned) => save({ scanned })}
+        onSave={(scanned) => saveDate({ scanned })}
       />
       <AutosaveField label="Notes" multiline value={roll.notes} onSave={(notes) => save({ notes })} />
     </>

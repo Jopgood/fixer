@@ -27,6 +27,7 @@ export function useSaveCollection() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    scope: { id: "save-collection" },
     mutationFn: (collection: Collection) => invoke<Collection>("save_collection", { collection }),
     onSuccess: () => queryClient.invalidateQueries(collectionsQueryOptions),
   });

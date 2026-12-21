@@ -6,12 +6,14 @@ import { OptionSelect } from "@/components/option-select";
 import { cn } from "@/lib/utils";
 import { COLLECTION_KINDS, useSaveCollection, type Collection } from "@/lib/api/collections";
 import { INLINE_CONTROL } from "@/lib/field-styles";
+import { reported } from "@/lib/query-client";
 
 const KIND_OPTIONS = COLLECTION_KINDS.map((kind) => ({ value: kind, label: kind }));
 
 export function CollectionDetail({ collection }: { collection: Collection }) {
   const saveCollection = useSaveCollection();
-  const save = (patch: Partial<Collection>) => saveCollection.mutate({ ...collection, ...patch });
+  const saveDate = (patch: Partial<Collection>) => saveCollection.mutateAsync({ ...collection, ...patch });
+  const save = (patch: Partial<Collection>) => void saveDate(patch).catch(reported);
 
   return (
     <>
@@ -31,13 +33,13 @@ export function CollectionDetail({ collection }: { collection: Collection }) {
           className={cn(INLINE_CONTROL, "capitalize")}
         />
       </FieldRow>
-      <DateField label="From" value={collection.from} onSave={(from) => save({ from })} />
+      <DateField label="From" value={collection.from} onSave={(from) => saveDate({ from })} />
       <DateField
         label="to"
         value={collection.to}
         placeholder="optional"
         notBefore={collection.from}
-        onSave={(to) => save({ to })}
+        onSave={(to) => saveDate({ to })}
       />
       <p className="text-[11px] text-muted-foreground">Select photos anywhere and press C to add them.</p>
     </>

@@ -52,6 +52,8 @@ export function useUpdateRoll() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    // One at a time, so the last edit is the one that stays.
+    scope: { id: "update-roll" },
     mutationFn: (roll: Roll) => invoke<void>("update_roll", { roll }),
     onSuccess: () => invalidateRolls(queryClient),
   });
@@ -62,6 +64,7 @@ export function useUpdateFrame() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    scope: { id: "update-frame" },
     mutationFn: (frame: { id: number; shotDate: string; camera: string; lens: string }) =>
       invoke<void>("update_frame", frame),
     onSuccess: () => queryClient.invalidateQueries(assetsQueryOptions),

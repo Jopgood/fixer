@@ -155,6 +155,8 @@ export function DatePicker({
               type="time"
               value={chosen.time}
               className="w-auto text-foreground [&::-webkit-calendar-picker-indicator]:hidden"
+              // Radix would keep Tab in the picker, and out of the minutes.
+              onKeyDown={(e) => e.key === "Tab" && e.stopPropagation()}
               onChange={(e) => onPick(date.slice(0, 10) + (e.target.value && `T${e.target.value}`))}
             />
           </label>

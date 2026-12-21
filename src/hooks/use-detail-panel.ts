@@ -8,7 +8,11 @@ export function useDetailPanel() {
   const setOpen = useCallback((next: boolean) => {
     // Fields save on blur, and a field that is hidden while focused may never get one.
     const active = document.activeElement;
-    if (!next && active instanceof HTMLElement && active.closest("[data-slot=sidebar-container]")) {
+    if (
+      !next &&
+      active instanceof HTMLElement &&
+      active.closest("[data-slot=sidebar-container], [data-detail-field]")
+    ) {
       active.blur();
     }
     uiStore.actions.setDetailOpen(next);
