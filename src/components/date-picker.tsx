@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import { DatePart } from "@/components/date-part";
 import { Button } from "@/components/ui/button";
+import { ButtonTooltip } from "@/components/ui/button-tooltip";
 import { Input } from "@/components/ui/input";
 import {
   dateParts,
@@ -92,15 +93,17 @@ export function DatePicker({
 
       <div className="p-2.5">
         <div className="flex items-center gap-1 pb-1.5">
-          <Button
-            variant="ghost"
-            size="icon"
-            tabIndex={-1}
-            aria-label="Previous year"
-            onClick={() => look(-1)}
-          >
-            <ChevronLeftIcon />
-          </Button>
+          <ButtonTooltip label="Previous year">
+            <Button
+              variant="ghost"
+              size="icon"
+              tabIndex={-1}
+              aria-label="Previous year"
+              onClick={() => look(-1)}
+            >
+              <ChevronLeftIcon />
+            </Button>
+          </ButtonTooltip>
           <DatePart
             chosen={inYear && !chosen.month}
             within
@@ -109,9 +112,11 @@ export function DatePicker({
           >
             {year}
           </DatePart>
-          <Button variant="ghost" size="icon" tabIndex={-1} aria-label="Next year" onClick={() => look(1)}>
-            <ChevronRightIcon />
-          </Button>
+          <ButtonTooltip label="Next year">
+            <Button variant="ghost" size="icon" tabIndex={-1} aria-label="Next year" onClick={() => look(1)}>
+              <ChevronRightIcon />
+            </Button>
+          </ButtonTooltip>
         </div>
         <div className="grid grid-cols-6 gap-0.5">
           {MONTHS.map((name, i) => {

@@ -2,6 +2,7 @@ import { XIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { Badge } from "@/components/ui/badge";
+import { ButtonTooltip } from "@/components/ui/button-tooltip";
 
 /** A chip with a × to take it off: a tag, or a collection a photo is in. */
 export function RemovableBadge({
@@ -16,16 +17,18 @@ export function RemovableBadge({
   onRemove: () => void;
 }) {
   return (
-    <Badge variant="outline" title={title} className="h-[22px] border-input px-2 font-normal">
-      {children}
-      <button
-        type="button"
-        aria-label={removeLabel}
-        onClick={onRemove}
-        className="-mr-0.5 text-muted-foreground hover:text-foreground"
-      >
-        <XIcon className="size-3" />
-      </button>
+    <Badge variant="outline" className="h-[22px] border-input px-2 font-normal">
+      <span title={title}>{children}</span>
+      <ButtonTooltip label={removeLabel}>
+        <button
+          type="button"
+          aria-label={removeLabel}
+          onClick={onRemove}
+          className="-mr-0.5 text-muted-foreground hover:text-foreground"
+        >
+          <XIcon className="size-3" />
+        </button>
+      </ButtonTooltip>
     </Badge>
   );
 }

@@ -1,5 +1,7 @@
 import * as React from "react";
 
+import { ButtonTooltip } from "@/components/ui/button-tooltip";
+import { RATING_KEYS } from "@/lib/shortcuts";
 import { cn } from "@/lib/utils";
 
 /**
@@ -29,20 +31,20 @@ function Rating({
       {...props}
     >
       {Array.from({ length: max }, (_, i) => i + 1).map((n) => (
-        <button
-          key={n}
-          type="button"
-          role="radio"
-          aria-checked={n === value}
-          aria-label={`${n} ${n === 1 ? "star" : "stars"}`}
-          title={`${n} (key ${n})`}
-          data-on={n <= shown}
-          onMouseEnter={() => setHovered(n)}
-          onClick={() => onValueChange(n === value ? 0 : n)}
-          className="px-0.5 text-[15px] leading-none text-input transition-colors outline-none focus-visible:text-primary data-[on=true]:text-primary"
-        >
-          ★
-        </button>
+        <ButtonTooltip key={n} label={`${n} ${n === 1 ? "star" : "stars"}`} shortcut={RATING_KEYS[n]}>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={n === value}
+            aria-label={`${n} ${n === 1 ? "star" : "stars"}`}
+            data-on={n <= shown}
+            onMouseEnter={() => setHovered(n)}
+            onClick={() => onValueChange(n === value ? 0 : n)}
+            className="px-0.5 text-[15px] leading-none text-input transition-colors outline-none focus-visible:text-primary data-[on=true]:text-primary"
+          >
+            ★
+          </button>
+        </ButtonTooltip>
       ))}
     </div>
   );

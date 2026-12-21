@@ -1,7 +1,7 @@
 import { FolderSearchIcon, XIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { ButtonTooltip } from "@/components/ui/button-tooltip";
 import { revealInFinder, useForgetRecentVault } from "@/lib/api/vault";
 import { reported } from "@/lib/query-client";
 
@@ -20,20 +20,17 @@ export function RecentVault({ path, onOpen }: { path: string; onOpen: () => void
         <span className="truncate font-mono text-[11px] text-muted-foreground">{path}</span>
       </button>
       {actions.map(({ label, icon: Icon, run }) => (
-        <Tooltip key={label}>
-          <TooltipTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={label}
-              onClick={() => void run()}
-              className="text-muted-foreground opacity-0 group-focus-within:opacity-100 group-hover:opacity-100"
-            >
-              <Icon />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>{label}</TooltipContent>
-        </Tooltip>
+        <ButtonTooltip key={label} label={label}>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={label}
+            onClick={() => void run()}
+            className="text-muted-foreground opacity-0 group-focus-within:opacity-100 group-hover:opacity-100"
+          >
+            <Icon />
+          </Button>
+        </ButtonTooltip>
       ))}
     </div>
   );

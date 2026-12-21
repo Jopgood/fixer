@@ -2,6 +2,7 @@ import type { LucideIcon } from "lucide-react";
 import { XIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { ButtonTooltip } from "@/components/ui/button-tooltip";
 /** One applied filter: its name, the parts that change it, and a button to remove it. */
 export function FilterChip({
   Icon,
@@ -21,14 +22,16 @@ export function FilterChip({
         {label}
       </span>
       {children}
-      <button
-        type="button"
-        aria-label={`Remove ${label} filter`}
-        onClick={onRemove}
-        className="shrink-0 text-muted-foreground hover:text-foreground"
-      >
-        <XIcon className="size-3" />
-      </button>
+      <ButtonTooltip label={`Remove ${label} filter`}>
+        <button
+          type="button"
+          aria-label={`Remove ${label} filter`}
+          onClick={onRemove}
+          className="shrink-0 text-muted-foreground hover:text-foreground"
+        >
+          <XIcon className="size-3" />
+        </button>
+      </ButtonTooltip>
     </div>
   );
 }

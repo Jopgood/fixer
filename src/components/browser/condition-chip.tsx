@@ -1,5 +1,6 @@
 import { FilterChip } from "@/components/browser/filter-chip";
 import { FilterValues } from "@/components/browser/filter-values";
+import { ButtonTooltip } from "@/components/ui/button-tooltip";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useFilterNames } from "@/hooks/use-filter-names";
 import { useFilters } from "@/hooks/use-filters";
@@ -16,22 +17,21 @@ export function ConditionChip({ condition, index }: { condition: Condition; inde
   return (
     <FilterChip {...PROPERTY_LABELS[property]} onRemove={() => remove(property)}>
       {operator && (
-        <button
-          type="button"
-          title={condition.not ? "Change to is" : "Change to is not"}
-          onClick={() => flip(property)}
-          className="shrink-0 text-muted-foreground"
-        >
-          {operator}
-        </button>
+        <ButtonTooltip label={condition.not ? "Change to is" : "Change to is not"}>
+          <button type="button" onClick={() => flip(property)} className="shrink-0 text-muted-foreground">
+            {operator}
+          </button>
+        </ButtonTooltip>
       )}
       <Popover
         open={open}
         onOpenChange={(next) => uiStore.actions.editFilter(next ? { condition, index } : null)}
       >
-        <PopoverTrigger className="max-w-72 truncate" title={value}>
-          {value || <span className="text-muted-foreground">…</span>}
-        </PopoverTrigger>
+        <ButtonTooltip label={value} quiet={open || !value}>
+          <PopoverTrigger className="max-w-72 truncate">
+            {value || <span className="text-muted-foreground">…</span>}
+          </PopoverTrigger>
+        </ButtonTooltip>
         <PopoverContent
           align="start"
           sideOffset={6}

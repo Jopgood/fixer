@@ -1,6 +1,7 @@
 import { CheckIcon, XIcon } from "lucide-react";
 import { toast } from "sonner";
 
+import { ButtonTooltip } from "@/components/ui/button-tooltip";
 import { Progress } from "@/components/ui/progress";
 import type { ProgressToastProps } from "@/lib/progress-toast";
 import { cn } from "@/lib/utils";
@@ -79,14 +80,16 @@ export function ProgressToast({ id, title, detail, progress, steps }: ProgressTo
         {detail && <div className="text-muted-foreground">{detail}</div>}
         {steps && <StepList steps={steps} />}
       </div>
-      <button
-        type="button"
-        aria-label="Close"
-        onClick={() => toast.dismiss(id)}
-        className="text-muted-foreground hover:text-foreground"
-      >
-        <XIcon className="size-3.5" />
-      </button>
+      <ButtonTooltip label="Close" className="z-[999999999]">
+        <button
+          type="button"
+          aria-label="Close"
+          onClick={() => toast.dismiss(id)}
+          className="text-muted-foreground hover:text-foreground"
+        >
+          <XIcon className="size-3.5" />
+        </button>
+      </ButtonTooltip>
     </div>
   );
 }

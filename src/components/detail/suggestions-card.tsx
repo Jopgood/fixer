@@ -4,9 +4,11 @@ import type { MouseEvent } from "react";
 import { TypedText } from "@/components/detail/typed-text";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ButtonTooltip } from "@/components/ui/button-tooltip";
 import { useSelectionActions } from "@/hooks/use-selection-actions";
 import type { Asset, Suggestion } from "@/lib/api/assets";
 import { formatRelativeTime, pluralize } from "@/lib/format";
+import { SHORTCUTS } from "@/lib/shortcuts";
 import { tagLeaf } from "@/lib/tags";
 
 /** A caption younger than this is typed out as it arrives. */
@@ -36,47 +38,43 @@ export function SuggestionsCard({ asset }: { asset: Asset }) {
         <span className="flex-1 text-[11px] text-muted-foreground">
           {pluralize(suggestions.length, "suggestion")} · {formatRelativeTime(newest)}
         </span>
-        <Button
-          variant="link"
-          size="xs"
-          className="h-auto px-0 text-muted-foreground"
-          title="Accept all (A)"
-          onClick={() => review(true)}
-        >
-          Accept all
-        </Button>
-        <Button
-          variant="link"
-          size="xs"
-          className="h-auto px-0 text-muted-foreground"
-          title="Reject all (⇧A)"
-          onClick={() => review(false)}
-        >
-          Reject
-        </Button>
+        <ButtonTooltip label="Accept all" shortcut={SHORTCUTS.acceptSuggestions}>
+          <Button
+            variant="link"
+            size="xs"
+            className="h-auto px-0 text-muted-foreground"
+            onClick={() => review(true)}
+          >
+            Accept all
+          </Button>
+        </ButtonTooltip>
+        <ButtonTooltip label="Reject all" shortcut={SHORTCUTS.rejectSuggestions}>
+          <Button
+            variant="link"
+            size="xs"
+            className="h-auto px-0 text-muted-foreground"
+            onClick={() => review(false)}
+          >
+            Reject
+          </Button>
+        </ButtonTooltip>
       </div>
       {caption && (
-        <button
-          type="button"
-          title={HOW}
-          onClick={decide(caption)}
-          className="text-left text-xs leading-normal"
-        >
-          <TypedText text={caption.value} fresh={Date.now() - Date.parse(caption.created) < FRESH_MS} />
-        </button>
+        <ButtonTooltip label={HOW}>
+          <button type="button" onClick={decide(caption)} className="text-left text-xs leading-normal">
+            <TypedText text={caption.value} fresh={Date.now() - Date.parse(caption.created) < FRESH_MS} />
+          </button>
+        </ButtonTooltip>
       )}
       <div className="flex flex-wrap gap-1.5">
         {chips.map((suggestion) => (
-          <Badge
-            key={suggestion.kind + suggestion.value}
-            variant="suggestion"
-            asChild
-            className="h-[22px] px-2 font-normal"
-          >
-            <button type="button" title={HOW} onClick={decide(suggestion)}>
-              {suggestion.kind === "place" ? `${suggestion.value}?` : tagLeaf(suggestion.value)}
-            </button>
-          </Badge>
+          <ButtonTooltip key={suggestion.kind + suggestion.value} label={HOW}>
+            <Badge variant="suggestion" asChild className="h-[22px] px-2 font-normal">
+              <button type="button" onClick={decide(suggestion)}>
+                {suggestion.kind === "place" ? `${suggestion.value}?` : tagLeaf(suggestion.value)}
+              </button>
+            </Badge>
+          </ButtonTooltip>
         ))}
       </div>
     </section>
