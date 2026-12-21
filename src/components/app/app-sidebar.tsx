@@ -1,3 +1,4 @@
+import { useFormatForDisplay } from "@tanstack/react-hotkeys";
 import { Link, type LinkProps } from "@tanstack/react-router";
 import { useSelector } from "@tanstack/react-store";
 import {
@@ -16,6 +17,7 @@ import {
 
 import { SidebarNavItem } from "@/components/app/sidebar-nav-item";
 import { Button } from "@/components/ui/button";
+import { ButtonTooltip } from "@/components/ui/button-tooltip";
 import { Kbd } from "@/components/ui/kbd";
 import {
   Sidebar,
@@ -32,6 +34,7 @@ import { useLibraryCounts } from "@/hooks/use-library-counts";
 import { useNewCollection } from "@/hooks/use-new-collection";
 import { useCollections } from "@/lib/api/collections";
 import { useRolls } from "@/lib/api/rolls";
+import { SHORTCUTS } from "@/lib/shortcuts";
 import { uiStore } from "@/stores/ui-store";
 import { vaultStore } from "@/stores/vault-store";
 
@@ -57,6 +60,7 @@ export function AppSidebar() {
   const collections = useCollections();
   const counts = useLibraryCounts();
   const newCollection = useNewCollection();
+  const formatForDisplay = useFormatForDisplay();
 
   const views: NavLink[] = [
     { to: "/photos", Icon: ImagesIcon, label: "All photos", count: counts.all },
@@ -80,16 +84,17 @@ export function AppSidebar() {
           <span title={vault?.path} className="flex-1 truncate text-sm font-semibold tracking-tight">
             {vault?.name}
           </span>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-6 px-1"
-            aria-label="Command menu"
-            title="Command menu"
-            onClick={() => uiStore.actions.openCommandMenu()}
-          >
-            <Kbd className="bg-transparent font-mono">⌘K</Kbd>
-          </Button>
+          <ButtonTooltip label="Command menu" shortcut={SHORTCUTS.commandMenu} side="bottom">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-6 px-1"
+              aria-label="Command menu"
+              onClick={() => uiStore.actions.openCommandMenu()}
+            >
+              <Kbd className="bg-transparent font-mono">{formatForDisplay(SHORTCUTS.commandMenu)}</Kbd>
+            </Button>
+          </ButtonTooltip>
         </div>
       </SidebarHeader>
 
@@ -123,10 +128,12 @@ export function AppSidebar() {
 
         <SidebarGroup>
           <SidebarGroupLabel className="h-7 font-normal text-muted-foreground">Collections</SidebarGroupLabel>
-          <SidebarGroupAction title="New collection" onClick={() => void newCollection()}>
-            <PlusIcon />
-            <span className="sr-only">New collection</span>
-          </SidebarGroupAction>
+          <ButtonTooltip label="New collection">
+            <SidebarGroupAction onClick={() => void newCollection()}>
+              <PlusIcon />
+              <span className="sr-only">New collection</span>
+            </SidebarGroupAction>
+          </ButtonTooltip>
           <SidebarGroupContent>
             <SidebarMenu className="gap-0.5">
               {collections.map((collection) => (

@@ -1,8 +1,10 @@
 import { ArrowLeftIcon, ArrowRightIcon, PauseIcon, PlayIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { ButtonTooltip } from "@/components/ui/button-tooltip";
 import type { Asset } from "@/lib/api/assets";
 import { displayName } from "@/lib/format";
+import { SHORTCUTS } from "@/lib/shortcuts";
 import { cn } from "@/lib/utils";
 
 const controlClass = "bg-panel/80";
@@ -45,31 +47,39 @@ export function PresentBar({
       <span className="font-mono text-muted-foreground">
         {position} / {count}
       </span>
-      <Button
-        variant="outline"
-        size="icon"
-        className={controlClass}
-        title="Previous (←)"
-        onClick={() => onMove(-1)}
-      >
-        <ArrowLeftIcon />
-      </Button>
-      <Button variant="outline" className={controlClass} title="Play or pause (Space)" onClick={onTogglePlay}>
-        {playing ? <PauseIcon /> : <PlayIcon />}
-        {playing ? "Pause" : "Play"}
-      </Button>
-      <Button
-        variant="outline"
-        size="icon"
-        className={controlClass}
-        title="Next (→)"
-        onClick={() => onMove(1)}
-      >
-        <ArrowRightIcon />
-      </Button>
-      <Button variant="outline" className={controlClass} title="Leave (Esc)" onClick={onClose}>
-        Done
-      </Button>
+      <ButtonTooltip label="Previous" shortcut={SHORTCUTS.previous} quiet={!visible}>
+        <Button
+          variant="outline"
+          size="icon"
+          className={controlClass}
+          aria-label="Previous"
+          onClick={() => onMove(-1)}
+        >
+          <ArrowLeftIcon />
+        </Button>
+      </ButtonTooltip>
+      <ButtonTooltip label={playing ? "Pause" : "Play"} shortcut={SHORTCUTS.playPause} quiet={!visible}>
+        <Button variant="outline" className={controlClass} onClick={onTogglePlay}>
+          {playing ? <PauseIcon /> : <PlayIcon />}
+          {playing ? "Pause" : "Play"}
+        </Button>
+      </ButtonTooltip>
+      <ButtonTooltip label="Next" shortcut={SHORTCUTS.next} quiet={!visible}>
+        <Button
+          variant="outline"
+          size="icon"
+          className={controlClass}
+          aria-label="Next"
+          onClick={() => onMove(1)}
+        >
+          <ArrowRightIcon />
+        </Button>
+      </ButtonTooltip>
+      <ButtonTooltip label="Leave" shortcut={SHORTCUTS.back} quiet={!visible}>
+        <Button variant="outline" className={controlClass} onClick={onClose}>
+          Done
+        </Button>
+      </ButtonTooltip>
     </div>
   );
 }

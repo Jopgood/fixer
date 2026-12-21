@@ -2,10 +2,12 @@ import { SearchIcon } from "lucide-react";
 import { useRef } from "react";
 
 import { Button } from "@/components/ui/button";
+import { ButtonTooltip } from "@/components/ui/button-tooltip";
 import { Input } from "@/components/ui/input";
 import { Kbd } from "@/components/ui/kbd";
 import { useBrowseSearch, useUpdateBrowseSearch } from "@/hooks/use-browse-search";
 import { useFocusRequest } from "@/hooks/use-focus-request";
+import { SHORTCUTS } from "@/lib/shortcuts";
 import { uiStore } from "@/stores/ui-store";
 
 /** Enter keeps the search as a chip; Escape drops it. */
@@ -35,15 +37,17 @@ export function SearchField() {
         }}
         className="rounded-full pr-12 pl-8"
       />
-      <Button
-        variant="ghost"
-        size="xs"
-        aria-label="Close search"
-        onClick={cancel}
-        className="absolute top-1/2 right-1 h-5 -translate-y-1/2 px-1"
-      >
-        <Kbd className="h-4 bg-transparent">esc</Kbd>
-      </Button>
+      <ButtonTooltip label="Close search" shortcut={SHORTCUTS.back} side="bottom">
+        <Button
+          variant="ghost"
+          size="xs"
+          aria-label="Close search"
+          onClick={cancel}
+          className="absolute top-1/2 right-1 h-5 -translate-y-1/2 px-1"
+        >
+          <Kbd className="h-4 bg-transparent">esc</Kbd>
+        </Button>
+      </ButtonTooltip>
     </div>
   );
 }

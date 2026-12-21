@@ -2,6 +2,7 @@ import { XIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
+import { ButtonTooltip } from "@/components/ui/button-tooltip";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 /** A kit list. Callers give only their own cells; each row gets a remove button here. */
@@ -51,16 +52,17 @@ export function KitSection({
               ))}
               <TableCell className="p-0.5 px-1">
                 {/* Rolls that named it keep their text. */}
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  title="Remove"
-                  aria-label="Remove"
-                  onClick={() => onRemove(index)}
-                  className="text-muted-foreground"
-                >
-                  <XIcon />
-                </Button>
+                <ButtonTooltip label="Remove">
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label="Remove"
+                    onClick={() => onRemove(index)}
+                    className="text-muted-foreground"
+                  >
+                    <XIcon />
+                  </Button>
+                </ButtonTooltip>
               </TableCell>
             </TableRow>
           ))}
