@@ -53,7 +53,7 @@ export function PhotoBrowser({
   const showLoupe = loupe && focused !== null;
 
   return (
-    <div className="flex min-h-0 flex-1">
+    <div className="flex min-h-0 min-w-0 flex-1">
       <main className="flex min-w-0 flex-1 flex-col">
         <BrowserTopbar crumbs={crumbs} />
         {filter && <FilterBar filter={filter} />}
@@ -64,7 +64,7 @@ export function PhotoBrowser({
           assets={visible}
           header={
             <header className="flex flex-col gap-3.5 px-5 pt-5">
-              <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
+              <h1 className="text-xl font-semibold tracking-tight wrap-anywhere">{title}</h1>
               {header}
               {showTabs && (
                 <div className="border-b pb-3">
