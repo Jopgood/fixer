@@ -6,6 +6,7 @@ import type { Command, CommandGroup } from "@/lib/commands";
 import { SHORTCUTS } from "@/lib/shortcuts";
 import { uiStore, useUi } from "@/stores/ui-store";
 
+import { useFilters } from "@/hooks/use-filters";
 import { useCloseVault } from "@/hooks/use-close-vault";
 import { useEditTargets } from "@/hooks/use-edit-targets";
 import { useImportPhotos } from "@/hooks/use-import-photos";
@@ -29,6 +30,7 @@ export function useCommands(): CommandGroup[] {
   const { focused, many, targets, ids } = useEditTargets();
   const actions = useSelectionActions();
   const keyed = useKeyCommands();
+  const filters = useFilters();
   const loupe = useUi((s) => s.loupe);
   const suggest = useSuggestFlow();
   const newCollection = useNewCollection();
@@ -70,6 +72,12 @@ export function useCommands(): CommandGroup[] {
       : []),
   ];
 
+  const clearFilters: Command = {
+    label: "Clear filters",
+    run: filters.clear,
+    enabled: view !== null && filters.active,
+  };
+
   const library: Command[] = [
     { label: "Import folder…", run: () => void importPhotos() },
     { label: "New collection", run: () => void newCollection() },
@@ -97,7 +105,7 @@ export function useCommands(): CommandGroup[] {
 
   return [
     { heading: "Selection", commands: selection },
-    { heading: "View", commands: keyed.viewing },
+    { heading: "View", commands: [...keyed.viewing, clearFilters] },
     { heading: "AI", commands: ai },
     { heading: "Library", commands: library },
     { heading: "Go to", commands: goTo },

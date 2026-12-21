@@ -1,6 +1,7 @@
 import { createStore, useSelector } from "@tanstack/react-store";
 
 import type { SuggestEstimate } from "@/lib/api/suggestions";
+import type { EditedCondition } from "@/lib/filters";
 import { FIT, zoomBy, type Zoom } from "@/lib/zoom";
 
 /** Fields a shortcut or command can send the cursor to. */
@@ -21,7 +22,16 @@ type UiState = {
    * call, because the field may not exist yet (a new collection's name).
    */
   focusRequest: FocusTarget | null;
+  /** The search field stands in for the quick filters. */
+  searchOpen: boolean;
+  filterMenuOpen: boolean;
+  /** The filter chip whose values are open. */
+  editedFilter: EditedCondition | null;
+  /** Kept between launches, unlike the rest. */
+  detailOpen: boolean;
 };
+
+const DETAIL_OPEN_KEY = "detail-open";
 
 const initialUi: UiState = {
   loupe: false,
@@ -30,6 +40,10 @@ const initialUi: UiState = {
   presenting: null,
   suggestRequest: null,
   focusRequest: null,
+  searchOpen: false,
+  filterMenuOpen: false,
+  editedFilter: null,
+  detailOpen: localStorage.getItem(DETAIL_OPEN_KEY) !== "false",
 };
 
 export const uiStore = createStore(initialUi, ({ setState }) => ({
@@ -40,15 +54,31 @@ export const uiStore = createStore(initialUi, ({ setState }) => ({
   openCommandMenu: (query = "") => setState((s) => ({ ...s, commandMenu: { open: true, query } })),
   closeCommandMenu: () => setState((s) => ({ ...s, commandMenu: { open: false, query: "" } })),
   present: (ids: number[], startIndex: number) =>
-    setState((s) => ({ ...s, presenting: { ids, startIndex }, zoom: FIT })),
+    setState((s) => ({
+      ...s,
+      presenting: { ids, startIndex },
+      zoom: FIT,
+      filterMenuOpen: false,
+      editedFilter: null,
+    })),
   stopPresenting: () => setState((s) => ({ ...s, presenting: null, zoom: FIT })),
   askToSuggest: (request: NonNullable<UiState["suggestRequest"]>) =>
     setState((s) => ({ ...s, suggestRequest: request })),
   dismissSuggestRequest: () => setState((s) => ({ ...s, suggestRequest: null })),
-  requestFocus: (target: FocusTarget) => setState((s) => ({ ...s, focusRequest: target })),
+  /** For the detail panel's fields, so it opens the panel. */
+  requestFocus: (target: Exclude<FocusTarget, "search">) =>
+    setState((s) => ({ ...s, focusRequest: target, detailOpen: true })),
+  openSearch: () =>
+    setState((s) => ({ ...s, searchOpen: true, filterMenuOpen: false, focusRequest: "search" })),
+  closeSearch: () => setState((s) => ({ ...s, searchOpen: false })),
+  setFilterMenuOpen: (filterMenuOpen: boolean) => setState((s) => ({ ...s, filterMenuOpen })),
+  editFilter: (editedFilter: EditedCondition | null) => setState((s) => ({ ...s, editedFilter })),
+  setDetailOpen: (detailOpen: boolean) => setState((s) => ({ ...s, detailOpen })),
   clearFocusRequest: () => setState((s) => ({ ...s, focusRequest: null })),
-  reset: () => setState(() => initialUi),
+  reset: () => setState((s) => ({ ...initialUi, detailOpen: s.detailOpen })),
 }));
+
+uiStore.subscribe(({ detailOpen }) => localStorage.setItem(DETAIL_OPEN_KEY, String(detailOpen)));
 
 export function useUi<T>(select: (state: UiState) => T): T {
   return useSelector(uiStore, select);

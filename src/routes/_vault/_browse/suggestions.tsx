@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { SparklesIcon } from "lucide-react";
 
 import { PhotoBrowser } from "@/components/browser/photo-browser";
 import { SuggestionGroups } from "@/components/browser/suggestion-groups";
@@ -13,8 +14,12 @@ function Suggestions() {
     <PhotoBrowser
       crumbs={{ section: "Library", page: "Suggestions" }}
       header={<SuggestionGroups />}
-      showTabs={false}
-      emptyMessage="Nothing waiting. Suggest tags for a roll from ⌘K."
+      quickFilters={["tags", "places", "captions"]}
+      empty={{
+        Icon: SparklesIcon,
+        title: "Nothing waiting",
+        description: "Suggest tags for a roll from ⌘K.",
+      }}
     />
   );
 }

@@ -2,7 +2,7 @@ import type { KeyCommand } from "@/lib/commands";
 import { RATING_KEYS, SHORTCUTS } from "@/lib/shortcuts";
 import { uiStore, useUi } from "@/stores/ui-store";
 
-import { useBrowseSearch, useUpdateBrowseSearch } from "@/hooks/use-browse-search";
+import { useDetailPanel } from "@/hooks/use-detail-panel";
 import { useEditTargets } from "@/hooks/use-edit-targets";
 import { usePresent } from "@/hooks/use-present";
 import { useSelectionActions } from "@/hooks/use-selection-actions";
@@ -15,9 +15,8 @@ export function useKeyCommands(): { selection: KeyCommand[]; viewing: KeyCommand
   const { focused, many } = useEditTargets();
   const actions = useSelectionActions();
   const loupe = useUi((s) => s.loupe);
-  const { filter } = useBrowseSearch();
-  const updateSearch = useUpdateBrowseSearch();
   const present = usePresent();
+  const details = useDetailPanel();
   const selected = focused !== null;
   const zoom = useZoomCommands(selected && loupe);
 
@@ -78,13 +77,19 @@ export function useKeyCommands(): { selection: KeyCommand[]; viewing: KeyCommand
     {
       label: "Search…",
       shortcut: SHORTCUTS.search,
-      run: () => uiStore.actions.requestFocus("search"),
+      run: uiStore.actions.openSearch,
       enabled: view !== null,
     },
     {
-      label: filter ? "Hide filters" : "Filter…",
-      shortcut: SHORTCUTS.toggleFilters,
-      run: () => void updateSearch({ filter: filter ? undefined : {} }),
+      label: "Filter…",
+      shortcut: SHORTCUTS.filter,
+      run: () => uiStore.actions.setFilterMenuOpen(true),
+      enabled: view !== null,
+    },
+    {
+      label: details.label,
+      shortcut: SHORTCUTS.toggleDetails,
+      run: details.toggle,
       enabled: view !== null,
     },
     ...zoom,

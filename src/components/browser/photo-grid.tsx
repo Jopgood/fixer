@@ -1,10 +1,13 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useCallback, useEffect, useRef, type MouseEvent, type ReactNode } from "react";
 
+import { GridEmpty, type GridEmptyProps } from "@/components/browser/grid-empty";
 import { PhotoTile } from "@/components/browser/photo-tile";
+import { useGridAnchor } from "@/hooks/use-grid-anchor";
 import { useGridLayout } from "@/hooks/use-grid-layout";
 import { useGridNavigation } from "@/hooks/use-grid-navigation";
 import type { Asset } from "@/lib/api/assets";
+import { cn } from "@/lib/utils";
 import { selectionStore } from "@/stores/selection-store";
 import { uiStore } from "@/stores/ui-store";
 
@@ -12,7 +15,7 @@ type PhotoGridProps = {
   assets: Asset[];
   /** Scrolls with the grid, above the first row. */
   header: ReactNode;
-  emptyMessage: string;
+  empty?: GridEmptyProps;
   frameNumbers: boolean;
   /** Hidden rather than unmounted in the loupe, so the scroll position survives. */
   hidden: boolean;
@@ -24,28 +27,21 @@ type PhotoGridProps = {
  * The virtualised grid: only rows near the viewport exist, so a vault of
  * tens of thousands of photos scrolls as lightly as a roll of 36.
  */
-export function PhotoGrid({
-  assets,
-  header,
-  emptyMessage,
-  frameNumbers,
-  hidden,
-  scrollResetKey,
-}: PhotoGridProps) {
+export function PhotoGrid({ assets, header, empty, frameNumbers, hidden, scrollResetKey }: PhotoGridProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLDivElement>(null);
   const { columns, rowHeight, headerHeight } = useGridLayout(scrollRef, headerRef);
 
-  const virtualizer = useVirtualizer({
-    count: Math.ceil(assets.length / columns),
+  const rowCount = Math.ceil(assets.length / columns);
+
+  const virtualizer = useVirtualizer<HTMLDivElement, Element>({
+    count: rowCount,
     getScrollElement: () => scrollRef.current,
     estimateSize: () => rowHeight,
     scrollMargin: headerHeight,
     overscan: 4,
   });
-  useEffect(() => {
-    virtualizer.measure();
-  }, [rowHeight, virtualizer]);
+  useGridAnchor(virtualizer, assets, { columns, rowHeight, headerHeight });
   useEffect(() => {
     scrollRef.current?.scrollTo(0, 0);
   }, [scrollResetKey]);
@@ -70,12 +66,16 @@ export function PhotoGrid({
   }, []);
 
   return (
-    <div ref={scrollRef} hidden={hidden} className="relative flex-1 overflow-y-auto">
+    <div
+      ref={scrollRef}
+      hidden={hidden}
+      className={cn("relative flex-1 overflow-y-auto", assets.length === 0 && "flex flex-col")}
+    >
       <div ref={headerRef}>{header}</div>
       {assets.length === 0 ? (
-        <p className="px-5 py-15 text-center text-muted-foreground">{emptyMessage}</p>
+        <GridEmpty {...empty} />
       ) : (
-        <div className="relative mt-4" style={{ height: virtualizer.getTotalSize() }}>
+        <div className="relative mt-4" style={{ height: rowCount * rowHeight }}>
           {virtualizer.getVirtualItems().map((row) => (
             <div
               key={row.key}

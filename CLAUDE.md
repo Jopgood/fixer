@@ -40,7 +40,7 @@ src/
 - A `.tsx` file exports one component. shadcn files that compose one component from parts are the exception. Helpers, constants and types that other files need go in `lib/`.
 - Components don't call `invoke` or `listen` directly; they use a hook from `lib/api/` or `hooks/`.
 - Server state lives in TanStack Query only; don't copy it into component state. Mutations update or invalidate the cache themselves. Errors go to a toast through the query client unless a query sets `meta: { quiet: true }`.
-- State the URL should hold (current view, tab, filter, suggestion group) lives in the route: path params and zod-validated search params. Selection, the loupe and open dialogs live in `stores/`.
+- State the URL should hold (current view, quick filter, filter, search, suggestion group) lives in the route: path params and zod-validated search params. Selection, the loupe and open dialogs live in `stores/`.
 - Selection is by asset id, never by grid position.
 - Every shortcut is defined once in `lib/shortcuts.ts` and registered with TanStack Hotkeys. Every action is also in the ⌘K menu (`hooks/use-commands.ts`). Dialogs and Present mode use an exclusive `HotkeysProvider` scope.
 - Use shadcn components and Tailwind theme tokens (`bg-panel`, `text-muted-foreground`, `border-border`, `text-primary`), not hex values or global element CSS. Add a shadcn component by copying it from the new-york-v4 registry into `components/ui/` and adapting its imports.

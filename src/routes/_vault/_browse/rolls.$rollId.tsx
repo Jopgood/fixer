@@ -21,6 +21,7 @@ function RollPage() {
       crumbs={{ section: "Rolls", page: roll.name, mono: true }}
       title={`Roll ${roll.name}`}
       header={<RollChips roll={roll} />}
+      quickFilters={["favourites", "untagged", "top-rated"]}
       frameNumbers
       idlePanel={<RollDetail roll={roll} />}
     />

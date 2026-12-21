@@ -15,3 +15,26 @@ export function gridLayout(width: number): { columns: number; rowHeight: number 
   const tileWidth = Math.max(MIN_TILE_WIDTH, (width - (columns - 1) * TILE_GAP) / columns);
   return { columns, rowHeight: Math.round((tileWidth * 2) / 3 + TILE_LABEL_HEIGHT + TILE_GAP) };
 }
+
+export type GridShape = { columns: number; rowHeight: number; headerHeight: number };
+
+export function rowTop({ columns, rowHeight, headerHeight }: GridShape, index: number): number {
+  return headerHeight + Math.floor(index / columns) * rowHeight;
+}
+
+/**
+ * The photo to hold still when the grid changes shape: the focused one if any
+ * of it is in view, else the first in view. Null at the top, where the header
+ * should stay put.
+ */
+export function anchorIndex(
+  shape: GridShape,
+  { offset, height, focused }: { offset: number; height: number; focused: number },
+): number | null {
+  if (focused >= 0) {
+    const top = rowTop(shape, focused);
+    if (top + shape.rowHeight > offset && top < offset + height) return focused;
+  }
+  if (offset <= shape.headerHeight) return null;
+  return Math.floor((offset - shape.headerHeight) / shape.rowHeight) * shape.columns;
+}

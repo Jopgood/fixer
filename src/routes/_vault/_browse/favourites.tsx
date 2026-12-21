@@ -8,5 +8,11 @@ export const Route = createFileRoute("/_vault/_browse/favourites")({
 });
 
 function Favourites() {
-  return <PhotoBrowser crumbs={{ section: "Library", page: "Favourites" }} showTabs={false} />;
+  return (
+    <PhotoBrowser
+      crumbs={{ section: "Library", page: "Favourites" }}
+      quickFilters={["film", "digital", "untagged"]}
+      empty={{ title: "No favourites yet" }}
+    />
+  );
 }

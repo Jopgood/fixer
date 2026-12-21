@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 
 import { SidebarNavItem } from "@/components/app/sidebar-nav-item";
+import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import {
   Sidebar,
@@ -22,6 +23,7 @@ import {
   SidebarFooter,
   SidebarGroup,
   SidebarGroupAction,
+  SidebarGroupContent,
   SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
@@ -78,34 +80,45 @@ export function AppSidebar() {
           <span title={vault?.path} className="flex-1 truncate text-sm font-semibold tracking-tight">
             {vault?.name}
           </span>
-          <button type="button" title="Command menu" onClick={() => uiStore.actions.openCommandMenu()}>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-6 px-1"
+            aria-label="Command menu"
+            title="Command menu"
+            onClick={() => uiStore.actions.openCommandMenu()}
+          >
             <Kbd className="bg-transparent font-mono">⌘K</Kbd>
-          </button>
+          </Button>
         </div>
       </SidebarHeader>
 
       <SidebarContent className="gap-0">
         <SidebarGroup>
-          <SidebarMenu className="gap-0.5">{views.map(navItem)}</SidebarMenu>
+          <SidebarGroupContent>
+            <SidebarMenu className="gap-0.5">{views.map(navItem)}</SidebarMenu>
+          </SidebarGroupContent>
         </SidebarGroup>
 
         <SidebarGroup>
           <SidebarGroupLabel className="h-7 font-normal text-muted-foreground">Rolls</SidebarGroupLabel>
-          {rolls.length === 0 && (
-            <p className="px-2.5 text-[11px] text-muted-foreground">
-              Import film scans, then choose Make a roll.
-            </p>
-          )}
-          <SidebarMenu className="gap-0.5">
-            {rolls.map((roll) => (
-              <SidebarNavItem key={roll.id} count={roll.count}>
-                <Link to="/rolls/$rollId" params={{ rollId: roll.id }}>
-                  {roll.stock ? <DiscIcon /> : <CircleDashedIcon aria-label="Draft: no film stock yet" />}
-                  <span className="font-mono text-xs">{roll.name}</span>
-                </Link>
-              </SidebarNavItem>
-            ))}
-          </SidebarMenu>
+          <SidebarGroupContent>
+            {rolls.length === 0 && (
+              <p className="px-2.5 text-[11px] text-muted-foreground">
+                Import film scans, then choose Make a roll.
+              </p>
+            )}
+            <SidebarMenu className="gap-0.5">
+              {rolls.map((roll) => (
+                <SidebarNavItem key={roll.id} count={roll.count}>
+                  <Link to="/rolls/$rollId" params={{ rollId: roll.id }}>
+                    {roll.stock ? <DiscIcon /> : <CircleDashedIcon aria-label="Draft: no film stock yet" />}
+                    <span className="font-mono text-xs">{roll.name}</span>
+                  </Link>
+                </SidebarNavItem>
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
         </SidebarGroup>
 
         <SidebarGroup>
@@ -114,16 +127,18 @@ export function AppSidebar() {
             <PlusIcon />
             <span className="sr-only">New collection</span>
           </SidebarGroupAction>
-          <SidebarMenu className="gap-0.5">
-            {collections.map((collection) => (
-              <SidebarNavItem key={collection.id} count={counts.byCollection.get(collection.id) ?? 0}>
-                <Link to="/collections/$collectionId" params={{ collectionId: collection.id }}>
-                  <FolderIcon />
-                  <span>{collection.name}</span>
-                </Link>
-              </SidebarNavItem>
-            ))}
-          </SidebarMenu>
+          <SidebarGroupContent>
+            <SidebarMenu className="gap-0.5">
+              {collections.map((collection) => (
+                <SidebarNavItem key={collection.id} count={counts.byCollection.get(collection.id) ?? 0}>
+                  <Link to="/collections/$collectionId" params={{ collectionId: collection.id }}>
+                    <FolderIcon />
+                    <span>{collection.name}</span>
+                  </Link>
+                </SidebarNavItem>
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
 
