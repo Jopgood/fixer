@@ -22,7 +22,7 @@ pub fn model(id: &str) -> &'static Model {
 }
 
 /// Rough cost in dollars of sending `frames` frames.
-/// ponytail: fixed per-frame token guess (≈1,300 in, ≈300 out); swap in measured usage later.
+/// A fixed per-frame token guess (≈1,300 in, ≈300 out) until measured usage replaces it.
 pub fn estimate(model_id: &str, frames: usize) -> f64 {
     let m = model(model_id);
     frames as f64 * (1300.0 * m.input + 300.0 * m.output) / 1e6

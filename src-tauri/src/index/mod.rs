@@ -32,16 +32,16 @@ const SCHEMA: &str = "
       shot_date TEXT, date_source TEXT NOT NULL,
       set_shot_date TEXT, set_camera TEXT, set_lens TEXT,
       rating INTEGER NOT NULL DEFAULT 0, title TEXT,
-      -- ponytail: newline-joined, filtered in the UI; a tags table when search needs SQL
+      -- newline-joined and filtered in the UI; move to a tags table when search needs SQL
       tags TEXT NOT NULL DEFAULT '', collections TEXT NOT NULL DEFAULT '',
-      -- ponytail: waiting suggestions as JSON; a table if the queue needs SQL
+      -- waiting suggestions as JSON; move to a table if the queue needs SQL
       caption TEXT, suggestions TEXT NOT NULL DEFAULT '[]',
       -- `vault::stamp` when the row was last read; a different one means read it again
       stamp TEXT NOT NULL DEFAULT '');
     CREATE INDEX assets_hash ON assets(hash);
     CREATE INDEX assets_roll ON assets(roll_id);
     -- Smart search's image vectors, by content hash so a rebuild keeps them.
-    -- ponytail: scanned whole in Rust; sqlite-vec if a library outgrows ~100k photos.
+    -- scanned whole in Rust; move to sqlite-vec if a library outgrows ~100k photos.
     DROP TABLE IF EXISTS embeddings;
     CREATE TABLE embeddings (hash TEXT PRIMARY KEY, vector BLOB NOT NULL);";
 

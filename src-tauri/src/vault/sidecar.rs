@@ -92,8 +92,8 @@ pub fn read_or_new(photo: &Path) -> Result<Sidecar> {
 impl Sidecar {
     /// Fold in a conflict copy of this sidecar. Lists are joined and a favourite from either
     /// is kept; single values, and a suggestion's status, come from the file changed last.
-    /// ponytail: a tag one Mac removed comes back if the other still had it; needs an edit
-    /// log to fix.
+    /// Known gap: a tag one Mac removed comes back if the other still had it. Fixing that
+    /// needs an edit log.
     pub fn merge(&mut self, theirs: Sidecar, theirs_newer: bool) {
         let join = |ours: &mut Vec<String>, theirs: Vec<String>| {
             for item in theirs {

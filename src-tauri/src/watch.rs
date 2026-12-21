@@ -59,7 +59,7 @@ pub fn start<R: Runtime>(app: &AppHandle<R>, library: &Arc<Library>) -> Option<W
 }
 
 /// Sync every `POLL` until the library is closed.
-/// ponytail: roll and collection files changed elsewhere only reload the page when a photo
+/// Roll and collection files changed elsewhere only reload the page when a photo
 /// changed too; compare `.fixer/` stamps here if that's missed.
 fn poll<R: Runtime>(app: AppHandle<R>, library: Weak<Library>) {
     std::thread::spawn(move || {

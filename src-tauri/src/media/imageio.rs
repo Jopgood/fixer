@@ -43,7 +43,7 @@ pub fn full_size(path: &Path, out: &Path) -> Result<()> {
 
 fn write_jpeg(path: &Path, out: &Path, max: Option<i64>) -> Result<()> {
     let source = source(path)?;
-    // ponytail: RAWs use their embedded preview (fast); everything else is decoded, because
+    // RAWs use their embedded preview (fast); everything else is decoded, because
     // JPEGs often embed only a 160px EXIF thumbnail. Revisit if a RAW's preview is tiny.
     let mode = unsafe {
         if max.is_some() && is_raw(path) {

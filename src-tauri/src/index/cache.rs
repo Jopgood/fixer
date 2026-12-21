@@ -39,7 +39,7 @@ impl Cache {
     }
 
     /// A screen-sized JPEG for the loupe, made on first view.
-    /// ponytail: never pruned; add an LRU sweep if the previews folder gets big.
+    /// Never pruned; add an LRU sweep if the previews folder gets big.
     pub fn preview(&self, photo: &Path, hash: &str) -> Result<PathBuf> {
         let path = self.sharded("previews", hash);
         make_once(&path, || media::thumbnail(photo, &path, PREVIEW_SIZE))?;
@@ -47,7 +47,7 @@ impl Cache {
     }
 
     /// The whole photo as a JPEG, for zooming in past the preview; made on first request.
-    /// ponytail: never pruned, and big; add an LRU sweep with the previews'.
+    /// Never pruned, and big; sweep it along with the previews.
     pub fn full(&self, photo: &Path, hash: &str) -> Result<PathBuf> {
         let path = self.sharded("full", hash);
         make_once(&path, || media::full_size(photo, &path))?;

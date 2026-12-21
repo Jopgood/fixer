@@ -11,7 +11,7 @@ export type Query = { tokens: Token[]; words: string };
 /** Smart search's score for each photo it has seen, by id. */
 export type Scores = ReadonlyMap<number, number>;
 
-/** ponytail: fixed cut-offs for CLIP's cosine scores; tune if results feel too loose or too strict. */
+/** Fixed cut-offs for CLIP's cosine scores; tune if results feel too loose or too strict. */
 const SMART_MIN = 0.22;
 const SMART_SPREAD = 0.05;
 
