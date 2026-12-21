@@ -1,17 +1,19 @@
 import { AutosaveField } from "@/components/autosave-field";
+import { DateField } from "@/components/date-field";
 import { DetailHeading } from "@/components/detail/detail-heading";
 import { FieldRow } from "@/components/field-row";
 import { OptionSelect } from "@/components/option-select";
 import { cn } from "@/lib/utils";
 import { COLLECTION_KINDS, useSaveCollection, type Collection } from "@/lib/api/collections";
 import { INLINE_CONTROL } from "@/lib/field-styles";
-import { PARTIAL_DATE_HINT } from "@/lib/format";
+import { reported } from "@/lib/query-client";
 
 const KIND_OPTIONS = COLLECTION_KINDS.map((kind) => ({ value: kind, label: kind }));
 
 export function CollectionDetail({ collection }: { collection: Collection }) {
   const saveCollection = useSaveCollection();
-  const save = (patch: Partial<Collection>) => saveCollection.mutate({ ...collection, ...patch });
+  const saveDate = (patch: Partial<Collection>) => saveCollection.mutateAsync({ ...collection, ...patch });
+  const save = (patch: Partial<Collection>) => void saveDate(patch).catch(reported);
 
   return (
     <>
@@ -31,19 +33,13 @@ export function CollectionDetail({ collection }: { collection: Collection }) {
           className={cn(INLINE_CONTROL, "capitalize")}
         />
       </FieldRow>
-      <AutosaveField
-        label="From"
-        mono
-        value={collection.from}
-        placeholder={PARTIAL_DATE_HINT}
-        onSave={(from) => save({ from })}
-      />
-      <AutosaveField
+      <DateField label="From" value={collection.from} onSave={(from) => saveDate({ from })} />
+      <DateField
         label="to"
-        mono
         value={collection.to}
         placeholder="optional"
-        onSave={(to) => save({ to })}
+        notBefore={collection.from}
+        onSave={(to) => saveDate({ to })}
       />
       <p className="text-[11px] text-muted-foreground">Select photos anywhere and press C to add them.</p>
     </>

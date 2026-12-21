@@ -1,4 +1,5 @@
 import { AutosaveField } from "@/components/autosave-field";
+import { DateField } from "@/components/date-field";
 import { DetailFacts } from "@/components/detail/detail-facts";
 import { DetailHeading } from "@/components/detail/detail-heading";
 import { InheritedHint } from "@/components/detail/inherited-hint";
@@ -9,6 +10,7 @@ import type { Asset } from "@/lib/api/assets";
 import { useUpdateFrame } from "@/lib/api/rolls";
 import { formatDateRange } from "@/lib/format";
 import { KIT_LISTS } from "@/lib/kit";
+import { reported } from "@/lib/query-client";
 
 type FrameOwn = { shotDate: string | null; camera: string | null; lens: string | null };
 
@@ -23,15 +25,16 @@ export function FrameDetail({ asset }: { asset: Asset }) {
 
   const own: FrameOwn = { shotDate: asset.setShotDate, camera: asset.setCamera, lens: asset.setLens };
   // The backend takes all three at once; empty means "use the roll's".
-  const save = (patch: Partial<FrameOwn>) => {
+  const saveDate = (patch: Partial<FrameOwn>) => {
     const next = { ...own, ...patch };
-    updateFrame.mutate({
+    return updateFrame.mutateAsync({
       id: asset.id,
       shotDate: next.shotDate ?? "",
       camera: next.camera ?? "",
       lens: next.lens ?? "",
     });
   };
+  const save = (patch: Partial<FrameOwn>) => void saveDate(patch).catch(reported);
 
   return (
     <>
@@ -41,15 +44,14 @@ export function FrameDetail({ asset }: { asset: Asset }) {
         {roll && <span className="text-muted-foreground"> of {roll.count}</span>}
       </DetailHeading>
       <PhotoFields asset={asset} />
-      <AutosaveField
+      <DateField
         label="Shot"
-        mono
+        allowTime
         value={own.shotDate ?? ""}
-        placeholder={
-          roll?.shotFrom ? formatDateRange(roll.shotFrom, roll.shotTo) : "2026-08-14 or 2026-08-14T10:30"
-        }
+        inherited={roll?.shotFrom ? formatDateRange(roll.shotFrom, roll.shotTo) : undefined}
+        near={roll?.shotFrom}
         hint={<InheritedHint own={!!own.shotDate} onClear={() => save({ shotDate: null })} />}
-        onSave={(shotDate) => save({ shotDate })}
+        onSave={(shotDate) => saveDate({ shotDate })}
       />
       <AutosaveField
         label="Camera"

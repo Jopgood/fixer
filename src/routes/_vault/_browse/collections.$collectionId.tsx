@@ -24,7 +24,7 @@ function CollectionPage() {
         title: "Nothing in this collection yet",
         description: "Select photos anywhere and press C to add them here.",
       }}
-      idlePanel={<CollectionDetail collection={collection} />}
+      idlePanel={<CollectionDetail key={collection.id} collection={collection} />}
     />
   );
 }

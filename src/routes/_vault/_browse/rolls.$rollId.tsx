@@ -23,7 +23,7 @@ function RollPage() {
       header={<RollChips roll={roll} />}
       quickFilters={["favourites", "untagged", "top-rated"]}
       frameNumbers
-      idlePanel={<RollDetail roll={roll} />}
+      idlePanel={<RollDetail key={roll.id} roll={roll} />}
     />
   );
 }

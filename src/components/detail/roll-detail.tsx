@@ -1,4 +1,5 @@
 import { AutosaveField } from "@/components/autosave-field";
+import { DateField } from "@/components/date-field";
 import { DetailHeading } from "@/components/detail/detail-heading";
 import { FieldRow } from "@/components/field-row";
 import { OptionSelect } from "@/components/option-select";
@@ -6,8 +7,9 @@ import { useKit, useSaveKit } from "@/lib/api/kit";
 import { useUpdateRoll, type RollWithCount } from "@/lib/api/rolls";
 import { INLINE_CONTROL } from "@/lib/field-styles";
 import { parseIso, PUSH_STEPS, pushLabel } from "@/lib/film";
-import { PARTIAL_DATE_HINT, pluralize } from "@/lib/format";
+import { pluralize } from "@/lib/format";
 import { KIT_LISTS, rememberInKit, stockName, type KitField } from "@/lib/kit";
+import { reported } from "@/lib/query-client";
 
 const PUSH_OPTIONS = PUSH_STEPS.map((stops) => ({ value: String(stops), label: pushLabel(stops) }));
 
@@ -20,7 +22,8 @@ export function RollDetail({ roll }: { roll: RollWithCount }) {
   const saveKit = useSaveKit();
   const updateRoll = useUpdateRoll();
 
-  const save = (patch: Partial<RollWithCount>) => updateRoll.mutate({ ...roll, ...patch });
+  const saveDate = (patch: Partial<RollWithCount>) => updateRoll.mutateAsync({ ...roll, ...patch });
+  const save = (patch: Partial<RollWithCount>) => void saveDate(patch).catch(reported);
 
   const pickFromKit = (field: KitField) => (value: string) => {
     const patch: Partial<RollWithCount> = { [field]: value };
@@ -78,34 +81,26 @@ export function RollDetail({ roll }: { roll: RollWithCount }) {
         onSave={pickFromKit("camera")}
       />
       <AutosaveField label="Lens" list={KIT_LISTS.lenses} value={roll.lens} onSave={pickFromKit("lens")} />
-      <AutosaveField
-        label="Shot from"
-        mono
-        value={roll.shotFrom}
-        placeholder={PARTIAL_DATE_HINT}
-        onSave={(shotFrom) => save({ shotFrom })}
-      />
-      <AutosaveField
+      <DateField label="Shot from" value={roll.shotFrom} onSave={(shotFrom) => saveDate({ shotFrom })} />
+      <DateField
         label="to"
-        mono
         value={roll.shotTo}
         placeholder="optional"
-        onSave={(shotTo) => save({ shotTo })}
+        notBefore={roll.shotFrom}
+        onSave={(shotTo) => saveDate({ shotTo })}
       />
       <AutosaveField label="Lab" grow value={roll.lab} onSave={(lab) => save({ lab })} />
-      <AutosaveField
+      <DateField
         label="Developed"
-        mono
         value={roll.developed}
-        placeholder={PARTIAL_DATE_HINT}
-        onSave={(developed) => save({ developed })}
+        near={roll.shotTo || roll.shotFrom}
+        onSave={(developed) => saveDate({ developed })}
       />
-      <AutosaveField
+      <DateField
         label="Scanned"
-        mono
         value={roll.scanned}
-        placeholder={PARTIAL_DATE_HINT}
-        onSave={(scanned) => save({ scanned })}
+        near={roll.developed || roll.shotTo || roll.shotFrom}
+        onSave={(scanned) => saveDate({ scanned })}
       />
       <AutosaveField label="Notes" multiline value={roll.notes} onSave={(notes) => save({ notes })} />
     </>

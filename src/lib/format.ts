@@ -1,13 +1,16 @@
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-/** Shown in date fields: dates may be as precise as the person knows them. */
-export const PARTIAL_DATE_HINT = "2026, 2026-08 or 2026-08-14";
+import { MONTHS } from "@/lib/dates";
 
 /** `2026` → 2026, `2026-08` → Aug 2026, `2026-08-14` → 14 Aug 2026. Any time is dropped. */
 export function formatDate(date: string | null | undefined): string {
   if (!date) return "";
   const [year, month, day] = date.slice(0, 10).split("-");
   return [day && String(Number(day)), month && MONTHS[Number(month) - 1], year].filter(Boolean).join(" ");
+}
+
+/** Like `formatDate`, with the time if there is one: `14 Aug 2026, 10:30`. */
+export function formatDateTime(date: string): string {
+  const time = date.slice(11, 16);
+  return time ? `${formatDate(date)}, ${time}` : formatDate(date);
 }
 
 /** One date, or `from – to` when they differ. */
