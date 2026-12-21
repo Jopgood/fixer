@@ -1,14 +1,28 @@
-import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
 
 import { FieldRow } from "@/components/field-row";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { useAutoHeight } from "@/hooks/use-auto-height";
 import { useFocusRequest } from "@/hooks/use-focus-request";
 import { INLINE_CONTROL } from "@/lib/field-styles";
 import { cn } from "@/lib/utils";
 import type { FocusTarget } from "@/stores/ui-store";
 
 type Control = HTMLInputElement & HTMLTextAreaElement;
+
+/** The full value as a tooltip, only while it's cut off. */
+function showCutOffValue({ currentTarget: field }: MouseEvent<HTMLInputElement>) {
+  field.title = field.scrollWidth > field.clientWidth ? field.value : "";
+}
 
 /**
  * A detail-panel field that saves itself on blur or Return, only if the
@@ -23,6 +37,7 @@ export function AutosaveField({
   list,
   mono,
   multiline,
+  grow,
   focusTarget,
 }: {
   label: string;
@@ -34,11 +49,14 @@ export function AutosaveField({
   list?: string;
   mono?: boolean;
   multiline?: boolean;
+  /** One line of text that wraps to stay readable when it's long. Can't be used with `list`. */
+  grow?: boolean;
   focusTarget?: FocusTarget;
 }) {
   const [draft, setDraft] = useState(value);
   const ref = useRef<Control>(null);
   useFocusRequest(focusTarget, ref);
+  useAutoHeight(ref, draft, !!grow);
 
   // A save elsewhere (or another photo) replaces what's shown.
   useEffect(() => {
@@ -49,12 +67,16 @@ export function AutosaveField({
     ref,
     value: draft,
     placeholder,
-    onChange: (e: ChangeEvent<Control>) => setDraft(e.target.value),
+    onChange: (e: ChangeEvent<Control>) =>
+      setDraft(grow ? e.target.value.replace(/\s*[\r\n]+\s*/g, " ") : e.target.value),
     onBlur: () => {
       if (draft.trim() !== value) onSave(draft.trim());
     },
     onKeyDown: (e: KeyboardEvent<Control>) => {
-      if (e.key === "Enter" && !multiline) e.currentTarget.blur();
+      if (e.key === "Enter" && !multiline) {
+        e.preventDefault();
+        e.currentTarget.blur();
+      }
       if (e.key === "Escape") {
         setDraft(value);
         const field = e.currentTarget;
@@ -69,8 +91,20 @@ export function AutosaveField({
     <FieldRow label={label} hint={hint}>
       {multiline ? (
         <Textarea {...control} rows={3} className={cn(className, "field-sizing-fixed min-h-0 resize-y")} />
+      ) : grow ? (
+        <Textarea
+          {...control}
+          rows={1}
+          spellCheck={false}
+          className={cn(className, "min-h-7 resize-none overflow-hidden py-[5px]")}
+        />
       ) : (
-        <Input {...control} list={list} className={className} />
+        <Input
+          {...control}
+          list={list}
+          onMouseEnter={showCutOffValue}
+          className={cn(className, "text-ellipsis")}
+        />
       )}
     </FieldRow>
   );

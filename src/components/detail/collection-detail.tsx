@@ -18,6 +18,7 @@ export function CollectionDetail({ collection }: { collection: Collection }) {
       <DetailHeading>Collection</DetailHeading>
       <AutosaveField
         label="Name"
+        grow
         value={collection.name}
         focusTarget="collection-name"
         onSave={(name) => save({ name: name || collection.name })}

@@ -38,6 +38,7 @@ export function RollDetail({ roll }: { roll: RollWithCount }) {
       <AutosaveField
         label="Name"
         mono
+        grow
         value={roll.name}
         onSave={(name) => save({ name: name || roll.name })}
       />
@@ -91,7 +92,7 @@ export function RollDetail({ roll }: { roll: RollWithCount }) {
         placeholder="optional"
         onSave={(shotTo) => save({ shotTo })}
       />
-      <AutosaveField label="Lab" value={roll.lab} onSave={(lab) => save({ lab })} />
+      <AutosaveField label="Lab" grow value={roll.lab} onSave={(lab) => save({ lab })} />
       <AutosaveField
         label="Developed"
         mono

@@ -26,6 +26,7 @@ export function PhotoFields({ asset, many = false }: { asset: Asset; many?: bool
           <SuggestionsCard asset={asset} />
           <AutosaveField
             label="Name"
+            grow
             value={asset.title ?? ""}
             placeholder={asset.originalFilename}
             focusTarget="title"
@@ -42,6 +43,7 @@ export function PhotoFields({ asset, many = false }: { asset: Asset; many?: bool
       )}
       <AutosaveField
         label="Place"
+        grow
         value={placeOf(asset.tags)}
         placeholder="Where it was taken"
         onSave={(value) => edit({ kind: "place", value })}
