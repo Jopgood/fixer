@@ -25,8 +25,11 @@ uuid = { version = "1.29.3", features = ["v4"] }
 rusqlite = { version = "0.44.0", features = ["bundled"] }
 chrono = { version = "0.4.46", default-features = false, features = ["clock", "std"] }
 reqwest = { version = "0.12", features = ["json"] }
+ort = "2.0.0-rc.15"
+tokenizers = { version = "1.0.0", default-features = false, features = ["bpe", "normalizers", "regex", "serialize", "convert"] }
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
 base64 = "0.23.1"
-tokio = { version = "1.54.2", features = ["time", "sync"] }
+tokio = { version = "1.54.2", features = ["time", "sync", "fs", "io-util"] }
 thiserror = "2"
 
 # ImageIO for EXIF and thumbnails, and the Keychain for the API key. Elsewhere the core

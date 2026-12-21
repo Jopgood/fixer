@@ -62,7 +62,7 @@ impl Library {
         let frames = self.frames_to_suggest(ids, again)?.len();
         let blocked = if !settings.enabled {
             Some(AI_OFF)
-        } else if keychain::key(settings.provider).is_none() {
+        } else if !keychain::has_key(settings.provider) {
             Some(NO_KEY)
         } else {
             None

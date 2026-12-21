@@ -7,13 +7,14 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
+import { SearchBox } from "@/components/browser/search-box";
 import { Button } from "@/components/ui/button";
 import { useBrowseSearch, useUpdateBrowseSearch } from "@/hooks/use-browse-search";
 import { cn } from "@/lib/utils";
 
 export type Crumbs = { section: string; page: string; mono?: boolean };
 
-/** Where you are, and the filter toggle. Doubles as the window's drag handle. */
+/** Where you are, search and the filter toggle. Doubles as the window's drag handle. */
 export function BrowserTopbar({ crumbs }: { crumbs: Crumbs }) {
   const { filter } = useBrowseSearch();
   const updateSearch = useUpdateBrowseSearch();
@@ -30,6 +31,7 @@ export function BrowserTopbar({ crumbs }: { crumbs: Crumbs }) {
         </BreadcrumbList>
       </Breadcrumb>
       <span data-tauri-drag-region className="flex-1 self-stretch" />
+      <SearchBox />
       <Button
         variant="outline"
         size="sm"

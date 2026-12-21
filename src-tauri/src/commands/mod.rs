@@ -8,6 +8,7 @@ pub mod edits;
 pub mod kit;
 pub mod library;
 pub mod rolls;
+pub mod search;
 pub mod vault;
 
 #[cfg(test)]

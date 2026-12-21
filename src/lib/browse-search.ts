@@ -17,6 +17,8 @@ export const browseSearchSchema = z.object({
    * stay short; `useBrowseSearch` fills in the rest.
    */
   filter: filterSchema.partial().optional().catch(undefined),
+  /** The search box: filter tokens and words, as `lib/search` reads them. */
+  q: z.string().optional().catch(undefined),
   /** The Suggestions view's open group, `kind:value` (`tag:dusk`). */
   group: z.string().optional().catch(undefined),
 });

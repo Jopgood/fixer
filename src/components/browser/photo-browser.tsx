@@ -6,6 +6,7 @@ import { BrowserTopbar, type Crumbs } from "@/components/browser/browser-topbar"
 import { FilterBar } from "@/components/browser/filter-bar";
 import { Loupe } from "@/components/browser/loupe";
 import { PhotoGrid } from "@/components/browser/photo-grid";
+import { SmartSearchBanner } from "@/components/browser/smart-search-banner";
 import { SuggestBanner } from "@/components/browser/suggest-banner";
 import { DetailPanel } from "@/components/detail/detail-panel";
 import { useBrowseSearch } from "@/hooks/use-browse-search";
@@ -56,6 +57,7 @@ export function PhotoBrowser({
       <main className="flex min-w-0 flex-1 flex-col">
         <BrowserTopbar crumbs={crumbs} />
         {filter && <FilterBar filter={filter} />}
+        <SmartSearchBanner />
         <SuggestBanner />
         {showLoupe && <Loupe key={focused.id} asset={focused} />}
         <PhotoGrid

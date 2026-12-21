@@ -6,6 +6,7 @@ mod edits;
 mod import;
 mod rebuild;
 mod rolls;
+mod smart;
 mod suggest;
 
 pub use edits::FrameOverrides;

@@ -34,7 +34,7 @@ pub async fn get_ai(state: State<'_, AppState>) -> Result<AiInfo> {
         .iter()
         .map(|m| AiModel { id: m.id, label: m.label, per_roll: ai::estimate(m.id, 36) })
         .collect();
-    let has_key = keychain::key(settings.provider).is_some();
+    let has_key = keychain::has_key(settings.provider);
     Ok(AiInfo { settings, has_key, models })
 }
 

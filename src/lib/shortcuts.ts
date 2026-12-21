@@ -6,6 +6,7 @@ export const SHORTCUTS = {
   commandMenu: "Mod+K",
   present: "Mod+P",
   rebuildIndex: "Mod+Shift+R",
+  search: "Mod+F",
   toggleFilters: "Shift+F",
   favourite: "F",
   acceptSuggestions: "A",

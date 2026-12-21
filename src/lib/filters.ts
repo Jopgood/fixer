@@ -31,7 +31,7 @@ export const EMPTY_FILTER: Filter = {
 export type RollsById = ReadonlyMap<string, RollWithCount>;
 
 /** A photo's facts as the filters see them: a frame takes stock and camera from its roll. */
-function filterFacts(asset: Asset, rolls: RollsById) {
+export function filterFacts(asset: Asset, rolls: RollsById) {
   const roll = asset.rollId ? rolls.get(asset.rollId) : undefined;
   return {
     stock: roll?.stock ?? "",
@@ -41,10 +41,10 @@ function filterFacts(asset: Asset, rolls: RollsById) {
 }
 
 /** Compare the prefix each side has, so `2026-08` falls between `2026` and `2026-09-01`. */
-function onOrAfter(date: string, from: string) {
+export function onOrAfter(date: string, from: string) {
   return !!date && date.slice(0, from.length) >= from;
 }
-function onOrBefore(date: string, to: string) {
+export function onOrBefore(date: string, to: string) {
   return !!date && date.slice(0, to.length) <= to;
 }
 

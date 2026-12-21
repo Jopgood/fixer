@@ -18,6 +18,20 @@ pub fn key(provider: Provider) -> Option<String> {
     String::from_utf8(bytes).ok().filter(|key| !key.is_empty())
 }
 
+/// Whether a key is saved, without reading it: macOS asks the person before an app
+/// reads a secret, and asks again after every rebuild of the app.
+#[cfg(target_os = "macos")]
+pub fn has_key(provider: Provider) -> bool {
+    use security_framework::item::{ItemClass, ItemSearchOptions};
+    ItemSearchOptions::new()
+        .class(ItemClass::generic_password())
+        .service(SERVICE)
+        .account(account(provider))
+        .load_attributes(true)
+        .search()
+        .is_ok_and(|found| !found.is_empty())
+}
+
 /// An empty key removes it.
 #[cfg(target_os = "macos")]
 pub fn set_key(provider: Provider, key: &str) -> Result<()> {
@@ -38,6 +52,11 @@ pub fn set_key(provider: Provider, key: &str) -> Result<()> {
 pub fn key(provider: Provider) -> Option<String> {
     let _ = (SERVICE, account(provider));
     None
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn has_key(provider: Provider) -> bool {
+    key(provider).is_some()
 }
 
 #[cfg(not(target_os = "macos"))]

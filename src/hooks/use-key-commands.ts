@@ -76,6 +76,12 @@ export function useKeyCommands(): { selection: KeyCommand[]; viewing: KeyCommand
       enabled: view !== null && visible.length > 0,
     },
     {
+      label: "Search…",
+      shortcut: SHORTCUTS.search,
+      run: () => uiStore.actions.requestFocus("search"),
+      enabled: view !== null,
+    },
+    {
       label: filter ? "Hide filters" : "Filter…",
       shortcut: SHORTCUTS.toggleFilters,
       run: () => void updateSearch({ filter: filter ? undefined : {} }),

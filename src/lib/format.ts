@@ -33,3 +33,8 @@ export function pluralize(count: number, singular: string, plural = `${singular}
 export function displayName(asset: { title: string | null; originalFilename: string }): string {
   return asset.title || asset.originalFilename;
 }
+
+/** `151_000_000` → `151 MB`. */
+export function formatMegabytes(bytes: number): string {
+  return `${Math.round(bytes / 1_000_000)} MB`;
+}

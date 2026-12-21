@@ -231,6 +231,14 @@ fn every_command_answers_the_page() {
     assert_eq!((&saved["enabled"], &saved["provider"]), (&json!(true), &json!("bedrock")));
     page.ok("cancel_suggest", json!({}));
 
+    // Smart search: off until its model is downloaded, and nothing is found while it is.
+    let smart = page.ok("smart_search_info", json!({}));
+    assert_eq!(keys(&smart), set(&["installed", "downloadBytes"]));
+    assert_eq!(smart["installed"], false);
+    assert!(page.err("smart_scores", json!({ "text": "red door" })).contains("Smart search"));
+    assert!(page.err("embed_photos", json!({})).contains("Smart search"));
+    page.ok("remove_smart_search", json!({}));
+
     // The index can be thrown away and rebuilt from the vault.
     assert_eq!(page.ok("rebuild_index", json!({})), 3);
     let rebuilt = page.ok("list_assets", json!({}));

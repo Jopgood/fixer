@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 import { ApiKeyField } from "@/components/ai/api-key-field";
 import { ModelPicker } from "@/components/ai/model-picker";
+import { SmartSearchSetting } from "@/components/ai/smart-search-setting";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -102,6 +103,9 @@ function AiSettingsPage() {
         />
         Also send my 200 most-used tags, so Claude reuses them
       </Label>
+
+      <h1 className="mt-6 text-xl font-bold">Smart search</h1>
+      <SmartSearchSetting />
     </div>
   );
 }

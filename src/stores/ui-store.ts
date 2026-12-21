@@ -4,7 +4,7 @@ import type { SuggestEstimate } from "@/lib/api/suggestions";
 import { FIT, zoomBy, type Zoom } from "@/lib/zoom";
 
 /** Fields a shortcut or command can send the cursor to. */
-export type FocusTarget = "title" | "tag" | "collection-name";
+export type FocusTarget = "title" | "tag" | "collection-name" | "search";
 
 type UiState = {
   /** The focused photo is shown large in place of the grid. */

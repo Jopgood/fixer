@@ -21,6 +21,9 @@ pub enum Error {
     Media(String),
     #[error("{0}")]
     Ai(String),
+    /// Smart search: its download, or its model.
+    #[error("{0}")]
+    Search(String),
     #[error("{}: {source}", path.display())]
     Sidecar { path: PathBuf, source: xmp_toolkit::XmpError },
     #[error(transparent)]

@@ -6,6 +6,7 @@
 //!   and the records in `.fixer/` (rolls, collections, kit).
 //! - `index`: the per-Mac SQLite index and image cache, rebuildable from the vault.
 //! - `media` and `ai`: reading photos through ImageIO, and asking Claude.
+//! - `search`: smart search's model, run on this Mac.
 
 mod ai;
 mod commands;
@@ -18,6 +19,7 @@ mod library;
 mod media;
 mod menu;
 mod recent_vaults;
+mod search;
 mod state;
 mod tags;
 mod vault;
@@ -69,5 +71,10 @@ fn handler<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + Sync
         commands::ai::suggest_estimate,
         commands::ai::suggest,
         commands::ai::cancel_suggest,
+        commands::search::smart_search_info,
+        commands::search::install_smart_search,
+        commands::search::remove_smart_search,
+        commands::search::embed_photos,
+        commands::search::smart_scores,
     ]
 }

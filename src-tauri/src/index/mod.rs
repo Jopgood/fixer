@@ -14,7 +14,7 @@ use std::path::Path;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 /// Bump when the table changes: an older index is dropped and rebuilt from the vault.
-const SCHEMA_VERSION: i32 = 5;
+const SCHEMA_VERSION: i32 = 6;
 
 const SCHEMA: &str = "
     DROP TABLE IF EXISTS assets;
@@ -36,7 +36,11 @@ const SCHEMA: &str = "
       -- ponytail: waiting suggestions as JSON; a table if the queue needs SQL
       caption TEXT, suggestions TEXT NOT NULL DEFAULT '[]');
     CREATE INDEX assets_hash ON assets(hash);
-    CREATE INDEX assets_roll ON assets(roll_id);";
+    CREATE INDEX assets_roll ON assets(roll_id);
+    -- Smart search's image vectors, by content hash so a rebuild keeps them.
+    -- ponytail: scanned whole in Rust; sqlite-vec if a library outgrows ~100k photos.
+    DROP TABLE IF EXISTS embeddings;
+    CREATE TABLE embeddings (hash TEXT PRIMARY KEY, vector BLOB NOT NULL);";
 
 const UPSERT: &str = "
     INSERT INTO assets (path, hash, original_filename, imported_at, favorite, width, height,
@@ -145,6 +149,41 @@ impl Index {
         Ok(assets)
     }
 
+    /// Photos smart search hasn't seen yet: id, path and hash.
+    pub fn unembedded(&self) -> Result<Vec<(i64, String, String)>> {
+        let conn = self.conn();
+        let mut stmt = conn.prepare(
+            "SELECT id, path, hash FROM assets WHERE hash NOT IN (SELECT hash FROM embeddings) ORDER BY id",
+        )?;
+        let rows = stmt
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+            .collect::<rusqlite::Result<_>>()?;
+        Ok(rows)
+    }
+
+    pub fn set_embedding(&self, hash: &str, vector: &[f32]) -> Result<()> {
+        let bytes: Vec<u8> = vector.iter().flat_map(|x| x.to_le_bytes()).collect();
+        self.conn()
+            .execute("INSERT OR REPLACE INTO embeddings (hash, vector) VALUES (?1, ?2)", (hash, bytes))?;
+        Ok(())
+    }
+
+    /// Every photo's vector, by photo id.
+    pub fn embeddings(&self) -> Result<Vec<(i64, Vec<f32>)>> {
+        let conn = self.conn();
+        let mut stmt =
+            conn.prepare("SELECT a.id, e.vector FROM assets a JOIN embeddings e ON e.hash = a.hash")?;
+        let rows = stmt
+            .query_map([], |r| {
+                let bytes: Vec<u8> = r.get(1)?;
+                let vector =
+                    bytes.chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect();
+                Ok((r.get(0)?, vector))
+            })?
+            .collect::<rusqlite::Result<_>>()?;
+        Ok(rows)
+    }
+
     /// One connection, shared. A panic mid-query can't leave SQLite in a bad state, so a
     /// poisoned lock is still safe to use.
     fn conn(&self) -> MutexGuard<'_, Connection> {
@@ -250,6 +289,11 @@ mod tests {
         assert_eq!(assets[0].camera, None);
         assert_eq!(index.path_of(assets[1].id).unwrap(), "b.jpg");
         assert!(index.has_hash("blake3:aa").unwrap() && !index.has_hash("blake3:cc").unwrap());
+
+        assert_eq!(index.unembedded().unwrap().len(), 2);
+        index.set_embedding("blake3:aa", &[0.5, -1.0]).unwrap();
+        assert_eq!(index.embeddings().unwrap(), [(assets[1].id, vec![0.5, -1.0])]);
+        assert_eq!(index.unembedded().unwrap(), [(assets[0].id, "a.jpg".into(), "blake3:bb".into())]);
 
         drop(index);
         assert!(!Index::open(dir.path()).unwrap().is_new(), "an up-to-date index is kept");
