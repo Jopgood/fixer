@@ -1,4 +1,5 @@
 import { AutosaveField } from "@/components/autosave-field";
+import { DateField } from "@/components/date-field";
 import { DetailFacts } from "@/components/detail/detail-facts";
 import { DetailHeading } from "@/components/detail/detail-heading";
 import { InheritedHint } from "@/components/detail/inherited-hint";
@@ -41,13 +42,12 @@ export function FrameDetail({ asset }: { asset: Asset }) {
         {roll && <span className="text-muted-foreground"> of {roll.count}</span>}
       </DetailHeading>
       <PhotoFields asset={asset} />
-      <AutosaveField
+      <DateField
         label="Shot"
-        mono
+        allowTime
         value={own.shotDate ?? ""}
-        placeholder={
-          roll?.shotFrom ? formatDateRange(roll.shotFrom, roll.shotTo) : "2026-08-14 or 2026-08-14T10:30"
-        }
+        inherited={roll?.shotFrom ? formatDateRange(roll.shotFrom, roll.shotTo) : undefined}
+        near={roll?.shotFrom}
         hint={<InheritedHint own={!!own.shotDate} onClear={() => save({ shotDate: null })} />}
         onSave={(shotDate) => save({ shotDate })}
       />

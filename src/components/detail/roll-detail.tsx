@@ -1,4 +1,5 @@
 import { AutosaveField } from "@/components/autosave-field";
+import { DateField } from "@/components/date-field";
 import { DetailHeading } from "@/components/detail/detail-heading";
 import { FieldRow } from "@/components/field-row";
 import { OptionSelect } from "@/components/option-select";
@@ -6,7 +7,7 @@ import { useKit, useSaveKit } from "@/lib/api/kit";
 import { useUpdateRoll, type RollWithCount } from "@/lib/api/rolls";
 import { INLINE_CONTROL } from "@/lib/field-styles";
 import { parseIso, PUSH_STEPS, pushLabel } from "@/lib/film";
-import { PARTIAL_DATE_HINT, pluralize } from "@/lib/format";
+import { pluralize } from "@/lib/format";
 import { KIT_LISTS, rememberInKit, stockName, type KitField } from "@/lib/kit";
 
 const PUSH_OPTIONS = PUSH_STEPS.map((stops) => ({ value: String(stops), label: pushLabel(stops) }));
@@ -78,33 +79,25 @@ export function RollDetail({ roll }: { roll: RollWithCount }) {
         onSave={pickFromKit("camera")}
       />
       <AutosaveField label="Lens" list={KIT_LISTS.lenses} value={roll.lens} onSave={pickFromKit("lens")} />
-      <AutosaveField
-        label="Shot from"
-        mono
-        value={roll.shotFrom}
-        placeholder={PARTIAL_DATE_HINT}
-        onSave={(shotFrom) => save({ shotFrom })}
-      />
-      <AutosaveField
+      <DateField label="Shot from" value={roll.shotFrom} onSave={(shotFrom) => save({ shotFrom })} />
+      <DateField
         label="to"
-        mono
         value={roll.shotTo}
         placeholder="optional"
+        notBefore={roll.shotFrom}
         onSave={(shotTo) => save({ shotTo })}
       />
       <AutosaveField label="Lab" grow value={roll.lab} onSave={(lab) => save({ lab })} />
-      <AutosaveField
+      <DateField
         label="Developed"
-        mono
         value={roll.developed}
-        placeholder={PARTIAL_DATE_HINT}
+        near={roll.shotTo || roll.shotFrom}
         onSave={(developed) => save({ developed })}
       />
-      <AutosaveField
+      <DateField
         label="Scanned"
-        mono
         value={roll.scanned}
-        placeholder={PARTIAL_DATE_HINT}
+        near={roll.developed || roll.shotTo || roll.shotFrom}
         onSave={(scanned) => save({ scanned })}
       />
       <AutosaveField label="Notes" multiline value={roll.notes} onSave={(notes) => save({ notes })} />
