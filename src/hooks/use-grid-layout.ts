@@ -1,4 +1,5 @@
 import { useEffect, useState, type RefObject } from "react";
+import { flushSync } from "react-dom";
 
 import { GRID_PADDING, gridLayout } from "@/lib/grid";
 
@@ -18,8 +19,13 @@ export function useGridLayout(
     const header = headerRef.current;
     if (!scroll || !header) return;
     const observer = new ResizeObserver(() => {
-      setWidth(scroll.clientWidth - 2 * GRID_PADDING);
-      setHeaderHeight(header.offsetHeight);
+      // Hidden behind the loupe: keep the last shape.
+      if (scroll.clientWidth === 0) return;
+      // Before this frame paints, or the tiles show at the new width in rows of the old height.
+      flushSync(() => {
+        setWidth(scroll.clientWidth - 2 * GRID_PADDING);
+        setHeaderHeight(header.offsetHeight);
+      });
     });
     observer.observe(scroll);
     observer.observe(header);

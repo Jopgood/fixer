@@ -1,18 +1,21 @@
 import { useLocation } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
-import { BrowserTabs } from "@/components/browser/browser-tabs";
 import { BrowserTopbar, type Crumbs } from "@/components/browser/browser-topbar";
 import { FilterBar } from "@/components/browser/filter-bar";
+import type { GridEmptyProps } from "@/components/browser/grid-empty";
 import { Loupe } from "@/components/browser/loupe";
 import { PhotoGrid } from "@/components/browser/photo-grid";
 import { SmartSearchBanner } from "@/components/browser/smart-search-banner";
 import { SuggestBanner } from "@/components/browser/suggest-banner";
 import { DetailPanel } from "@/components/detail/detail-panel";
+import { SidebarProvider } from "@/components/ui/sidebar";
 import { useBrowseSearch } from "@/hooks/use-browse-search";
 import { useBrowserHotkeys } from "@/hooks/use-browser-hotkeys";
+import { useDetailPanel } from "@/hooks/use-detail-panel";
 import { useEditTargets } from "@/hooks/use-edit-targets";
 import { useViewAssets } from "@/hooks/use-view-assets";
+import type { QuickFilterId } from "@/lib/quick-filters";
 import { useUi } from "@/stores/ui-store";
 
 type PhotoBrowserProps = {
@@ -21,11 +24,12 @@ type PhotoBrowserProps = {
   title?: ReactNode;
   /** Under the title: a roll's chips, the suggestion groups. */
   header?: ReactNode;
-  /** All · Favourites · Untagged. Off where it would repeat the view. */
-  showTabs?: boolean;
+  /** The one-click filters to offer here; those that wouldn't narrow the view are left out. */
+  quickFilters: readonly QuickFilterId[];
   /** Label tiles by frame number (a roll). */
   frameNumbers?: boolean;
-  emptyMessage?: string;
+  /** What to say when the view itself holds nothing. */
+  empty?: GridEmptyProps;
   /** The detail panel while nothing is selected: the roll or collection itself. */
   idlePanel?: ReactNode;
 };
@@ -39,47 +43,52 @@ export function PhotoBrowser({
   crumbs,
   title = crumbs.page,
   header,
-  showTabs = true,
+  quickFilters,
   frameNumbers = false,
-  emptyMessage = "Nothing here.",
+  empty,
   idlePanel,
 }: PhotoBrowserProps) {
   useBrowserHotkeys();
   const { visible } = useViewAssets();
   const { focused } = useEditTargets();
-  const { tab, filter } = useBrowseSearch();
+  const { quick } = useBrowseSearch();
   const loupe = useUi((s) => s.loupe);
+  const { open: detailOpen, setOpen: setDetailOpen } = useDetailPanel();
   const pathname = useLocation({ select: (location) => location.pathname });
   const showLoupe = loupe && focused !== null;
 
   return (
-    <div className="flex min-h-0 min-w-0 flex-1">
-      <main className="flex min-w-0 flex-1 flex-col">
-        <BrowserTopbar crumbs={crumbs} />
-        {filter && <FilterBar filter={filter} />}
-        <SmartSearchBanner />
-        <SuggestBanner />
-        {showLoupe && <Loupe key={focused.id} asset={focused} />}
-        <PhotoGrid
-          assets={visible}
-          header={
-            <header className="flex flex-col gap-3.5 px-5 pt-5">
-              <h1 className="text-xl font-semibold tracking-tight wrap-anywhere">{title}</h1>
-              {header}
-              {showTabs && (
-                <div className="border-b pb-3">
-                  <BrowserTabs />
-                </div>
-              )}
-            </header>
-          }
-          emptyMessage={emptyMessage}
-          frameNumbers={frameNumbers}
-          hidden={showLoupe}
-          scrollResetKey={`${pathname}:${tab}`}
-        />
-      </main>
-      <DetailPanel idle={idlePanel} />
-    </div>
+    <SidebarProvider
+      open={detailOpen}
+      onOpenChange={setDetailOpen}
+      // The grid takes its new width at once and only the panel slides, so tiles aren't resized every frame.
+      className="min-h-0 min-w-0 flex-1 flex-col [&_[data-slot=sidebar-gap]]:transition-none"
+      style={{ "--sidebar-width": "308px" } as React.CSSProperties}
+    >
+      <BrowserTopbar crumbs={crumbs} />
+      <FilterBar quickFilters={quickFilters} />
+      {/* Clip rather than hide: focusing a field while the panel slides in would scroll a hidden overflow. */}
+      <div className="relative flex min-h-0 flex-1 overflow-clip">
+        <div className="flex min-w-0 flex-1 flex-col">
+          <SmartSearchBanner />
+          <SuggestBanner />
+          {showLoupe && <Loupe key={focused.id} asset={focused} />}
+          <PhotoGrid
+            assets={visible}
+            header={
+              <header className="flex flex-col gap-3.5 px-5 pt-5">
+                <h1 className="text-xl font-semibold tracking-tight wrap-anywhere">{title}</h1>
+                {header}
+              </header>
+            }
+            empty={empty}
+            frameNumbers={frameNumbers}
+            hidden={showLoupe}
+            scrollResetKey={`${pathname}:${quick ?? ""}`}
+          />
+        </div>
+        <DetailPanel idle={idlePanel} />
+      </div>
+    </SidebarProvider>
   );
 }

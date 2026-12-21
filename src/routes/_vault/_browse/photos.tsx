@@ -1,7 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { PhotoBrowser } from "@/components/browser/photo-browser";
-import { useAssets } from "@/lib/api/assets";
 
 export const Route = createFileRoute("/_vault/_browse/photos")({
   staticData: { view: "all" },
@@ -9,11 +8,11 @@ export const Route = createFileRoute("/_vault/_browse/photos")({
 });
 
 function AllPhotos() {
-  const empty = useAssets().length === 0;
   return (
     <PhotoBrowser
       crumbs={{ section: "Library", page: "All photos" }}
-      emptyMessage={empty ? "No photos yet. Import a folder to start." : undefined}
+      quickFilters={["favourites", "untagged", "film", "digital"]}
+      empty={{ title: "No photos yet", description: "Import a folder to start." }}
     />
   );
 }

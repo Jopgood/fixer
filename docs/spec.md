@@ -147,7 +147,9 @@ The core loop is import a roll, describe the roll once, then go through its fram
 
 **Grid and loupe**
 
-- Virtualised grid for thousands of thumbnails, with a filter bar: stock, camera, collection, place, person, tag, rating, date range
+- Virtualised grid for thousands of thumbnails, with a filter bar
+- Filter bar: quick filters that suit the view (Favourites, Untagged, Film, Digital…), then a filter menu (⇧F) for tag, place, collection, rating, shot date, film stock, camera, lens and roll. Each filter is a chip reading “is”, “is any of” or “is not”, and only values that would narrow the view are offered. Search takes the bar's place on Cmd+F
+- The detail panel on the right can be hidden (Cmd+I, or the button beside the filter button) to give the photos its room. Fixer remembers the choice, and asking to rename or tag a photo brings the panel back
 - Loupe for one frame at a time, with shortcuts: arrows to move, 0–5 to rate, P/X to pick or reject, T to tag, C to add to a collection
 - Multi-select to apply tags or collections to many frames at once
 

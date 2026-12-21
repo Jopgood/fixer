@@ -4,6 +4,7 @@ import { DigitalDetail } from "@/components/detail/digital-detail";
 import { FrameDetail } from "@/components/detail/frame-detail";
 import { KitDatalists } from "@/components/detail/kit-datalists";
 import { ManyDetail } from "@/components/detail/many-detail";
+import { Sidebar, SidebarContent } from "@/components/ui/sidebar";
 import { useEditTargets } from "@/hooks/use-edit-targets";
 
 /**
@@ -25,9 +26,17 @@ export function DetailPanel({ idle }: { idle?: ReactNode }) {
   );
 
   return (
-    <aside className="flex w-[300px] flex-none flex-col gap-2.5 overflow-y-auto border-l p-4 select-text">
-      <KitDatalists />
-      {content}
-    </aside>
+    <Sidebar
+      side="right"
+      variant="floating"
+      role="complementary"
+      aria-label="Details"
+      className="pt-0 pl-0 [&>[data-slot=sidebar-inner]]:overflow-hidden [&>[data-slot=sidebar-inner]]:bg-popover"
+    >
+      <SidebarContent className="gap-2.5 p-4 text-foreground select-text">
+        <KitDatalists />
+        {content}
+      </SidebarContent>
+    </Sidebar>
   );
 }

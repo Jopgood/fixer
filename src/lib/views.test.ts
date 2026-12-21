@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { selectTab, selectViewAssets, suggestionGroups } from "@/lib/views";
+import { selectViewAssets, suggestionGroups } from "@/lib/views";
 import { makeAsset, makeSuggestion } from "@/test/fixtures";
 
 const frame3 = makeAsset({ id: 1, rollId: "r1", frameNo: 3, tags: ["dusk"] });
@@ -34,14 +34,6 @@ describe("selectViewAssets", () => {
   it("narrows the suggestions queue to one group", () => {
     expect(ids(selectViewAssets(all, { kind: "suggestions", group: null }))).toEqual([3, 2]);
     expect(ids(selectViewAssets(all, { kind: "suggestions", group: "place:Boston" }))).toEqual([3]);
-  });
-});
-
-describe("selectTab", () => {
-  it("filters favourites and untagged", () => {
-    expect(ids(selectTab(all, "favourites"))).toEqual([2]);
-    expect(ids(selectTab(all, "untagged"))).toEqual([2, 3]);
-    expect(ids(selectTab(all, "all"))).toEqual([1, 2, 3]);
   });
 });
 

@@ -1,17 +1,18 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { useCallback, useMemo } from "react";
+import { useCallback } from "react";
 
 import type { BrowseSearch } from "@/lib/browse-search";
-import { EMPTY_FILTER } from "@/lib/filters";
+import type { Filter } from "@/lib/filters";
+
+const NO_FILTER: Filter = [];
 
 /**
- * The grid's tab, filter, search and group from the URL. Read loosely, so pages that
+ * The grid's quick filter, filter chips, search and group from the URL. Read loosely, so pages that
  * aren't grids (the command menu is on every page) get the defaults.
  */
 export function useBrowseSearch() {
-  const { tab = "all", filter: setInUrl, q = "", group } = useSearch({ strict: false });
-  const filter = useMemo(() => setInUrl && { ...EMPTY_FILTER, ...setInUrl }, [setInUrl]);
-  return { tab, filter, q, group };
+  const { quick, filter = NO_FILTER, q = "", group } = useSearch({ strict: false });
+  return { quick, filter, q, group };
 }
 
 export function useUpdateBrowseSearch() {

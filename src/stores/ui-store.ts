@@ -21,7 +21,14 @@ type UiState = {
    * call, because the field may not exist yet (a new collection's name).
    */
   focusRequest: FocusTarget | null;
+  /** The search field stands in for the quick filters. */
+  searchOpen: boolean;
+  filterMenuOpen: boolean;
+  /** Kept between launches, unlike the rest. */
+  detailOpen: boolean;
 };
+
+const DETAIL_OPEN_KEY = "detail-open";
 
 const initialUi: UiState = {
   loupe: false,
@@ -30,6 +37,9 @@ const initialUi: UiState = {
   presenting: null,
   suggestRequest: null,
   focusRequest: null,
+  searchOpen: false,
+  filterMenuOpen: false,
+  detailOpen: localStorage.getItem(DETAIL_OPEN_KEY) !== "false",
 };
 
 export const uiStore = createStore(initialUi, ({ setState }) => ({
@@ -45,10 +55,19 @@ export const uiStore = createStore(initialUi, ({ setState }) => ({
   askToSuggest: (request: NonNullable<UiState["suggestRequest"]>) =>
     setState((s) => ({ ...s, suggestRequest: request })),
   dismissSuggestRequest: () => setState((s) => ({ ...s, suggestRequest: null })),
-  requestFocus: (target: FocusTarget) => setState((s) => ({ ...s, focusRequest: target })),
+  /** For the detail panel's fields, so it opens the panel. */
+  requestFocus: (target: Exclude<FocusTarget, "search">) =>
+    setState((s) => ({ ...s, focusRequest: target, detailOpen: true })),
+  openSearch: () =>
+    setState((s) => ({ ...s, searchOpen: true, filterMenuOpen: false, focusRequest: "search" })),
+  closeSearch: () => setState((s) => ({ ...s, searchOpen: false })),
+  setFilterMenuOpen: (filterMenuOpen: boolean) => setState((s) => ({ ...s, filterMenuOpen })),
+  setDetailOpen: (detailOpen: boolean) => setState((s) => ({ ...s, detailOpen })),
   clearFocusRequest: () => setState((s) => ({ ...s, focusRequest: null })),
-  reset: () => setState(() => initialUi),
+  reset: () => setState((s) => ({ ...initialUi, detailOpen: s.detailOpen })),
 }));
+
+uiStore.subscribe(({ detailOpen }) => localStorage.setItem(DETAIL_OPEN_KEY, String(detailOpen)));
 
 export function useUi<T>(select: (state: UiState) => T): T {
   return useSelector(uiStore, select);

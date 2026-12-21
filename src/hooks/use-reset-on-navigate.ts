@@ -4,12 +4,14 @@ import { useEffect } from "react";
 import { selectionStore } from "@/stores/selection-store";
 import { uiStore } from "@/stores/ui-store";
 
-/** Moving to another view starts afresh: nothing selected, back to the grid. */
+/** Moving to another view starts afresh: nothing selected, back to the grid, search put away. */
 export function useResetOnNavigate() {
   const pathname = useLocation({ select: (location) => location.pathname });
 
   useEffect(() => {
     selectionStore.actions.clear();
     uiStore.actions.setLoupe(false);
+    uiStore.actions.closeSearch();
+    uiStore.actions.setFilterMenuOpen(false);
   }, [pathname]);
 }

@@ -1,6 +1,4 @@
 import type { Asset, Suggestion } from "@/lib/api/assets";
-import type { BrowseTab } from "@/lib/browse-search";
-import { isPlace } from "@/lib/tags";
 
 export type View =
   | { kind: "all" | "favourites" | "digital" }
@@ -22,7 +20,7 @@ function suggestionKey(s: { kind: string; value: string }) {
 
 const byFrame = (a: Asset, b: Asset) => (a.frameNo ?? 0) - (b.frameNo ?? 0);
 
-/** The photos a view shows, in order, before filters and tabs. */
+/** The photos a view shows, in order, before any filters. */
 export function selectViewAssets(assets: Asset[], view: View): Asset[] {
   switch (view.kind) {
     case "all":
@@ -44,13 +42,6 @@ export function selectViewAssets(assets: Asset[], view: View): Asset[] {
         )
         .sort((a, b) => (a.rollId ?? "").localeCompare(b.rollId ?? "") || byFrame(a, b));
   }
-}
-
-export function selectTab(assets: Asset[], tab: BrowseTab): Asset[] {
-  if (tab === "favourites") return assets.filter((asset) => asset.favorite);
-  // A place has its own field, so it doesn't count as tagging.
-  if (tab === "untagged") return assets.filter((asset) => asset.tags.every(isPlace));
-  return assets;
 }
 
 export type SuggestionGroup = {
