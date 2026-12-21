@@ -27,8 +27,17 @@ function ButtonTooltip({
   const [open, setOpen] = React.useState(false);
   if (quiet && open) setOpen(false);
 
+  // Wrapping a focused button replaces it, so its blur never closes the tooltip.
+  const disabled = !!children.props.disabled;
+  const [wasDisabled, setWasDisabled] = React.useState(disabled);
+  if (disabled !== wasDisabled) {
+    setWasDisabled(disabled);
+    setOpen(false);
+  }
+
   return (
-    <Tooltip open={open} onOpenChange={setOpen}>
+    // Hoverable, it would stay open over the control above it and take its clicks.
+    <Tooltip open={open} onOpenChange={setOpen} disableHoverableContent>
       <TooltipTrigger
         asChild
         onFocus={(event) => {
@@ -37,7 +46,7 @@ function ButtonTooltip({
         }}
       >
         {/* A disabled button gets no hover events. */}
-        {children.props.disabled ? <span className="inline-flex">{children}</span> : children}
+        {disabled ? <span className="inline-flex">{children}</span> : children}
       </TooltipTrigger>
       <TooltipContent
         className={cn("flex max-w-xs items-center gap-2 wrap-anywhere", shortcut && "pr-1.5", className)}

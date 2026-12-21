@@ -3,6 +3,7 @@ import { XIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { ButtonTooltip } from "@/components/ui/button-tooltip";
+
 /** One applied filter: its name, the parts that change it, and a button to remove it. */
 export function FilterChip({
   Icon,
