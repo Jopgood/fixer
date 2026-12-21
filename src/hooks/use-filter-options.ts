@@ -3,9 +3,9 @@ import { useCallback, useMemo } from "react";
 import { useSmartScores } from "@/lib/api/smart-search";
 import {
   filterOptions,
-  filterValueLabel,
   offeredProperties,
   typedDateOptions,
+  type FilterOption,
   type FilterProperty,
 } from "@/lib/filters";
 import { applySearch, parseQuery } from "@/lib/search";
@@ -29,23 +29,28 @@ export function useFilterOptions() {
     [inView, query, rollsById, scores],
   );
   const properties = useMemo(() => offeredProperties(inView, filter, rollsById), [inView, filter, rollsById]);
+  // Counting every property is slow in a big library, so typing and moving the highlight reuse it.
+  const existingFor = useMemo(() => {
+    const counted = new Map<FilterProperty, FilterOption[]>();
+    return (property: FilterProperty) => {
+      const options =
+        counted.get(property) ?? filterOptions(inView, candidates, filter, property, rollsById, names);
+      counted.set(property, options);
+      return options;
+    };
+  }, [inView, candidates, filter, rollsById, names]);
   const optionsFor = useCallback(
     (property: FilterProperty, typed: string) => {
       const text = typed.trim().toLowerCase();
-      const dates = property === "date" ? typedDateOptions(text, candidates, filter, rollsById) : [];
-      const existing = filterOptions(inView, candidates, filter, property, rollsById)
-        .map((option) => ({ ...option, label: filterValueLabel(property, option.value, names) }))
-        .filter(
-          ({ value, label }) =>
-            !dates.some((date) => date.value === value) &&
-            (label.toLowerCase().includes(text) || (property === "date" && value.startsWith(text))),
-        );
-      return [
-        ...dates.map((option) => ({ ...option, label: filterValueLabel(property, option.value, names) })),
-        ...existing,
-      ];
+      const dates = property === "date" ? typedDateOptions(text, candidates, filter, rollsById, names) : [];
+      const existing = existingFor(property).filter(
+        ({ value, label }) =>
+          !dates.some((date) => date.value === value) &&
+          (label.toLowerCase().includes(text) || (property === "date" && value.startsWith(text))),
+      );
+      return [...dates, ...existing];
     },
-    [inView, candidates, filter, rollsById, names],
+    [existingFor, candidates, filter, rollsById, names],
   );
 
   return { properties, optionsFor };

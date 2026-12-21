@@ -1,7 +1,7 @@
 import { useFormatForDisplay } from "@tanstack/react-hotkeys";
 import { Command as CommandPrimitive } from "cmdk";
 import { ChevronRightIcon, SearchIcon } from "lucide-react";
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
 import { FilterValues } from "@/components/browser/filter-values";
 import {
@@ -46,9 +46,15 @@ export function FilterMenuContent() {
 
   const text = typed.trim().toLowerCase();
   const shown = properties.filter((property) => PROPERTY_LABELS[property].label.toLowerCase().includes(text));
-  const values = text
-    ? properties.flatMap((property) => optionsFor(property, text).map((option) => ({ property, ...option })))
-    : [];
+  const values = useMemo(
+    () =>
+      text
+        ? properties.flatMap((property) =>
+            optionsFor(property, text).map((option) => ({ property, ...option })),
+          )
+        : [],
+    [text, properties, optionsFor],
+  );
   const firstGear = shown.find((property) => GEAR_PROPERTIES.includes(property));
 
   const openSubmenu = (property: FilterProperty, focused: boolean) => {
@@ -96,7 +102,8 @@ export function FilterMenuContent() {
       }}
       onCloseAutoFocus={(e) => {
         // Opened from the grid, focus on the button would have Space open the menu again.
-        if (!openedByButton || uiStore.state.searchOpen) e.preventDefault();
+        const { searchOpen, presenting } = uiStore.state;
+        if (!openedByButton || searchOpen || presenting) e.preventDefault();
       }}
     >
       <Command shouldFilter={false} label="Add filter" value={highlighted} onValueChange={setHighlighted}>

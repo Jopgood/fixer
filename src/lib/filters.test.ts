@@ -10,6 +10,7 @@ import {
   offeredProperties,
   toggleValue,
   typedDateOptions,
+  withEdited,
   type Condition,
   type FilterProperty,
   type RollsById,
@@ -29,6 +30,7 @@ const frame = makeAsset({
 const override = makeAsset({ id: 2, rollId: "r1", setCamera: "Leica M6", shotDate: "2026-09-02" });
 const digital = makeAsset({ id: 3, camera: "Sony A7 IV", shotDate: "2025-12-31", collections: ["c1"] });
 const all = [frame, override, digital];
+const names = new Map([["c1", "Prints"]]);
 
 const ids = (assets: { id: number }[]) => assets.map((asset) => asset.id);
 const matching = (property: FilterProperty, values: string[], not?: boolean) =>
@@ -90,6 +92,19 @@ describe("toggleValue", () => {
     expect(toggleValue(toggleValue(two, "tag", "dusk"), "tag", "sea")).toEqual([]);
   });
 
+  it("keeps a chip's place and its is not while its only value is swapped", () => {
+    const tag: Condition = { property: "tag", values: ["dusk"], not: true };
+    const lens: Condition = { property: "lens", values: ["50mm"] };
+    const edited = { condition: tag, index: 0 };
+    const emptied = toggleValue(withEdited([tag, lens], edited), "tag", "dusk");
+    expect(emptied).toEqual([lens]);
+    expect(withEdited(emptied, edited)).toEqual([{ ...tag, values: [] }, lens]);
+    expect(toggleValue(withEdited(emptied, edited), "tag", "sea")).toEqual([
+      { ...tag, values: ["sea"] },
+      lens,
+    ]);
+  });
+
   it("keeps one minimum rating", () => {
     expect(toggleValue([{ property: "rating", values: ["3"] }], "rating", "4")).toEqual([
       { property: "rating", values: ["4"] },
@@ -114,16 +129,21 @@ describe("toggleValue", () => {
 
 describe("filterOptions", () => {
   it("offers what the photos have, newest month first", () => {
-    expect(filterOptions(all, all, [], "date", rolls)).toEqual([
-      { value: "2026-09", count: 1 },
-      { value: "2026-08", count: 1 },
-      { value: "2025-12", count: 1 },
+    expect(filterOptions(all, all, [], "date", rolls, names)).toEqual([
+      { value: "2026-09", label: "Sep 2026", count: 1 },
+      { value: "2026-08", label: "Aug 2026", count: 1 },
+      { value: "2025-12", label: "Dec 2025", count: 1 },
     ]);
-    expect(filterOptions(all, all, [], "place", rolls).map((o) => o.value)).toEqual([
+    expect(filterOptions(all, all, [], "place", rolls, names).map((o) => o.value)).toEqual([
       "Places|US",
       "Places|US|Boston",
     ]);
-    expect(filterOptions(all, all, [], "rating", rolls).map((o) => o.value)).toEqual(["4", "3", "2", "1"]);
+    expect(filterOptions(all, all, [], "rating", rolls, names).map((o) => o.value)).toEqual([
+      "4",
+      "3",
+      "2",
+      "1",
+    ]);
   });
 
   it("counts alongside the other filters, not its own", () => {
@@ -131,15 +151,39 @@ describe("filterOptions", () => {
       { property: "roll", values: ["r1"] },
       { property: "camera", values: ["Leica M6"] },
     ];
-    expect(filterOptions(all, all, filter, "camera", rolls)).toEqual([
-      { value: "Leica M6", count: 1 },
-      { value: "Nikon FM2", count: 1 },
-      { value: "Sony A7 IV", count: 0 },
+    expect(filterOptions(all, all, filter, "camera", rolls, names)).toEqual([
+      { value: "Leica M6", label: "Leica M6", count: 1 },
+      { value: "Nikon FM2", label: "Nikon FM2", count: 1 },
+      { value: "Sony A7 IV", label: "Sony A7 IV", count: 0 },
+    ]);
+  });
+
+  it("sorts collections and rolls by name, whatever their ids and case", () => {
+    const photos = [makeAsset({ id: 5, collections: ["aa", "mm", "zz"] }), makeAsset({ id: 6 })];
+    const called = new Map([
+      ["aa", "Zulu"],
+      ["mm", "beach"],
+      ["zz", "Alpha"],
+    ]);
+    const options = filterOptions(photos, photos, [], "collection", rolls, called);
+    expect(options.map((o) => o.label)).toEqual(["Alpha", "beach", "Zulu"]);
+  });
+
+  it("counts for a year every photo that choosing it shows", () => {
+    const dated = ["2026", "2026-08-01", "2026-09-01", "2025-01-01"].map((shotDate, id) =>
+      makeAsset({ id, shotDate }),
+    );
+    const options = filterOptions(dated, dated, [], "date", rolls, names);
+    expect(options.map((o) => [o.value, o.count])).toEqual([
+      ["2026-09", 1],
+      ["2026-08", 1],
+      ["2026", 3],
+      ["2025-01", 1],
     ]);
   });
 
   it("leaves out a value every photo shares", () => {
-    expect(filterOptions([frame, override], [frame, override], [], "stock", rolls)).toEqual([]);
+    expect(filterOptions([frame, override], [frame, override], [], "stock", rolls, names)).toEqual([]);
   });
 });
 
@@ -154,6 +198,11 @@ describe("offeredProperties", () => {
     ]);
   });
 
+  it("ignores the order of tags", () => {
+    const photos = [makeAsset({ id: 5, tags: ["a", "b"] }), makeAsset({ id: 6, tags: ["b", "a"] })];
+    expect(offeredProperties(photos, [], rolls)).toEqual([]);
+  });
+
   it("keeps a property that is already filtering", () => {
     expect(offeredProperties([frame], [{ property: "stock", values: ["x"] }], rolls)).toEqual(["stock"]);
   });
@@ -161,7 +210,6 @@ describe("offeredProperties", () => {
 
 describe("labels", () => {
   it("reads naturally", () => {
-    const names = new Map([["c1", "Prints"]]);
     expect(filterValueLabel("place", "Places|US|Boston", names)).toBe("US › Boston");
     expect(filterValueLabel("collection", "c1", names)).toBe("Prints");
     expect(filterValueLabel("rating", "4", names)).toBe("4★ and up");
@@ -182,11 +230,12 @@ describe("labels", () => {
   });
 
   it("reads a typed date as either end of a range", () => {
-    expect(typedDateOptions("2026-08", all, [], rolls)).toEqual([
-      { value: "from:2026-08", count: 2 },
-      { value: "to:2026-08", count: 2 },
+    expect(typedDateOptions("2026-08", all, [], rolls, names)).toEqual([
+      { value: "from:2026-08", label: "From Aug 2026", count: 2 },
+      { value: "to:2026-08", label: "Until Aug 2026", count: 2 },
     ]);
-    expect(typedDateOptions("aug", all, [], rolls)).toEqual([]);
+    expect(typedDateOptions("2026-13", all, [], rolls, names)).toEqual([]);
+    expect(typedDateOptions("aug", all, [], rolls, names)).toEqual([]);
   });
 });
 

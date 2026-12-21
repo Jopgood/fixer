@@ -15,14 +15,17 @@ export function useBrowseSearch() {
   return { quick, filter, q, group };
 }
 
+type Patch = Partial<BrowseSearch>;
+
+/** Pass a function when the change builds on what's there: it gets the latest, not the last rendered. */
 export function useUpdateBrowseSearch() {
   const navigate = useNavigate();
 
   return useCallback(
-    (patch: Partial<BrowseSearch>) =>
+    (patch: Patch | ((prev: BrowseSearch) => Patch)) =>
       navigate({
         to: ".",
-        search: (prev) => ({ ...prev, ...patch }),
+        search: (prev) => ({ ...prev, ...(typeof patch === "function" ? patch(prev) : patch) }),
         replace: true,
       }),
     [navigate],

@@ -13,5 +13,6 @@ export function useResetOnNavigate() {
     uiStore.actions.setLoupe(false);
     uiStore.actions.closeSearch();
     uiStore.actions.setFilterMenuOpen(false);
+    uiStore.actions.editFilter(null);
   }, [pathname]);
 }

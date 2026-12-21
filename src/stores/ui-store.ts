@@ -1,6 +1,7 @@
 import { createStore, useSelector } from "@tanstack/react-store";
 
 import type { SuggestEstimate } from "@/lib/api/suggestions";
+import type { EditedCondition } from "@/lib/filters";
 import { FIT, zoomBy, type Zoom } from "@/lib/zoom";
 
 /** Fields a shortcut or command can send the cursor to. */
@@ -24,6 +25,8 @@ type UiState = {
   /** The search field stands in for the quick filters. */
   searchOpen: boolean;
   filterMenuOpen: boolean;
+  /** The filter chip whose values are open. */
+  editedFilter: EditedCondition | null;
   /** Kept between launches, unlike the rest. */
   detailOpen: boolean;
 };
@@ -39,6 +42,7 @@ const initialUi: UiState = {
   focusRequest: null,
   searchOpen: false,
   filterMenuOpen: false,
+  editedFilter: null,
   detailOpen: localStorage.getItem(DETAIL_OPEN_KEY) !== "false",
 };
 
@@ -50,7 +54,13 @@ export const uiStore = createStore(initialUi, ({ setState }) => ({
   openCommandMenu: (query = "") => setState((s) => ({ ...s, commandMenu: { open: true, query } })),
   closeCommandMenu: () => setState((s) => ({ ...s, commandMenu: { open: false, query: "" } })),
   present: (ids: number[], startIndex: number) =>
-    setState((s) => ({ ...s, presenting: { ids, startIndex }, zoom: FIT })),
+    setState((s) => ({
+      ...s,
+      presenting: { ids, startIndex },
+      zoom: FIT,
+      filterMenuOpen: false,
+      editedFilter: null,
+    })),
   stopPresenting: () => setState((s) => ({ ...s, presenting: null, zoom: FIT })),
   askToSuggest: (request: NonNullable<UiState["suggestRequest"]>) =>
     setState((s) => ({ ...s, suggestRequest: request })),
@@ -62,6 +72,7 @@ export const uiStore = createStore(initialUi, ({ setState }) => ({
     setState((s) => ({ ...s, searchOpen: true, filterMenuOpen: false, focusRequest: "search" })),
   closeSearch: () => setState((s) => ({ ...s, searchOpen: false })),
   setFilterMenuOpen: (filterMenuOpen: boolean) => setState((s) => ({ ...s, filterMenuOpen })),
+  editFilter: (editedFilter: EditedCondition | null) => setState((s) => ({ ...s, editedFilter })),
   setDetailOpen: (detailOpen: boolean) => setState((s) => ({ ...s, detailOpen })),
   clearFocusRequest: () => setState((s) => ({ ...s, focusRequest: null })),
   reset: () => setState((s) => ({ ...initialUi, detailOpen: s.detailOpen })),

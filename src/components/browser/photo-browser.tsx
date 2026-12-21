@@ -1,5 +1,5 @@
 import { useLocation } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 
 import { BrowserTopbar, type Crumbs } from "@/components/browser/browser-topbar";
 import { FilterBar } from "@/components/browser/filter-bar";
@@ -16,7 +16,7 @@ import { useDetailPanel } from "@/hooks/use-detail-panel";
 import { useEditTargets } from "@/hooks/use-edit-targets";
 import { useViewAssets } from "@/hooks/use-view-assets";
 import type { QuickFilterId } from "@/lib/quick-filters";
-import { useUi } from "@/stores/ui-store";
+import { uiStore, useUi } from "@/stores/ui-store";
 
 type PhotoBrowserProps = {
   crumbs: Crumbs;
@@ -56,6 +56,12 @@ export function PhotoBrowser({
   const { open: detailOpen, setOpen: setDetailOpen } = useDetailPanel();
   const pathname = useLocation({ select: (location) => location.pathname });
   const showLoupe = loupe && focused !== null;
+
+  // Its photo was filtered away; left on, the next click would open large.
+  const loupeLost = loupe && focused === null;
+  useEffect(() => {
+    if (loupeLost) uiStore.actions.setLoupe(false);
+  }, [loupeLost]);
 
   return (
     <SidebarProvider

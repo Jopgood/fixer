@@ -5,10 +5,12 @@ import { useFilterNames } from "@/hooks/use-filter-names";
 import { useFilters } from "@/hooks/use-filters";
 import { PROPERTY_LABELS } from "@/lib/filter-properties";
 import { conditionLabel, type Condition } from "@/lib/filters";
+import { uiStore, useUi } from "@/stores/ui-store";
 
-export function ConditionChip({ condition }: { condition: Condition }) {
+export function ConditionChip({ condition, index }: { condition: Condition; index: number }) {
   const { property } = condition;
   const { flip, remove } = useFilters();
+  const open = useUi((s) => s.editedFilter?.condition.property === property);
   const { operator, value } = conditionLabel(condition, useFilterNames());
 
   return (
@@ -23,11 +25,22 @@ export function ConditionChip({ condition }: { condition: Condition }) {
           {operator}
         </button>
       )}
-      <Popover>
+      <Popover
+        open={open}
+        onOpenChange={(next) => uiStore.actions.editFilter(next ? { condition, index } : null)}
+      >
         <PopoverTrigger className="max-w-72 truncate" title={value}>
-          {value}
+          {value || <span className="text-muted-foreground">…</span>}
         </PopoverTrigger>
-        <PopoverContent align="start" sideOffset={6} className="w-60 p-0">
+        <PopoverContent
+          align="start"
+          sideOffset={6}
+          className="w-60 p-0"
+          onCloseAutoFocus={(e) => {
+            // On the chip, focus would have Space open it again instead of pausing the slideshow.
+            if (uiStore.state.presenting) e.preventDefault();
+          }}
+        >
           <FilterValues property={property} focused />
         </PopoverContent>
       </Popover>

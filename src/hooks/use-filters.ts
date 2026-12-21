@@ -1,4 +1,11 @@
-import { flipCondition, toggleValue, withoutProperty, type Filter, type FilterProperty } from "@/lib/filters";
+import {
+  flipCondition,
+  toggleValue,
+  withEdited,
+  withoutProperty,
+  type Filter,
+  type FilterProperty,
+} from "@/lib/filters";
 import { uiStore } from "@/stores/ui-store";
 
 import { useBrowseSearch, useUpdateBrowseSearch } from "@/hooks/use-browse-search";
@@ -7,14 +14,19 @@ import { useBrowseSearch, useUpdateBrowseSearch } from "@/hooks/use-browse-searc
 export function useFilters() {
   const { quick, filter, q } = useBrowseSearch();
   const updateSearch = useUpdateBrowseSearch();
-  const set = (next: Filter) => void updateSearch({ filter: next.length ? next : undefined });
+  const change = (apply: (filter: Filter) => Filter) =>
+    void updateSearch(({ filter: prev = [] }) => {
+      const next = apply(prev);
+      return { filter: next.length ? next : undefined };
+    });
 
   return {
     filter,
     active: filter.length > 0 || q !== "" || quick !== undefined,
-    toggle: (property: FilterProperty, value: string) => set(toggleValue(filter, property, value)),
-    flip: (property: FilterProperty) => set(flipCondition(filter, property)),
-    remove: (property: FilterProperty) => set(withoutProperty(filter, property)),
+    toggle: (property: FilterProperty, value: string) =>
+      change((prev) => toggleValue(withEdited(prev, uiStore.state.editedFilter), property, value)),
+    flip: (property: FilterProperty) => change((prev) => flipCondition(prev, property)),
+    remove: (property: FilterProperty) => change((prev) => withoutProperty(prev, property)),
     clear: () => {
       uiStore.actions.closeSearch();
       void updateSearch({ quick: undefined, filter: undefined, q: undefined });

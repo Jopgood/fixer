@@ -5,6 +5,7 @@ import { FilterChip } from "@/components/browser/filter-chip";
 import { Button } from "@/components/ui/button";
 import { useBrowseSearch, useUpdateBrowseSearch } from "@/hooks/use-browse-search";
 import { useFilters } from "@/hooks/use-filters";
+import { withEdited } from "@/lib/filters";
 import { uiStore, useUi } from "@/stores/ui-store";
 
 /** What is narrowing the grid now. A search shows here once its field is put away. */
@@ -13,8 +14,12 @@ export function FilterChips() {
   const updateSearch = useUpdateBrowseSearch();
   const { clear } = useFilters();
   const searchOpen = useUi((s) => s.searchOpen);
+  const conditions = withEdited(
+    filter,
+    useUi((s) => s.editedFilter),
+  );
   const keptSearch = searchOpen ? "" : q;
-  if (!filter.length && !keptSearch) return null;
+  if (!conditions.length && !keptSearch) return null;
 
   return (
     <div className="flex items-center gap-4 rounded-lg border bg-muted/30 p-2.5">
@@ -31,8 +36,8 @@ export function FilterChips() {
             </button>
           </FilterChip>
         )}
-        {filter.map((condition) => (
-          <ConditionChip key={condition.property} condition={condition} />
+        {conditions.map((condition, index) => (
+          <ConditionChip key={condition.property} condition={condition} index={index} />
         ))}
       </div>
       <Button variant="ghost" size="sm" onClick={clear}>
