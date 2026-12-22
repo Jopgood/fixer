@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isBefore, isPartialDate, readDate, stepDate } from "@/lib/dates";
+import { isBefore, isPartialDate, joinTime, readDate, stepDate } from "@/lib/dates";
 import { formatDateTime } from "@/lib/format";
 
 it("accepts real dates of any precision", () => {
@@ -64,11 +64,33 @@ describe("readDate", () => {
       "aug 2026 10:30": "Add a day before the time",
       "10:30": "Add a day before the time",
       "14 aug 25:00": "That time doesn’t exist",
+      "14 Aug 2026, 16:4": "Not a time yet",
+      "aug 14, 202": "Not a date yet",
     };
     for (const [typed, error] of Object.entries(cases)) {
       expect(read(typed), typed).toEqual({ date: null, error });
     }
     expect(readDate("14 aug 2026 10:30").date).toBeNull();
+  });
+
+  it("reads a time from its own box", () => {
+    const times = {
+      "16:45": "T16:45",
+      "1645": "T16:45",
+      "16.45": "T16:45",
+      "4:45pm": "T16:45",
+      "445 pm": "T16:45",
+      "905": "T09:05",
+      "4pm": "T16:00",
+      " ": "",
+    };
+    for (const [typed, time] of Object.entries(times)) {
+      expect(read(joinTime("14 Aug 2026", typed)), typed).toEqual({ date: `2026-08-14${time}` });
+    }
+    for (const typed of ["1", "16", "16:4", "4:45p", "soon"]) {
+      expect(read(joinTime("14 Aug 2026", typed)), typed).toEqual({ date: null, error: "Not a time yet" });
+    }
+    expect(read(joinTime("14 Aug 2026", "2575")).date).toBeNull();
   });
 
   it("reads back what the field shows", () => {
