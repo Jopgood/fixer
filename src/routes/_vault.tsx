@@ -15,6 +15,7 @@ import { assetsQueryOptions } from "@/lib/api/assets";
 import { collectionsQueryOptions } from "@/lib/api/collections";
 import { kitQueryOptions } from "@/lib/api/kit";
 import { rollsQueryOptions } from "@/lib/api/rolls";
+import { sidebarOrderQueryOptions } from "@/lib/api/sidebar";
 import { vaultStore } from "@/stores/vault-store";
 
 /** Everything inside an open vault. Without one, back to the welcome screen. */
@@ -29,6 +30,7 @@ export const Route = createFileRoute("/_vault")({
       queryClient.ensureQueryData(rollsQueryOptions),
       queryClient.ensureQueryData(collectionsQueryOptions),
       queryClient.ensureQueryData(kitQueryOptions),
+      queryClient.ensureQueryData(sidebarOrderQueryOptions),
     ]),
   component: VaultLayout,
 });

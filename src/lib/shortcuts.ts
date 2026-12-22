@@ -24,6 +24,8 @@ export const SHORTCUTS = {
   zoomIn: "Mod+=",
   zoomOut: "Mod+-",
   zoomToFit: "Mod+0",
+  moveUp: "Alt+ArrowUp",
+  moveDown: "Alt+ArrowDown",
 } as const;
 
 /** Number keys set the rating; 0 clears it. */
