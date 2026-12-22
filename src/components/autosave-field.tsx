@@ -90,7 +90,7 @@ export function AutosaveField({
   return (
     <FieldRow label={label} hint={hint}>
       {multiline ? (
-        <Textarea {...control} rows={3} className={cn(className, "field-sizing-fixed min-h-0 resize-y")} />
+        <Textarea {...control} rows={3} className={cn(className, "field-sizing-fixed resize-y")} />
       ) : grow ? (
         <Textarea
           {...control}
