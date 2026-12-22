@@ -7,6 +7,7 @@ pub mod edit;
 pub mod files;
 pub mod kit;
 pub mod roll;
+pub mod sidebar;
 pub mod sidecar;
 pub mod suggestion;
 

@@ -21,6 +21,7 @@ use crate::index::{Asset, Cache, Index, IndexRow};
 use crate::media;
 use crate::vault::collection::{self, Collection};
 use crate::vault::kit::{self, Kit};
+use crate::vault::sidebar::{self, SidebarOrder};
 use crate::vault::sidecar::{self, Sidecar};
 use crate::vault::{self, Vault, relative_path, roll};
 use std::path::{Path, PathBuf};
@@ -85,6 +86,14 @@ impl Library {
 
     pub fn save_kit(&self, kit: &Kit) -> Result<()> {
         kit::save(&self.vault.path, kit)
+    }
+
+    pub fn sidebar_order(&self) -> SidebarOrder {
+        sidebar::load(&self.vault.path)
+    }
+
+    pub fn save_sidebar_order(&self, order: &SidebarOrder) -> Result<()> {
+        sidebar::save(&self.vault.path, order)
     }
 
     pub fn ai_settings(&self) -> ai::Settings {

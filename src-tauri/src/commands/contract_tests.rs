@@ -215,6 +215,17 @@ fn every_command_answers_the_page() {
     assert_eq!(keys(camera), set(&["maker", "model", "nickname"]));
     assert_eq!(camera["nickname"], "");
 
+    let order = page.ok("get_sidebar_order", json!({}));
+    assert_eq!(order, json!({ "views": [], "rolls": [], "collections": [] }));
+    let order = json!({ "views": ["digital", "all"], "rolls": [], "collections": [saved["id"]] });
+    page.ok("save_sidebar_order", json!({ "order": order }));
+    assert_eq!(page.ok("get_sidebar_order", json!({})), order);
+    // An empty section is how the page resets it.
+    let reset = json!({ "views": [], "rolls": [], "collections": [saved["id"]] });
+    page.ok("save_sidebar_order", json!({ "order": reset }));
+    assert_eq!(page.ok("get_sidebar_order", json!({})), reset);
+    page.ok("tap_trackpad", json!({}));
+
     // AI: off by default, and nothing is sent while it is.
     let ai = page.ok("get_ai", json!({}));
     assert_eq!(keys(&ai), set(&["enabled", "provider", "region", "model", "sendTags", "hasKey", "models"]));
