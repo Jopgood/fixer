@@ -1,5 +1,5 @@
 import { CalendarIcon } from "lucide-react";
-import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import { DatePicker } from "@/components/date-picker";
 import { FieldRow } from "@/components/field-row";
@@ -7,15 +7,9 @@ import { Input } from "@/components/ui/input";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import { isBefore, readDate, stepDate } from "@/lib/dates";
 import { INLINE_CONTROL } from "@/lib/field-styles";
+import { focusWithoutCaret } from "@/lib/focus";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
-
-/** The first click selects the whole date, so typing replaces it. */
-function focusWithoutCaret(e: MouseEvent<HTMLInputElement>) {
-  if (document.activeElement === e.currentTarget) return;
-  e.preventDefault();
-  e.currentTarget.focus();
-}
 
 /**
  * A date to type or pick, as precise as the person knows it. Leaving the
@@ -56,7 +50,6 @@ export function DateField({
   const contentRef = useRef<HTMLDivElement>(null);
   const latestValue = useRef(value);
   const leaving = useRef(false);
-  const tabbing = useRef(false);
 
   // A save elsewhere replaces what's shown.
   useEffect(() => {
@@ -182,22 +175,16 @@ export function DateField({
             if (!(e.target instanceof HTMLInputElement)) e.preventDefault();
           }}
           onKeyDown={onKeyDown}
+          // The picker is last in the page: left to WebKit, Tab would take focus out of the page.
           onKeyDownCapture={(e) => {
-            tabbing.current = e.key === "Tab";
-          }}
-          onKeyUpCapture={() => {
-            tabbing.current = false;
-          }}
-          onPointerDownCapture={() => {
-            tabbing.current = false;
+            if (e.key !== "Tab") return;
+            e.preventDefault();
+            e.stopPropagation();
+            inputRef.current?.focus();
           }}
           onBlur={(e) => {
             if (leaving.current || e.currentTarget.contains(e.relatedTarget)) return;
-            // The picker is last in the page, so Tab goes back to the field, and on from there.
-            if (tabbing.current) {
-              tabbing.current = false;
-              inputRef.current?.focus();
-            } else if (e.relatedTarget !== inputRef.current) finish(draft);
+            if (e.relatedTarget !== inputRef.current) finish(draft);
           }}
         >
           <DatePicker
@@ -206,6 +193,7 @@ export function DateField({
             allowTime={allowTime}
             inherits={!!inherited}
             onPick={pick}
+            onType={edit}
             onClear={() => {
               finish("");
               leave();

@@ -90,6 +90,10 @@ export function readDate(text: string, options: ReadOptions = {}): DateReading {
   if (!clock) return refuse("That time doesn’t exist");
   if (clock.time && !allowTime) return refuse("Only a single frame can have a time");
   const reading = readDay(clock.rest, near, now);
+  if (allowTime && reading.date === null && !clock.time) {
+    const day = /^(.*\d{4}),/.exec(text)?.[1] ?? "";
+    if (readDate(day, { near, now }).date?.length === 10) return refuse("Not a time yet");
+  }
   if (!clock.time || reading.date === null) return reading;
   if (reading.date.length < 10) return refuse("Add a day before the time");
   return {
@@ -97,6 +101,12 @@ export function readDate(text: string, options: ReadOptions = {}): DateReading {
     // A time only fits a reading that has a day.
     ...(reading.alternative?.length === 10 && { alternative: `${reading.alternative}T${clock.time}` }),
   };
+}
+
+/** A day with a time as it's being typed into a box of its own, for `readDate`. Takes `1645` and `16.45` too. */
+export function joinTime(day: string, time: string): string {
+  const typed = time.trim().replace(/^(\d{1,2})\.?(\d{2})(?!\d)/, "$1:$2");
+  return typed ? `${day}, ${typed}` : day;
 }
 
 /** Takes `10:30` or `3pm` off the end; null if there's no such time. */

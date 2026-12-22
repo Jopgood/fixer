@@ -11,10 +11,12 @@ import {
   MONTHS,
   toPartialDate,
   weekdayIndex,
+  joinTime,
   type DateParts,
   type DateReading,
 } from "@/lib/dates";
-import { formatDateTime } from "@/lib/format";
+import { focusWithoutCaret } from "@/lib/focus";
+import { formatDate, formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -37,6 +39,7 @@ export function DatePicker({
   allowTime,
   inherits,
   onPick,
+  onType,
   onClear,
   onDone,
 }: {
@@ -45,10 +48,14 @@ export function DatePicker({
   allowTime: boolean;
   inherits: boolean;
   onPick: (date: string) => void;
+  /** The whole date as text, which may not be a date yet. */
+  onType: (text: string) => void;
   onClear: () => void;
   onDone: () => void;
 }) {
-  const date = reading.date ?? "";
+  // Holds the day while the time beside it can't be read yet.
+  const [typing, setTyping] = useState<{ day: string; time: string } | null>(null);
+  const date = reading.date ?? typing?.day ?? "";
   const chosen = dateParts(date);
   const start = dateParts(date || near);
 
@@ -60,9 +67,13 @@ export function DatePicker({
   const look = (by: number) => setBrowsed({ date, year: year + by });
 
   const alternative = reading.date === null ? undefined : reading.alternative;
+  const pick = (picked: string) => {
+    setTyping(null);
+    onPick(picked);
+  };
   const pickDay = (day: number) => {
-    if (inYear && chosen.day === day) return onPick(toPartialDate(year, month));
-    onPick(toPartialDate(year, month, day) + (chosen.time && `T${chosen.time}`));
+    if (inYear && chosen.day === day) return pick(toPartialDate(year, month));
+    pick(toPartialDate(year, month, day) + (chosen.time && `T${chosen.time}`));
   };
 
   return (
@@ -84,7 +95,7 @@ export function DatePicker({
             size="xs"
             tabIndex={-1}
             className="h-5 px-0"
-            onClick={() => onPick(alternative)}
+            onClick={() => pick(alternative)}
           >
             or did you mean {formatDateTime(alternative)}?
           </Button>
@@ -108,7 +119,7 @@ export function DatePicker({
             chosen={inYear && !chosen.month}
             within
             className="flex-1 font-semibold"
-            onClick={() => onPick(String(year))}
+            onClick={() => pick(String(year))}
           >
             {year}
           </DatePart>
@@ -126,7 +137,7 @@ export function DatePicker({
                 key={name}
                 chosen={alone}
                 within={month === i + 1}
-                onClick={() => onPick(toPartialDate(year, alone ? undefined : i + 1))}
+                onClick={() => pick(toPartialDate(year, alone ? undefined : i + 1))}
               >
                 {name}
               </DatePart>
@@ -157,12 +168,19 @@ export function DatePicker({
           <label className="mt-2 flex items-center justify-between border-t pt-2 text-muted-foreground">
             Time, if you know it
             <Input
-              type="time"
-              value={chosen.time}
-              className="w-auto text-foreground [&::-webkit-calendar-picker-indicator]:hidden"
-              // Radix would keep Tab in the picker, and out of the minutes.
-              onKeyDown={(e) => e.key === "Tab" && e.stopPropagation()}
-              onChange={(e) => onPick(date.slice(0, 10) + (e.target.value && `T${e.target.value}`))}
+              value={typing?.time ?? chosen.time}
+              placeholder="hh:mm"
+              autoComplete="off"
+              spellCheck={false}
+              className="w-20 text-right text-foreground"
+              onMouseDown={focusWithoutCaret}
+              onFocus={(e) => e.currentTarget.select()}
+              onChange={(e) => {
+                const day = date.slice(0, 10);
+                setTyping({ day, time: e.target.value });
+                onType(joinTime(formatDate(day), e.target.value));
+              }}
+              onBlur={() => setTyping(null)}
             />
           </label>
         )}
