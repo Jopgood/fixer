@@ -3,6 +3,8 @@ import { queryOptions, useMutation, useQueryClient, useSuspenseQuery } from "@ta
 
 import type { SidebarOrder } from "@/lib/sidebar-order";
 
+const SAVE_ORDER = ["save-sidebar-order"];
+
 export const sidebarOrderQueryOptions = queryOptions({
   queryKey: ["sidebar-order"],
   queryFn: () => invoke<SidebarOrder>("get_sidebar_order"),
@@ -16,12 +18,19 @@ export function useSavedSidebarOrder() {
 export function useChangeSidebarOrder() {
   const queryClient = useQueryClient();
   const { mutate } = useMutation({
+    mutationKey: SAVE_ORDER,
     scope: { id: "save-sidebar-order" },
     mutationFn: (order: SidebarOrder) => invoke<void>("save_sidebar_order", { order }),
-    onError: () => queryClient.invalidateQueries(sidebarOrderQueryOptions),
+    // A reload while a save was waiting would have read the order before it.
+    onSettled: () => {
+      if (queryClient.isMutating({ mutationKey: SAVE_ORDER }) === 1) {
+        return queryClient.invalidateQueries(sidebarOrderQueryOptions);
+      }
+    },
   });
 
   return (change: (order: SidebarOrder) => SidebarOrder) => {
+    void queryClient.cancelQueries(sidebarOrderQueryOptions);
     const order = queryClient.setQueryData(
       sidebarOrderQueryOptions.queryKey,
       (saved) => saved && change(saved),
