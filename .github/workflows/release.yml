@@ -1,0 +1,71 @@
+name: Release
+
+# A version tag drafts a release. A manual run builds the same disk image without one.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # Tauri leaves the macOS 26 icon out, without failing, when Xcode is older than 26.
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check the tag matches the app's version
+        if: github.ref_type == 'tag'
+        run: |
+          version="v$(jq -r .version src-tauri/tauri.conf.json)"
+          if [ "$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME but tauri.conf.json says $version"
+            exit 1
+          fi
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm verify
+      - run: pnpm verify:rust
+      - run: pnpm tauri build --bundles app,dmg
+
+      - name: Check the app
+        run: |
+          app=src-tauri/target/release/bundle/macos/Fixer.app
+          codesign --verify --deep --strict "$app"
+          test -f "$app/Contents/Resources/Assets.car"
+          hdiutil verify src-tauri/target/release/bundle/dmg/*.dmg
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: disk-image
+          path: src-tauri/target/release/bundle/dmg/*.dmg
+          if-no-files-found: error
+
+  draft:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: disk-image
+      - name: Draft the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" ./*.dmg --draft --verify-tag --generate-notes \
+            --title "Fixer ${GITHUB_REF_NAME#v}" \
+            --notes "New to Fixer? See [how to install it](https://github.com/$GITHUB_REPOSITORY#install)."
