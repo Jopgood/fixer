@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { queryOptions, useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 
 /** Per vault, on this Mac. AI is off until the person turns it on. */
 type AiSettings = {
@@ -23,6 +23,11 @@ export const aiSettingsQueryOptions = queryOptions({
 
 export function useAiSettings() {
   return useSuspenseQuery(aiSettingsQueryOptions).data;
+}
+
+/** For pages that don't wait for the settings; the vault loads them early. */
+export function useAiEnabled() {
+  return useQuery(aiSettingsQueryOptions).data?.enabled ?? false;
 }
 
 export function useSaveAiSettings() {

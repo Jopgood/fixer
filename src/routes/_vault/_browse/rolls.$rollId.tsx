@@ -3,6 +3,7 @@ import { createFileRoute, Navigate } from "@tanstack/react-router";
 import { PhotoBrowser } from "@/components/browser/photo-browser";
 import { RollChips } from "@/components/browser/roll-chips";
 import { RollDetail } from "@/components/detail/roll-detail";
+import { RollMenu } from "@/components/menu/roll-menu";
 import { useRollsById } from "@/hooks/use-rolls-by-id";
 
 export const Route = createFileRoute("/_vault/_browse/rolls/$rollId")({
@@ -20,6 +21,7 @@ function RollPage() {
     <PhotoBrowser
       crumbs={{ section: "Rolls", page: roll.name, mono: true }}
       title={`Roll ${roll.name}`}
+      titleMenu={<RollMenu roll={roll} />}
       header={<RollChips roll={roll} />}
       quickFilters={["favourites", "untagged", "top-rated"]}
       frameNumbers

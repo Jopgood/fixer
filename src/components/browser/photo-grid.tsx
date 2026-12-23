@@ -3,10 +3,14 @@ import { useCallback, useEffect, useRef, type MouseEvent, type ReactNode } from 
 
 import { GridEmpty, type GridEmptyProps } from "@/components/browser/grid-empty";
 import { PhotoTile } from "@/components/browser/photo-tile";
+import { CommandContextMenu } from "@/components/menu/command-context-menu";
+import { PhotoMenu } from "@/components/menu/photo-menu";
 import { useGridAnchor } from "@/hooks/use-grid-anchor";
 import { useGridLayout } from "@/hooks/use-grid-layout";
 import { useGridNavigation } from "@/hooks/use-grid-navigation";
+import { usePhotoMenuRequest } from "@/hooks/use-photo-menu-request";
 import type { Asset } from "@/lib/api/assets";
+import { photoIdAt, photoMenuTarget } from "@/lib/context-menu";
 import { cn } from "@/lib/utils";
 import { selectionStore } from "@/stores/selection-store";
 import { uiStore } from "@/stores/ui-store";
@@ -46,7 +50,9 @@ export function PhotoGrid({ assets, header, empty, frameNumbers, hidden, scrollR
     scrollRef.current?.scrollTo(0, 0);
   }, [scrollResetKey]);
 
-  useGridNavigation({ assets, columns, scrollToRow: (row) => virtualizer.scrollToIndex(row) });
+  const scrollToRow = (row: number) => virtualizer.scrollToIndex(row);
+  useGridNavigation({ assets, columns, scrollToRow });
+  usePhotoMenuRequest({ assets, columns, scrollToRow });
 
   const handleSelect = useCallback(
     (id: number, event: MouseEvent) => {
@@ -60,45 +66,54 @@ export function PhotoGrid({ assets, header, empty, frameNumbers, hidden, scrollR
     },
     [assets],
   );
+  const handleContextMenu = (event: MouseEvent) => {
+    const id = photoIdAt(event.target);
+    if (id === null) event.preventDefault();
+    else selectionStore.actions.focusForMenu(id);
+  };
   const handleOpen = useCallback((id: number) => {
     selectionStore.actions.focus(id);
     uiStore.actions.setLoupe(true);
   }, []);
 
   return (
-    <div
-      ref={scrollRef}
-      hidden={hidden}
-      className={cn("relative flex-1 overflow-y-auto", assets.length === 0 && "flex flex-col")}
-    >
-      <div ref={headerRef}>{header}</div>
-      {assets.length === 0 ? (
-        <GridEmpty {...empty} />
-      ) : (
-        <div className="relative mt-4" style={{ height: rowCount * rowHeight }}>
-          {virtualizer.getVirtualItems().map((row) => (
-            <div
-              key={row.key}
-              className="absolute inset-x-0 top-0 grid gap-x-3 px-5"
-              style={{
-                transform: `translateY(${row.start - headerHeight}px)`,
-                height: row.size,
-                gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
-              }}
-            >
-              {assets.slice(row.index * columns, (row.index + 1) * columns).map((asset) => (
-                <PhotoTile
-                  key={asset.id}
-                  asset={asset}
-                  frameNumbers={frameNumbers}
-                  onSelect={handleSelect}
-                  onOpen={handleOpen}
-                />
-              ))}
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
+    <CommandContextMenu content={<PhotoMenu />}>
+      <div
+        ref={scrollRef}
+        {...photoMenuTarget()}
+        onContextMenu={handleContextMenu}
+        hidden={hidden}
+        className={cn("relative flex-1 overflow-y-auto", assets.length === 0 && "flex flex-col")}
+      >
+        <div ref={headerRef}>{header}</div>
+        {assets.length === 0 ? (
+          <GridEmpty {...empty} />
+        ) : (
+          <div className="relative mt-4" style={{ height: rowCount * rowHeight }}>
+            {virtualizer.getVirtualItems().map((row) => (
+              <div
+                key={row.key}
+                className="absolute inset-x-0 top-0 grid gap-x-3 px-5"
+                style={{
+                  transform: `translateY(${row.start - headerHeight}px)`,
+                  height: row.size,
+                  gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+                }}
+              >
+                {assets.slice(row.index * columns, (row.index + 1) * columns).map((asset) => (
+                  <PhotoTile
+                    key={asset.id}
+                    asset={asset}
+                    frameNumbers={frameNumbers}
+                    onSelect={handleSelect}
+                    onOpen={handleOpen}
+                  />
+                ))}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </CommandContextMenu>
   );
 }

@@ -2,6 +2,8 @@ import { SparkleIcon } from "lucide-react";
 import type { MouseEvent } from "react";
 
 import { TypedText } from "@/components/detail/typed-text";
+import { CommandContextMenu } from "@/components/menu/command-context-menu";
+import { MenuCommands } from "@/components/menu/menu-commands";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ButtonTooltip } from "@/components/ui/button-tooltip";
@@ -30,6 +32,16 @@ export function SuggestionsCard({ asset }: { asset: Asset }) {
   const chips = suggestions.filter((s) => s.kind !== "caption");
   const newest = suggestions[0]?.created ?? "";
   const decide = (suggestion: Suggestion) => (event: MouseEvent) => review(!event.altKey, suggestion);
+  const menu = (suggestion: Suggestion) => (
+    <MenuCommands
+      sections={[
+        [
+          { label: "Accept", run: () => review(true, suggestion) },
+          { label: "Reject", run: () => review(false, suggestion) },
+        ],
+      ]}
+    />
+  );
 
   return (
     <section className="flex flex-col gap-2 rounded-lg border border-dashed border-primary p-2.5">
@@ -60,21 +72,29 @@ export function SuggestionsCard({ asset }: { asset: Asset }) {
         </ButtonTooltip>
       </div>
       {caption && (
-        <ButtonTooltip label={HOW}>
-          <button type="button" onClick={decide(caption)} className="text-left text-xs leading-normal">
-            <TypedText text={caption.value} fresh={Date.now() - Date.parse(caption.created) < FRESH_MS} />
-          </button>
-        </ButtonTooltip>
+        <CommandContextMenu content={menu(caption)}>
+          <div>
+            <ButtonTooltip label={HOW}>
+              <button type="button" onClick={decide(caption)} className="text-left text-xs leading-normal">
+                <TypedText text={caption.value} fresh={Date.now() - Date.parse(caption.created) < FRESH_MS} />
+              </button>
+            </ButtonTooltip>
+          </div>
+        </CommandContextMenu>
       )}
       <div className="flex flex-wrap gap-1.5">
         {chips.map((suggestion) => (
-          <ButtonTooltip key={suggestion.kind + suggestion.value} label={HOW}>
-            <Badge variant="suggestion" asChild className="h-[22px] px-2 font-normal">
-              <button type="button" onClick={decide(suggestion)}>
-                {suggestion.kind === "place" ? `${suggestion.value}?` : tagLeaf(suggestion.value)}
-              </button>
-            </Badge>
-          </ButtonTooltip>
+          <CommandContextMenu key={suggestion.kind + suggestion.value} content={menu(suggestion)}>
+            <span className="inline-flex max-w-full">
+              <ButtonTooltip label={HOW}>
+                <Badge variant="suggestion" asChild className="h-[22px] px-2 font-normal">
+                  <button type="button" onClick={decide(suggestion)}>
+                    {suggestion.kind === "place" ? `${suggestion.value}?` : tagLeaf(suggestion.value)}
+                  </button>
+                </Badge>
+              </ButtonTooltip>
+            </span>
+          </CommandContextMenu>
         ))}
       </div>
     </section>

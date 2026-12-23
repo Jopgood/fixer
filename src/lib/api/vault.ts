@@ -38,3 +38,8 @@ export function useForgetRecentVault() {
 export function revealInFinder(path: string) {
   return invoke<void>("reveal_in_finder", { path });
 }
+
+/** `path` from the vault's root, as photos and rolls store theirs. */
+export function revealInVault(path: string) {
+  return revealInFinder(`${vaultStore.state.vault?.path}/${path}`);
+}

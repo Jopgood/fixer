@@ -16,6 +16,10 @@ import {
 
 import { SidebarNavItem } from "@/components/app/sidebar-nav-item";
 import { SidebarSortableMenu } from "@/components/app/sidebar-sortable-menu";
+import { CollectionMenu } from "@/components/menu/collection-menu";
+import { CommandContextMenu } from "@/components/menu/command-context-menu";
+import { MenuCommands } from "@/components/menu/menu-commands";
+import { RollMenu } from "@/components/menu/roll-menu";
 import { Button } from "@/components/ui/button";
 import { ButtonTooltip } from "@/components/ui/button-tooltip";
 import { Kbd } from "@/components/ui/kbd";
@@ -30,9 +34,10 @@ import {
   SidebarHeader,
   SidebarMenu,
 } from "@/components/ui/sidebar";
+import { useLibraryCommands } from "@/hooks/use-library-commands";
 import { useLibraryCounts } from "@/hooks/use-library-counts";
-import { useNewCollection } from "@/hooks/use-new-collection";
 import { useSidebarSections } from "@/hooks/use-sidebar-sections";
+import type { Command } from "@/lib/commands";
 import { SHORTCUTS } from "@/lib/shortcuts";
 import { uiStore } from "@/stores/ui-store";
 import { vaultStore } from "@/stores/vault-store";
@@ -49,11 +54,17 @@ const SETTINGS = [
   { to: "/settings/ai", Icon: SlidersHorizontalIcon, label: "AI settings" },
 ] as const;
 
+const resetOrder = ({ reordered, reset }: { reordered: boolean; reset: () => void }): Command => ({
+  label: "Reset order",
+  run: reset,
+  enabled: reordered,
+});
+
 export function AppSidebar() {
   const vault = useSelector(vaultStore, (s) => s.vault);
   const { views, rolls, collections } = useSidebarSections();
   const counts = useLibraryCounts();
-  const newCollection = useNewCollection();
+  const { importFolder, newCollection } = useLibraryCommands();
   const formatForDisplay = useFormatForDisplay();
   const viewCounts = { ...counts, suggestions: counts.waiting };
 
@@ -85,7 +96,12 @@ export function AppSidebar() {
               {({ id, name }, dragged) => {
                 const { to, Icon, iconClass } = VIEW_LINKS[id];
                 return (
-                  <SidebarNavItem key={id} count={viewCounts[id]} dragged={dragged}>
+                  <SidebarNavItem
+                    key={id}
+                    count={viewCounts[id]}
+                    dragged={dragged}
+                    menu={views.reordered && <MenuCommands sections={[[resetOrder(views)]]} />}
+                  >
                     <Link to={to}>
                       <Icon className={iconClass} />
                       <span>{name}</span>
@@ -98,7 +114,9 @@ export function AppSidebar() {
         </SidebarGroup>
 
         <SidebarGroup>
-          <SidebarGroupLabel className="h-7 font-normal text-muted-foreground">Rolls</SidebarGroupLabel>
+          <CommandContextMenu content={<MenuCommands sections={[[importFolder], [resetOrder(rolls)]]} />}>
+            <SidebarGroupLabel className="h-7 font-normal text-muted-foreground">Rolls</SidebarGroupLabel>
+          </CommandContextMenu>
           <SidebarGroupContent>
             {rolls.items.length === 0 && (
               <p className="px-2.5 text-[11px] text-muted-foreground">
@@ -107,7 +125,12 @@ export function AppSidebar() {
             )}
             <SidebarSortableMenu items={rolls.items} onMove={rolls.move}>
               {(roll, dragged) => (
-                <SidebarNavItem key={roll.id} count={roll.count} dragged={dragged}>
+                <SidebarNavItem
+                  key={roll.id}
+                  count={roll.count}
+                  dragged={dragged}
+                  menu={<RollMenu roll={roll} />}
+                >
                   <Link to="/rolls/$rollId" params={{ rollId: roll.id }}>
                     {roll.stock ? <DiscIcon /> : <CircleDashedIcon aria-label="Draft: no film stock yet" />}
                     <span className="font-mono text-xs">{roll.name}</span>
@@ -119,9 +142,15 @@ export function AppSidebar() {
         </SidebarGroup>
 
         <SidebarGroup>
-          <SidebarGroupLabel className="h-7 font-normal text-muted-foreground">Collections</SidebarGroupLabel>
+          <CommandContextMenu
+            content={<MenuCommands sections={[[newCollection], [resetOrder(collections)]]} />}
+          >
+            <SidebarGroupLabel className="h-7 font-normal text-muted-foreground">
+              Collections
+            </SidebarGroupLabel>
+          </CommandContextMenu>
           <ButtonTooltip label="New collection">
-            <SidebarGroupAction onClick={() => void newCollection()}>
+            <SidebarGroupAction onClick={newCollection.run}>
               <PlusIcon />
               <span className="sr-only">New collection</span>
             </SidebarGroupAction>
@@ -133,6 +162,7 @@ export function AppSidebar() {
                   key={collection.id}
                   count={counts.byCollection.get(collection.id) ?? 0}
                   dragged={dragged}
+                  menu={<CollectionMenu collection={collection} />}
                 >
                   <Link to="/collections/$collectionId" params={{ collectionId: collection.id }}>
                     <FolderIcon />

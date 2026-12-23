@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 
+import { TagMenu } from "@/components/menu/tag-menu";
 import { RemovableBadge } from "@/components/removable-badge";
 import { Input } from "@/components/ui/input";
 import { useAllTags } from "@/hooks/use-all-tags";
@@ -29,7 +30,13 @@ export function TagEditor({
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       {tags.map((tag) => (
-        <RemovableBadge key={tag} title={tag} removeLabel={`Remove ${tag}`} onRemove={() => onRemove(tag)}>
+        <RemovableBadge
+          key={tag}
+          title={tag}
+          removeLabel={`Remove ${tag}`}
+          onRemove={() => onRemove(tag)}
+          menu={<TagMenu tag={tag} onRemove={() => onRemove(tag)} />}
+        >
           {tagLeaf(tag)}
         </RemovableBadge>
       ))}

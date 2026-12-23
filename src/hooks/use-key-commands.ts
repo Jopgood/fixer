@@ -9,8 +9,8 @@ import { useSelectionActions } from "@/hooks/use-selection-actions";
 import { useViewAssets } from "@/hooks/use-view-assets";
 import { useZoomCommands } from "@/hooks/use-zoom-commands";
 
-/** The grid's key-bound commands: registered as hotkeys and listed in ⌘K from this one list. */
-export function useKeyCommands(): { selection: KeyCommand[]; viewing: KeyCommand[] } {
+/** The grid's key-bound commands: hotkeys, ⌘K and the photo menu all take them from here. */
+export function useKeyCommands() {
   const { view, visible } = useViewAssets();
   const { focused, many } = useEditTargets();
   const actions = useSelectionActions();
@@ -27,44 +27,52 @@ export function useKeyCommands(): { selection: KeyCommand[]; viewing: KeyCommand
     enabled: selected,
   }));
 
-  const selection: KeyCommand[] = [
-    {
+  const photo = {
+    favourite: {
       label: actions.allFavourite ? "Remove from favourites" : "Add to favourites",
       shortcut: SHORTCUTS.favourite,
       run: actions.toggleFavourite,
       enabled: selected,
     },
-    ...ratings,
-    {
+    openLarge: {
       label: "Open large",
       shortcut: SHORTCUTS.openLarge,
       run: () => uiStore.actions.setLoupe(true),
       enabled: selected && !loupe,
     },
-    {
+    rename: {
       label: "Rename…",
       shortcut: SHORTCUTS.rename,
       run: () => uiStore.actions.requestFocus("title"),
       enabled: selected && !many,
     },
-    {
+    addTag: {
       label: "Add tag…",
       shortcut: SHORTCUTS.addTag,
       run: () => uiStore.actions.requestFocus("tag"),
       enabled: selected,
     },
-    {
+    accept: {
       label: "Accept suggestions",
       shortcut: SHORTCUTS.acceptSuggestions,
       run: () => actions.review(true),
       enabled: actions.hasSuggestions,
     },
-    {
+    reject: {
       label: "Reject suggestions",
       shortcut: SHORTCUTS.rejectSuggestions,
       run: () => actions.review(false),
       enabled: actions.hasSuggestions,
     },
+  } satisfies Record<string, KeyCommand>;
+  const selection: KeyCommand[] = [
+    photo.favourite,
+    ...ratings,
+    photo.openLarge,
+    photo.rename,
+    photo.addTag,
+    photo.accept,
+    photo.reject,
   ];
 
   const viewing: KeyCommand[] = [
@@ -95,5 +103,5 @@ export function useKeyCommands(): { selection: KeyCommand[]; viewing: KeyCommand
     ...zoom,
   ];
 
-  return { selection, viewing };
+  return { selection, viewing, photo, ratings, zoomToFit: zoom[2] };
 }

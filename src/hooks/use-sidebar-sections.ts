@@ -39,7 +39,6 @@ export function useSidebarSections() {
             to,
           ),
         })),
-      // Nothing offers a reset yet; it needs a home such as a context menu.
       reordered: saved[key].length > 0,
       reset: () => change((order) => ({ ...order, [key]: [] })),
     };

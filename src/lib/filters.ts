@@ -136,6 +136,14 @@ function nextValues(property: FilterProperty, values: string[], value: string): 
   return [...values.filter((v) => isRange(v) && !v.startsWith(bound)), value];
 }
 
+/** Only photos with this value, in place of what the property was filtered by. */
+export function onlyValue(filter: Filter, property: FilterProperty, value: string): Filter {
+  const only = { property, values: [value] };
+  return conditionOn(filter, property)
+    ? filter.map((c) => (c.property === property ? only : c))
+    : [...filter, only];
+}
+
 /** Swap "is" and "is not". */
 export function flipCondition(filter: Filter, property: FilterProperty): Filter {
   return filter.map((c) =>

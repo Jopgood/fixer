@@ -1,5 +1,6 @@
 import {
   flipCondition,
+  onlyValue,
   toggleValue,
   withEdited,
   withoutProperty,
@@ -25,6 +26,7 @@ export function useFilters() {
     active: filter.length > 0 || q !== "" || quick !== undefined,
     toggle: (property: FilterProperty, value: string) =>
       change((prev) => toggleValue(withEdited(prev, uiStore.state.editedFilter), property, value)),
+    only: (property: FilterProperty, value: string) => change((prev) => onlyValue(prev, property, value)),
     flip: (property: FilterProperty) => change((prev) => flipCondition(prev, property)),
     remove: (property: FilterProperty) => change((prev) => withoutProperty(prev, property)),
     clear: () => {

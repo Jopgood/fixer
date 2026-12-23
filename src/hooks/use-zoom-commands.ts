@@ -4,7 +4,9 @@ import { isZoomed, MAX_SCALE, ZOOM_STEP } from "@/lib/zoom";
 import { uiStore, useUi } from "@/stores/ui-store";
 
 /** Zoom by keyboard, for the loupe and Present mode; `enabled` while a photo is shown large. */
-export function useZoomCommands(enabled: boolean): KeyCommand[] {
+export function useZoomCommands(
+  enabled: boolean,
+): [zoomIn: KeyCommand, zoomOut: KeyCommand, zoomToFit: KeyCommand] {
   const zoom = useUi((s) => s.zoom);
   const zoomed = isZoomed(zoom);
 

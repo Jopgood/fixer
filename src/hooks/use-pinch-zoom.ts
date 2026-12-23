@@ -86,7 +86,8 @@ export function usePinchZoom(
     };
 
     const onPointerDown = (event: PointerEvent) => {
-      if (event.button !== 0 || !isZoomed(zoom())) return;
+      // ⌃-click opens the photo's menu.
+      if (event.button !== 0 || event.ctrlKey || !isZoomed(zoom())) return;
       element.setPointerCapture(event.pointerId);
       drag = { pointer: event.pointerId, x: event.clientX, y: event.clientY };
     };
