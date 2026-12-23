@@ -69,6 +69,10 @@ pub fn start<R: Runtime>(app: &AppHandle<R>, library: &Arc<Library>) -> Option<W
             Err(e) => return eprintln!("watching the vault: {e}"),
         };
         let Some(library) = library.upgrade() else { return };
+        // Events were dropped, so any file may have changed.
+        if events.is_none() {
+            settle_all(app.clone(), Arc::downgrade(&library));
+        }
         {
             let mut recent = recent.lock().unwrap_or_else(PoisonError::into_inner);
             for event in events.iter().flatten().filter(|e| library.can_have_versions(&e.path)) {

@@ -31,7 +31,7 @@ impl Library {
 
     /// Save the roll file, then reindex its frames, which inherit from it.
     pub fn update_roll(&self, roll: &Roll) -> Result<()> {
-        roll::save(&self.vault.path, roll)?;
+        self.save_roll(roll)?;
         for path in self.index.roll_paths(&roll.id)? {
             self.reindex(&self.vault.path.join(path))?;
         }
@@ -61,7 +61,7 @@ impl Library {
             ..Default::default()
         };
         // Roll file first: a crash leaves an empty roll, never frames pointing at nothing.
-        roll::save(&self.vault.path, &roll)?;
+        self.save_roll(&roll)?;
         for (number, photo) in (1..).zip(&photos) {
             self.update_sidecar(photo, |sidecar| {
                 sidecar.roll_id = roll.id.clone();

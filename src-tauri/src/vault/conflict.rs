@@ -112,11 +112,15 @@ pub fn settle_record_versions<'a>(
     for version in &readable {
         keep_version(vault, record, &version.path, version.modified)?;
     }
-    if ours.is_none_or(|ours| newest.modified > ours) {
+    let bytes = fs::read(&newest.path)?;
+    // Both Macs may have settled the same versions. Writing equal files again would only make
+    // iCloud see another conflict.
+    let same = ours.is_some() && fs::read(record)? == bytes;
+    if !same && ours.is_none_or(|ours| newest.modified > ours) {
         if let Some(ours) = ours {
             keep_version(vault, record, record, ours)?;
         }
-        files::write_atomic(record, &fs::read(&newest.path)?)?;
+        files::write_atomic(record, &bytes)?;
     }
     Ok(readable)
 }
@@ -177,6 +181,22 @@ mod tests {
             fs::File::open(&record).unwrap().set_modified(ours + hour).unwrap();
             assert_eq!(fs::read_dir(vault.join(".fixer/conflicts/.fixer")).unwrap().count(), 3);
         }
+    }
+
+    #[test]
+    fn an_equal_record_version_is_not_written_again() {
+        let tmp = tempfile::tempdir().unwrap();
+        let vault = tmp.path();
+        let record = vault.join(".fixer/kit.json");
+        files::write_json(&record, &"same").unwrap();
+        let ours = modified(&record).unwrap() - std::time::Duration::from_secs(60);
+        fs::File::open(&record).unwrap().set_modified(ours).unwrap();
+        let theirs = vault.join("theirs");
+        fs::copy(&record, &theirs).unwrap();
+        let versions = [Version::new(theirs, ours + std::time::Duration::from_secs(5))];
+
+        assert_eq!(settle_record_versions(vault, &record, &versions).unwrap().len(), 1);
+        assert_eq!(modified(&record), Some(ours));
     }
 
     #[test]

@@ -26,7 +26,10 @@ impl Library {
         let _busy = self.lock();
         let root = &self.vault.path;
         let files = walk(root)?;
-        let settled = conflict::settle_records(root)?;
+        let settled = {
+            let _editing = self.lock_edits();
+            conflict::settle_records(root)?
+        };
 
         let mut gone = self.index.stamps()?;
         let mut stale = Vec::new();
@@ -119,7 +122,10 @@ impl Library {
         let before = modified(file);
         let settled = match self.versioned_photo(file) {
             Some(photo) => self.merge_sidecar_versions(&photo, &versions)?,
-            None => conflict::settle_record_versions(&self.vault.path, file, &versions)?,
+            None => {
+                let _editing = self.lock_edits();
+                conflict::settle_record_versions(&self.vault.path, file, &versions)?
+            }
         };
         for version in settled {
             version.resolve();
