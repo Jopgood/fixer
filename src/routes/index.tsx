@@ -69,10 +69,10 @@ function Welcome() {
       </aside>
       <main data-tauri-drag-region className="flex flex-1 flex-col items-center justify-center gap-10 p-12">
         <div className="flex flex-col items-center gap-3.5">
-          <svg width="64" height="64" viewBox="0 0 44 44" fill="none" aria-hidden="true">
-            <rect x="1" y="1" width="42" height="42" rx="11" className="fill-primary" />
-            <circle cx="22" cy="22" r="10" strokeWidth="3" className="stroke-background" />
-            <circle cx="22" cy="22" r="3.5" className="fill-background" />
+          <svg width="56" height="56" viewBox="0 0 60 60" className="fill-primary" aria-hidden="true">
+            <rect width="60" height="18" />
+            <rect y="21" width="39" height="18" />
+            <rect y="42" width="18" height="18" />
           </svg>
           <h1 className="text-[28px] font-bold tracking-tight">Fixer</h1>
         </div>
