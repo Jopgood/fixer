@@ -89,7 +89,7 @@ impl Library {
         Ok(merged)
     }
 
-    /// Every file `settle_versions` can settle.
+    /// Every sidecar and record in the vault.
     pub fn versioned_files(&self) -> Result<Vec<PathBuf>> {
         let root = &self.vault.path;
         let mut files = walk(root)?;
@@ -98,24 +98,26 @@ impl Library {
             // A vault without rolls or collections has no folder for them.
             files.extend(std::fs::read_dir(dir).into_iter().flatten().flatten().map(|entry| entry.path()));
         }
-        files.retain(|file| self.versioned_photo(file).is_some() || conflict::is_editable_record(root, file));
+        files.retain(|file| self.can_have_versions(file));
         Ok(files)
+    }
+
+    /// Whether `file` is a sidecar or a record, the files `settle_versions` can settle.
+    pub fn can_have_versions(&self, file: &Path) -> bool {
+        self.versioned_photo(file).is_some() || conflict::is_editable_record(&self.vault.path, file)
     }
 
     /// Settle the versions iCloud Drive kept of `file`, if it's a sidecar or a record.
     /// Returns whether the file changed. Asking takes about a millisecond a file, so check
     /// the ones that changed, not the whole vault each time.
     pub fn settle_versions(&self, file: &Path) -> Result<bool> {
-        let photo = self.versioned_photo(file);
-        if photo.is_none() && !conflict::is_editable_record(&self.vault.path, file)
-            || versions::unresolved(file).is_empty()
-        {
+        if !self.can_have_versions(file) || versions::unresolved(file).is_empty() {
             return Ok(false);
         }
         let _busy = self.lock();
         let versions = versions::unresolved(file);
         let before = modified(file);
-        let settled = match photo {
+        let settled = match self.versioned_photo(file) {
             Some(photo) => self.merge_sidecar_versions(&photo, &versions)?,
             None => conflict::settle_record_versions(&self.vault.path, file, &versions)?,
         };
