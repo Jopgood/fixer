@@ -8,17 +8,21 @@ const ARRIVAL_MS = 1200;
 type ActivityState = {
   /** The running import or AI batch, for the bar across the top. */
   progress: Progress | null;
+  /** A sync is reading photos that are new or changed. */
+  readingPhotos: boolean;
   /** Frames whose AI answer just came back. */
   arrivingIds: ReadonlySet<number>;
 };
 
 const initialActivity: ActivityState = {
   progress: null,
+  readingPhotos: false,
   arrivingIds: new Set(),
 };
 
 export const activityStore = createStore(initialActivity, ({ setState }) => ({
   setProgress: (progress: Progress | null) => setState((s) => ({ ...s, progress })),
+  setReadingPhotos: (readingPhotos: boolean) => setState((s) => ({ ...s, readingPhotos })),
   markArrived: (id: number) => {
     setState((s) => ({ ...s, arrivingIds: new Set(s.arrivingIds).add(id) }));
     setTimeout(

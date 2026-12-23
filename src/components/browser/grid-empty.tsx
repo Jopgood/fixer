@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { ImagesIcon, ListFilterIcon, XIcon } from "lucide-react";
+import { ImagesIcon, ListFilterIcon, Loader2Icon, XIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -11,17 +11,38 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { useFilters } from "@/hooks/use-filters";
+import { useLoadingLibrary } from "@/hooks/use-loading-library";
 import { useViewAssets } from "@/hooks/use-view-assets";
 import { pluralize } from "@/lib/format";
 
 export type GridEmptyProps = { Icon?: LucideIcon; title?: string; description?: string };
 
-/** The view's own words when it holds nothing; a way back when filters hid it all. */
+/**
+ * The view's own words when it holds nothing; a way back when filters hid it all. Until a
+ * newly opened vault's first photo is read, it says so instead.
+ */
 export function GridEmpty({ Icon = ImagesIcon, title = "No photos here", description }: GridEmptyProps) {
   const { inView } = useViewAssets();
   const { clear } = useFilters();
+  const loading = useLoadingLibrary();
   const filteredOut = inView.length > 0;
   const MediaIcon = filteredOut ? ListFilterIcon : Icon;
+
+  if (loading) {
+    return (
+      <Empty role="status">
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <Loader2Icon className="animate-spin motion-reduce:animate-none" />
+          </EmptyMedia>
+          <EmptyTitle>Loading photos</EmptyTitle>
+          <EmptyDescription>
+            Photos that aren't on this Mac yet have to download first, which can take a while.
+          </EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    );
+  }
 
   return (
     <Empty>

@@ -7,8 +7,9 @@ import { type Progress, type SyncReport, useSyncVault } from "@/lib/api/library"
 import { reported } from "@/lib/query-client";
 import { activityStore } from "@/stores/activity-store";
 
-/** Fewer photos than this update without a progress bar. */
-const QUIET_UP_TO = 20;
+/** A sync quicker than this shows no progress bar. */
+const QUIET_FOR_MS = 1000;
+const RELOAD_EVERY_MS = 1000;
 
 /**
  * Sync the vault when it opens, and reload whenever the core finds files changed outside
@@ -19,23 +20,38 @@ export function useVaultSync() {
   const queryClient = useQueryClient();
   const { mutateAsync } = useSyncVault();
   const showing = useRef(false);
+  const started = useRef(0);
   const reloaded = useRef(0);
 
   useEffect(() => {
     mutateAsync().catch(reported);
+    // A vault closed mid-sync never hears that it finished.
+    return () => {
+      activityStore.actions.setReadingPhotos(false);
+      if (showing.current) activityStore.actions.setProgress(null);
+      showing.current = false;
+    };
   }, [mutateAsync]);
 
   useTauriEvent<Progress>("sync-progress", (progress) => {
-    if (progress.total <= QUIET_UP_TO) return;
-    showing.current = true;
-    activityStore.actions.setProgress(progress);
-    if (Date.now() - reloaded.current > 1000) {
-      reloaded.current = Date.now();
+    const now = Date.now();
+    if (progress.done === 0) {
+      started.current = now;
+      activityStore.actions.setReadingPhotos(true);
+      return;
+    }
+    if (now - started.current > QUIET_FOR_MS) {
+      showing.current = true;
+      activityStore.actions.setProgress(progress);
+    }
+    if (now - reloaded.current > RELOAD_EVERY_MS) {
+      reloaded.current = now;
       void queryClient.invalidateQueries({ queryKey: ["assets"] });
     }
   });
 
   useTauriEvent<SyncReport>("library-changed", ({ merged }) => {
+    activityStore.actions.setReadingPhotos(false);
     if (showing.current) {
       showing.current = false;
       activityStore.actions.setProgress(null);

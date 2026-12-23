@@ -20,7 +20,7 @@ pub struct SyncReport {
 impl Library {
     /// Merge conflict copies, read again each photo whose file or sidecar changed since it
     /// was indexed, and drop rows whose photo is gone. `progress(done, total)` counts the
-    /// photos read.
+    /// photos read, from 0: the first can take a while when iCloud has to download it.
     pub fn sync(&self, progress: impl Fn(usize, usize)) -> Result<SyncReport> {
         let _busy = self.lock();
         let root = &self.vault.path;
@@ -37,6 +37,9 @@ impl Library {
         }
         let gone: Vec<String> = gone.into_keys().collect();
         self.index.remove(&gone)?;
+        if !stale.is_empty() {
+            progress(0, stale.len());
+        }
         for (done, photo) in stale.iter().enumerate() {
             // A sidecar caught halfway through syncing fails to read; the next sync retries it.
             if let Err(e) = self.reindex(photo) {
@@ -115,6 +118,7 @@ mod tests {
     use super::*;
     use crate::library::test_support::{copy_fixture, new_library};
     use crate::vault::edit::Edit;
+    use std::cell::RefCell;
     use std::fs;
     use std::time::Duration;
 
@@ -123,7 +127,9 @@ mod tests {
         let (tmp, mac_a) = new_library();
         mac_a.import(&copy_fixture("scans", &tmp.path().join("scans")), |_, _| {}).unwrap();
         let mac_b = Library::open(mac_a.vault().clone(), &tmp.path().join("index-b")).unwrap();
-        assert_eq!(mac_b.sync(|_, _| {}).unwrap().changed, 3);
+        let seen = RefCell::new(Vec::new());
+        assert_eq!(mac_b.sync(|done, total| seen.borrow_mut().push((done, total))).unwrap().changed, 3);
+        assert_eq!(seen.into_inner(), [(0, 3), (1, 3), (2, 3), (3, 3)]);
         (tmp, mac_a, mac_b)
     }
 
