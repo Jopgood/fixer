@@ -11,4 +11,18 @@ Drop in a folder of photos — a lab's scans, a WeTransfer delivery, a memory ca
 
 Status: early development. See `docs/spec.md` for the plan.
 
+## Install
+
+Fixer needs macOS 14 or later on a Mac with Apple silicon.
+
+1. Download the disk image from the [latest release](https://github.com/Jopgood/fixer/releases/latest), open it and drag Fixer to Applications.
+2. Open Fixer. macOS stops it, because it isn't notarised by Apple yet.
+3. Go to System Settings > Privacy & Security, scroll down and choose **Open Anyway**. You only do this once for each version.
+
+## Release
+
+1. Set the new version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`, and merge it.
+2. Push a matching tag, such as `v0.2.0`. GitHub checks and builds that commit, then drafts a release with the disk image.
+3. Try the disk image, then publish the draft.
+
 Licence: to be decided.
