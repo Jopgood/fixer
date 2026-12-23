@@ -76,10 +76,13 @@ fn poll<R: Runtime>(app: AppHandle<R>, library: Weak<Library>) {
 /// Sync, then tell the page if anything it shows changed. `records`: rolls, collections or
 /// kit may have changed, which the page reloads.
 pub fn sync<R: Runtime>(app: &AppHandle<R>, library: &Library, records: bool) -> Result<SyncReport> {
-    let report = library.sync(|done, total| {
-        // Progress is only for show; a missed update changes nothing.
-        let _ = app.emit("sync-progress", Progress { done, total });
-    })?;
+    let report = library
+        .sync(|done, total| {
+            // Progress is only for show; a missed update changes nothing.
+            let _ = app.emit("sync-progress", Progress { done, total });
+        })
+        // Some photos may have been read, and the page is waiting to hear the sync is over.
+        .inspect_err(|_| drop(app.emit("library-changed", SyncReport::default())))?;
     if records || report.changed > 0 || report.merged > 0 {
         app.emit("library-changed", &report)?;
     }
@@ -109,6 +112,30 @@ fn is_network(_path: &Path) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use crate::library::Library;
+    use crate::library::test_support::{copy_fixture, new_library};
+    use std::fs;
+    use std::sync::mpsc;
+    use tauri::Listener;
+    use tauri::test::mock_app;
+
+    #[test]
+    fn a_sync_that_fails_still_says_it_is_over() {
+        let (tmp, mac_a) = new_library();
+        mac_a.import(&copy_fixture("scans", &tmp.path().join("scans")), |_, _| {}).unwrap();
+        let mac_b = Library::open(mac_a.vault().clone(), &tmp.path().join("index-b")).unwrap();
+        let photo = mac_a.vault().path.join(&mac_a.assets().unwrap()[0].path);
+        let sidecar = crate::vault::sidecar::path_for(&photo);
+        fs::copy(&sidecar, photo.with_file_name("conflict 2.jpg.xmp")).unwrap();
+        fs::write(mac_a.vault().path.join(".fixer/conflicts"), "in the way of the folder").unwrap();
+
+        let app = mock_app();
+        let (tx, rx) = mpsc::channel();
+        app.listen_any("library-changed", move |_| tx.send(()).unwrap());
+        assert!(super::sync(app.handle(), &mac_b, false).is_err());
+        assert!(rx.try_recv().is_ok());
+    }
+
     #[test]
     fn a_local_disk_is_not_a_network_volume() {
         assert!(!super::is_network(tempfile::tempdir().unwrap().path()));
