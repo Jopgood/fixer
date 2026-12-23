@@ -76,6 +76,7 @@ src-tauri/src/
 ## Pull requests
 
 - For a UI fix, reproduce the problem in a browser or the Mac app. Reading the code again is not a check.
+- Review most closely, and tell the reviewer about, changes to: vault, sidecar or index writes; import; saving; focus or keyboard handling.
 - In the description, say what was tried by hand and where, what was not tested, and whether stored files change.
 
 ## Rules that must not be broken
