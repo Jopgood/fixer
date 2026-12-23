@@ -52,7 +52,7 @@ jobs:
           if-no-files-found: error
 
   draft:
-    if: github.ref_type == 'tag'
+    if: github.event_name == 'push'
     needs: build
     runs-on: ubuntu-latest
     permissions:
