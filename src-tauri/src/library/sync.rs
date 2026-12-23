@@ -84,8 +84,12 @@ impl Library {
             else {
                 continue;
             };
-            let theirs_newer = modified(copy) > modified(&sidecar::path_for(&photo));
-            self.update_sidecar(&photo, |ours| ours.merge(theirs, theirs_newer))?;
+            let copied = modified(copy);
+            self.update_sidecar_as_of(&photo, |ours| {
+                let changed = modified(&sidecar::path_for(&photo));
+                ours.merge(theirs, copied > changed);
+                changed.max(copied)
+            })?;
             conflict::set_aside(&self.vault.path, copy)?;
             merged += 1;
         }
@@ -119,7 +123,7 @@ impl Library {
         }
         let _busy = self.lock();
         let versions = versions::unresolved(file);
-        let before = modified(file);
+        let before = std::fs::read(file)?;
         let settled = match self.versioned_photo(file) {
             Some(photo) => self.merge_sidecar_versions(&photo, &versions)?,
             None => {
@@ -130,7 +134,7 @@ impl Library {
         for version in settled {
             version.resolve();
         }
-        Ok(modified(file) != before)
+        Ok(std::fs::read(file)? != before)
     }
 
     /// The photo `file` is the sidecar of.
@@ -164,13 +168,14 @@ impl Library {
                 ours.merge(sidecar.clone(), newer);
                 newest = newest.max(Some(version.modified));
             }
+            newest
         };
         // When both Macs merge the same versions, writing equal files again would only make
         // iCloud see another conflict.
         let mut merged = ours.clone();
         merge(&mut merged);
         if merged != ours {
-            self.update_sidecar(photo, merge)?;
+            self.update_sidecar_as_of(photo, merge)?;
         }
         Ok(theirs.into_iter().map(|(version, _)| version).collect())
     }
@@ -207,6 +212,7 @@ mod tests {
     use crate::vault::edit::Edit;
     use std::cell::RefCell;
     use std::fs;
+    use std::os::unix::fs::MetadataExt;
     use std::time::Duration;
 
     /// Two Macs: one vault folder, an index each.
@@ -299,10 +305,17 @@ mod tests {
         let kept = mac_a.vault().path.join(".fixer/conflicts").join(&a.path);
         assert_eq!(fs::read_dir(kept.parent().unwrap()).unwrap().count(), 3);
 
-        let written = modified(&xmp);
+        assert_eq!(modified(&xmp), Some(ours_at + hour * 2), "as old as the newest edit in it");
+
+        // Every write swaps in a new file.
+        let written = fs::metadata(&xmp).unwrap().ino();
         mac_a.merge_sidecar_versions(&photo, &versions).unwrap();
-        assert_eq!(modified(&xmp), written, "nothing new, so nothing written");
+        assert_eq!(fs::metadata(&xmp).unwrap().ino(), written, "nothing new, so nothing written");
         assert_eq!(fs::read_dir(kept.parent().unwrap()).unwrap().count(), 3);
+
+        let late = [version("Late", ours_at + hour * 3, &|s| s.rating = 2)];
+        mac_a.merge_sidecar_versions(&photo, &late).unwrap();
+        assert_eq!(sidecar::read(&photo).unwrap().unwrap().rating, 2, "an edit made before the merge");
     }
 
     #[test]

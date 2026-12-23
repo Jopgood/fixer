@@ -3,7 +3,7 @@
 //! is covered. iCloud Drive keeps no second file, only hidden versions of the first
 //! (see `versions`). Nothing is deleted: a settled copy goes to `.fixer/conflicts/`.
 
-use crate::error::{Error, Result};
+use crate::error::Result;
 use crate::vault::versions::Version;
 use crate::vault::{FIXER_DIR, files, modified};
 use serde::Deserialize;
@@ -67,19 +67,22 @@ fn set_aside_path(vault: &Path, file: &Path) -> PathBuf {
 }
 
 /// Copy a version of `file` to `.fixer/conflicts/`. Named by when it was changed, so
-/// settling the same version again, here or on another Mac, makes no second copy.
+/// settling the same version again, here or on another Mac, makes no second copy. A merged
+/// file has the time of an edit in it, so different versions can share a time.
 pub fn keep_version(vault: &Path, file: &Path, version: &Path, changed: SystemTime) -> Result<()> {
     let bytes = fs::read(version)?;
     let mut dest = set_aside_path(vault, file);
     let name = dest.file_name().unwrap_or_default().to_string_lossy().into_owned();
     let changed = chrono::DateTime::<chrono::Utc>::from(changed);
-    dest.set_file_name(format!("{} {name}", changed.format("%Y%m%d-%H%M%S%.3f")));
-    if dest.exists() {
-        return if fs::read(&dest)? == bytes {
-            Ok(())
-        } else {
-            Err(Error::invalid(format!("{} already holds another version.", dest.display())))
-        };
+    let changed = changed.format("%Y%m%d-%H%M%S%.3f");
+    dest.set_file_name(format!("{changed} {name}"));
+    let mut copy = 1;
+    while dest.exists() {
+        if fs::read(&dest)? == bytes {
+            return Ok(());
+        }
+        copy += 1;
+        dest.set_file_name(format!("{changed}-{copy} {name}"));
     }
     fs::create_dir_all(dest.parent().unwrap_or(vault))?;
     files::write_atomic(&dest, &bytes)
@@ -120,7 +123,7 @@ pub fn settle_record_versions<'a>(
         if let Some(ours) = ours {
             keep_version(vault, record, record, ours)?;
         }
-        files::write_atomic(record, &bytes)?;
+        files::write_atomic_as_of(record, &bytes, Some(newest.modified))?;
     }
     Ok(readable)
 }
@@ -178,9 +181,21 @@ mod tests {
         for _ in 0..2 {
             assert_eq!(settle_record_versions(vault, &record, &versions).unwrap().len(), 2);
             assert_eq!(files::read_json::<String>(&record).unwrap().unwrap(), "newer");
-            fs::File::open(&record).unwrap().set_modified(ours + hour).unwrap();
+            assert_eq!(modified(&record), Some(ours + hour), "settling isn't an edit");
             assert_eq!(fs::read_dir(vault.join(".fixer/conflicts/.fixer")).unwrap().count(), 3);
         }
+    }
+
+    #[test]
+    fn different_versions_changed_at_the_same_time_are_all_kept() {
+        let tmp = tempfile::tempdir().unwrap();
+        let vault = tmp.path();
+        for contents in ["one", "two", "one", "two"] {
+            fs::write(vault.join("version"), contents).unwrap();
+            keep_version(vault, &vault.join("a.xmp"), &vault.join("version"), SystemTime::UNIX_EPOCH)
+                .unwrap();
+        }
+        assert_eq!(fs::read_dir(vault.join(".fixer/conflicts")).unwrap().count(), 2);
     }
 
     #[test]

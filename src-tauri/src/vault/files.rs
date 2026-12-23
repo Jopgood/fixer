@@ -7,12 +7,21 @@ use serde::de::DeserializeOwned;
 use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 /// Write beside the target then rename over it, so a crash never leaves half a file.
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
+    write_atomic_as_of(path, bytes, None)
+}
+
+/// `changed` is the modified time to give the file, if not now.
+pub fn write_atomic_as_of(path: &Path, bytes: &[u8], changed: Option<SystemTime>) -> Result<()> {
     let name = path.file_name().ok_or_else(|| Error::invalid("Not a file path."))?;
     let tmp = path.with_file_name(format!(".{}.fixer-tmp", name.to_string_lossy()));
     fs::write(&tmp, bytes)?;
+    if let Some(changed) = changed {
+        fs::File::options().write(true).open(&tmp)?.set_modified(changed)?;
+    }
     fs::rename(&tmp, path)?;
     Ok(())
 }

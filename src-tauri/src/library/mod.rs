@@ -27,6 +27,7 @@ use crate::vault::sidecar::{self, Sidecar};
 use crate::vault::{self, Vault, relative_path};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::time::SystemTime;
 
 pub struct Library {
     vault: Vault,
@@ -115,10 +116,23 @@ impl Library {
 
     /// Read one photo's sidecar, change it, write it back, then reindex the photo.
     fn update_sidecar(&self, photo: &Path, change: impl FnOnce(&mut Sidecar)) -> Result<Sidecar> {
+        self.update_sidecar_as_of(photo, |sidecar| {
+            change(sidecar);
+            None
+        })
+    }
+
+    /// `merge` returns when the newest edit it folded in was made, which becomes the file's
+    /// modified time. A merge isn't an edit, so it mustn't look newer than one.
+    fn update_sidecar_as_of(
+        &self,
+        photo: &Path,
+        merge: impl FnOnce(&mut Sidecar) -> Option<SystemTime>,
+    ) -> Result<Sidecar> {
         let _editing = self.lock_edits();
         let mut sidecar = sidecar::read_or_new(photo)?;
-        change(&mut sidecar);
-        sidecar::write(photo, &sidecar)?;
+        let changed = merge(&mut sidecar);
+        sidecar::write_as_of(photo, &sidecar, changed)?;
         self.reindex(photo)?;
         Ok(sidecar)
     }
