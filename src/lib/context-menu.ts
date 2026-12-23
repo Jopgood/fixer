@@ -40,9 +40,10 @@ export function openContextMenu(element: Element) {
 export const isTextField = (target: EventTarget | null) =>
   target instanceof Element && target.closest(TEXT_FIELD) !== null;
 
-export function isSelectedText(target: EventTarget | null): boolean {
+export function isSelectedText(x: number, y: number): boolean {
   const selection = window.getSelection();
-  return (
-    target instanceof Node && !!selection && !selection.isCollapsed && selection.containsNode(target, true)
+  if (!selection || selection.isCollapsed) return false;
+  return [...selection.getRangeAt(0).getClientRects()].some(
+    ({ left, right, top, bottom }) => x >= left && x <= right && y >= top && y <= bottom,
   );
 }

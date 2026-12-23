@@ -17,7 +17,6 @@ export function RemovableBadge({
   title?: string;
   removeLabel: string;
   onRemove: () => void;
-  /** Opens on right-clicking the chip. */
   menu: ReactNode;
 }) {
   return (

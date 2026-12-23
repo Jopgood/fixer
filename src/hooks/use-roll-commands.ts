@@ -3,6 +3,7 @@ import type { Roll } from "@/lib/api/rolls";
 import { revealInVault } from "@/lib/api/vault";
 import type { Command } from "@/lib/commands";
 import { reported } from "@/lib/query-client";
+import { selectViewAssets } from "@/lib/views";
 
 import { useOpenNamed } from "@/hooks/use-open-named";
 import { useSuggestFlow } from "@/hooks/use-suggest-flow";
@@ -18,7 +19,9 @@ export function useRollCommands() {
       suggest: {
         label: "Suggest tags for this roll",
         run: () =>
-          void suggest.ask(assets.filter((asset) => asset.rollId === roll.id).map((asset) => asset.id)),
+          void suggest.ask(
+            selectViewAssets(assets, { kind: "roll", rollId: roll.id }).map((asset) => asset.id),
+          ),
       },
       reveal: {
         label: "Reveal in Finder",

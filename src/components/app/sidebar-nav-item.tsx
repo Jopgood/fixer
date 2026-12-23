@@ -18,7 +18,6 @@ export function SidebarNavItem({
   count?: number;
   /** Its ghost is under the pointer; this is the outline left behind. */
   dragged?: boolean;
-  /** Opens on right-clicking the row. */
   menu?: ReactNode;
 }) {
   const row = (

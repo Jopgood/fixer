@@ -9,9 +9,8 @@ import { useFilters } from "@/hooks/use-filters";
 import { useCloseVault } from "@/hooks/use-close-vault";
 import { useEditTargets } from "@/hooks/use-edit-targets";
 import { useGoToCommands } from "@/hooks/use-go-to-commands";
-import { useImportPhotos } from "@/hooks/use-import-photos";
 import { useKeyCommands } from "@/hooks/use-key-commands";
-import { useNewCollection } from "@/hooks/use-new-collection";
+import { useLibraryCommands } from "@/hooks/use-library-commands";
 import { useCheckVault } from "@/hooks/use-check-vault";
 import { useRebuild } from "@/hooks/use-rebuild";
 import { useRollCommands } from "@/hooks/use-roll-commands";
@@ -33,8 +32,7 @@ export function useCommands(): CommandGroup[] {
   const goToView = useGoToCommands();
   const keyed = useKeyCommands();
   const filters = useFilters();
-  const newCollection = useNewCollection();
-  const importPhotos = useImportPhotos();
+  const { importFolder, newCollection } = useLibraryCommands();
   const rebuild = useRebuild();
   const checkVault = useCheckVault();
   const closeVault = useCloseVault();
@@ -69,8 +67,8 @@ export function useCommands(): CommandGroup[] {
   };
 
   const library: Command[] = [
-    { label: "Import folder…", run: () => void importPhotos() },
-    { label: "New collection", run: () => void newCollection() },
+    importFolder,
+    newCollection,
     { label: "Check vault for changes", run: () => void checkVault() },
     { label: "Rebuild index", shortcut: SHORTCUTS.rebuildIndex, run: () => void rebuild() },
     { label: "Close vault", run: () => void closeVault() },

@@ -34,9 +34,8 @@ import {
   SidebarHeader,
   SidebarMenu,
 } from "@/components/ui/sidebar";
-import { useImportPhotos } from "@/hooks/use-import-photos";
+import { useLibraryCommands } from "@/hooks/use-library-commands";
 import { useLibraryCounts } from "@/hooks/use-library-counts";
-import { useNewCollection } from "@/hooks/use-new-collection";
 import { useSidebarSections } from "@/hooks/use-sidebar-sections";
 import type { Command } from "@/lib/commands";
 import { SHORTCUTS } from "@/lib/shortcuts";
@@ -65,8 +64,7 @@ export function AppSidebar() {
   const vault = useSelector(vaultStore, (s) => s.vault);
   const { views, rolls, collections } = useSidebarSections();
   const counts = useLibraryCounts();
-  const newCollection = useNewCollection();
-  const importPhotos = useImportPhotos();
+  const { importFolder, newCollection } = useLibraryCommands();
   const formatForDisplay = useFormatForDisplay();
   const viewCounts = { ...counts, suggestions: counts.waiting };
 
@@ -116,16 +114,7 @@ export function AppSidebar() {
         </SidebarGroup>
 
         <SidebarGroup>
-          <CommandContextMenu
-            content={
-              <MenuCommands
-                sections={[
-                  [{ label: "Import folder…", run: () => void importPhotos() }],
-                  [resetOrder(rolls)],
-                ]}
-              />
-            }
-          >
+          <CommandContextMenu content={<MenuCommands sections={[[importFolder], [resetOrder(rolls)]]} />}>
             <SidebarGroupLabel className="h-7 font-normal text-muted-foreground">Rolls</SidebarGroupLabel>
           </CommandContextMenu>
           <SidebarGroupContent>
@@ -154,21 +143,14 @@ export function AppSidebar() {
 
         <SidebarGroup>
           <CommandContextMenu
-            content={
-              <MenuCommands
-                sections={[
-                  [{ label: "New collection", run: () => void newCollection() }],
-                  [resetOrder(collections)],
-                ]}
-              />
-            }
+            content={<MenuCommands sections={[[newCollection], [resetOrder(collections)]]} />}
           >
             <SidebarGroupLabel className="h-7 font-normal text-muted-foreground">
               Collections
             </SidebarGroupLabel>
           </CommandContextMenu>
           <ButtonTooltip label="New collection">
-            <SidebarGroupAction onClick={() => void newCollection()}>
+            <SidebarGroupAction onClick={newCollection.run}>
               <PlusIcon />
               <span className="sr-only">New collection</span>
             </SidebarGroupAction>

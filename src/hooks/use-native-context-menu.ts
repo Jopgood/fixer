@@ -8,7 +8,7 @@ export function useNativeContextMenu() {
     let onSelection = false;
     // WebKit selects the word under a right-click before `contextmenu`, so look before it does.
     const onPointerDown = (event: PointerEvent) => {
-      onSelection = isSelectedText(event.target);
+      onSelection = isSelectedText(event.clientX, event.clientY);
     };
     const onCapture = (event: MouseEvent) => {
       if (event.isTrusted && (isTextField(event.target) || onSelection)) event.stopPropagation();

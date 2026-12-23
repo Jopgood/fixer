@@ -25,7 +25,6 @@ type PhotoBrowserProps = {
   crumbs: Crumbs;
   /** The crumb's page unless given. */
   title?: ReactNode;
-  /** Opens on right-clicking the title. */
   titleMenu?: ReactNode;
   /** Under the title: a roll's chips, the suggestion groups. */
   header?: ReactNode;
