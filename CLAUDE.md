@@ -73,6 +73,11 @@ src-tauri/src/
 - Tests live beside the code (`mod tests`); shared fixtures are in `library::test_support` and `tests/fixtures/`.
 - Doc comments follow the front-end rule: what the name can't say, once, where the behaviour lives. Command wrappers need none.
 
+## Pull requests
+
+- For a UI fix, reproduce the problem in a browser or the Mac app. Reading the code again is not a check.
+- In the description, say what was tried by hand and where, what was not tested, and whether stored files change.
+
 ## Rules that must not be broken
 
 1. **Never rename or move a user's photo after import.** The original filename is kept forever. Renaming in Fixer changes a _display name_ stored in metadata only. Shoot and roll folders are named once at import and never renamed.
