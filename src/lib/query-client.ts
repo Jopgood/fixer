@@ -21,13 +21,15 @@ export const queryClient = new QueryClient({
     },
   }),
   mutationCache: new MutationCache({ onError: (error) => toast.error(describe(error)) }),
+  // Commands run on this Mac, so being offline must never hold one back.
   defaultOptions: {
     queries: {
+      networkMode: "always",
       staleTime: Infinity,
       retry: false,
       refetchOnWindowFocus: false,
     },
-    mutations: { retry: false },
+    mutations: { networkMode: "always", retry: false },
   },
 });
 
