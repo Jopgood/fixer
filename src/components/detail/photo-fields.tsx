@@ -1,5 +1,6 @@
 import { AutosaveField } from "@/components/autosave-field";
 import { FieldRow } from "@/components/field-row";
+import { PhotoCollectionMenu } from "@/components/menu/photo-collection-menu";
 import { RemovableBadge } from "@/components/removable-badge";
 import { SuggestionsCard } from "@/components/detail/suggestions-card";
 import { TagEditor } from "@/components/detail/tag-editor";
@@ -18,6 +19,7 @@ export function PhotoFields({ asset, many = false }: { asset: Asset; many?: bool
   const { edit } = useSelectionActions();
   const collections = useCollections();
   const collectionName = (id: string) => collections.find((c) => c.id === id)?.name ?? "Unknown";
+  const removeFrom = (id: string) => edit({ kind: "removeFromCollection", value: id });
 
   return (
     <>
@@ -69,7 +71,8 @@ export function PhotoFields({ asset, many = false }: { asset: Asset; many?: bool
               <RemovableBadge
                 key={id}
                 removeLabel="Remove from collection"
-                onRemove={() => edit({ kind: "removeFromCollection", value: id })}
+                onRemove={() => removeFrom(id)}
+                menu={<PhotoCollectionMenu id={id} onRemove={() => removeFrom(id)} />}
               >
                 {collectionName(id)}
               </RemovableBadge>

@@ -2,6 +2,7 @@ import { HeartIcon } from "lucide-react";
 import { memo, type MouseEvent } from "react";
 
 import type { Asset } from "@/lib/api/assets";
+import { photoMenuTarget } from "@/lib/context-menu";
 import { displayName } from "@/lib/format";
 import { fileSrc } from "@/lib/tauri";
 import { cn } from "@/lib/utils";
@@ -22,7 +23,12 @@ export const PhotoTile = memo(function PhotoTile({ asset, frameNumbers, onSelect
   const name = displayName(asset);
 
   return (
-    <div className="min-w-0" onClick={(e) => onSelect(asset.id, e)} onDoubleClick={() => onOpen(asset.id)}>
+    <div
+      {...photoMenuTarget(asset.id)}
+      className="min-w-0"
+      onClick={(e) => onSelect(asset.id, e)}
+      onDoubleClick={() => onOpen(asset.id)}
+    >
       <div
         className={cn(
           "relative aspect-[3/2] overflow-hidden rounded bg-muted",

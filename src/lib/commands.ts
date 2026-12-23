@@ -13,3 +13,17 @@ export type Command = {
 export type KeyCommand = { label: string; shortcut: RegisterableHotkey; run: () => void; enabled: boolean };
 
 export type CommandGroup = { heading: string; commands: Command[] };
+
+/** A context menu's items, in runs with a line between them. */
+export type MenuSections = (Command | { label: string; submenu: MenuSections })[][];
+
+/** What's left of a menu once commands that are off, and sections left empty, are taken out. */
+export function offeredSections(sections: MenuSections): MenuSections {
+  return sections
+    .map((section) =>
+      section.filter((entry) =>
+        "submenu" in entry ? offeredSections(entry.submenu).length > 0 : entry.enabled !== false,
+      ),
+    )
+    .filter((section) => section.length > 0);
+}

@@ -8,6 +8,8 @@ import { Loupe } from "@/components/browser/loupe";
 import { PhotoGrid } from "@/components/browser/photo-grid";
 import { SmartSearchBanner } from "@/components/browser/smart-search-banner";
 import { SuggestBanner } from "@/components/browser/suggest-banner";
+import { CommandContextMenu } from "@/components/menu/command-context-menu";
+import { PhotoMenu } from "@/components/menu/photo-menu";
 import { DetailPanel } from "@/components/detail/detail-panel";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { useBrowseSearch } from "@/hooks/use-browse-search";
@@ -15,6 +17,7 @@ import { useBrowserHotkeys } from "@/hooks/use-browser-hotkeys";
 import { useDetailPanel } from "@/hooks/use-detail-panel";
 import { useEditTargets } from "@/hooks/use-edit-targets";
 import { useViewAssets } from "@/hooks/use-view-assets";
+import { photoMenuTarget } from "@/lib/context-menu";
 import type { QuickFilterId } from "@/lib/quick-filters";
 import { uiStore, useUi } from "@/stores/ui-store";
 
@@ -22,6 +25,8 @@ type PhotoBrowserProps = {
   crumbs: Crumbs;
   /** The crumb's page unless given. */
   title?: ReactNode;
+  /** Opens on right-clicking the title. */
+  titleMenu?: ReactNode;
   /** Under the title: a roll's chips, the suggestion groups. */
   header?: ReactNode;
   /** The one-click filters to offer here; those that wouldn't narrow the view are left out. */
@@ -42,6 +47,7 @@ type PhotoBrowserProps = {
 export function PhotoBrowser({
   crumbs,
   title = crumbs.page,
+  titleMenu,
   header,
   quickFilters,
   frameNumbers = false,
@@ -55,6 +61,7 @@ export function PhotoBrowser({
   const loupe = useUi((s) => s.loupe);
   const { open: detailOpen, setOpen: setDetailOpen } = useDetailPanel();
   const pathname = useLocation({ select: (location) => location.pathname });
+  const heading = <h1 className="self-start text-xl font-semibold tracking-tight wrap-anywhere">{title}</h1>;
   const showLoupe = loupe && focused !== null;
 
   // Its photo was filtered away; left on, the next click would open large.
@@ -78,12 +85,18 @@ export function PhotoBrowser({
         <div className="flex min-w-0 flex-1 flex-col">
           <SmartSearchBanner />
           <SuggestBanner />
-          {showLoupe && <Loupe key={focused.id} asset={focused} />}
+          {showLoupe && (
+            <CommandContextMenu content={<PhotoMenu />}>
+              <div {...photoMenuTarget(focused.id)} className="flex min-h-0 flex-1 flex-col">
+                <Loupe key={focused.id} asset={focused} />
+              </div>
+            </CommandContextMenu>
+          )}
           <PhotoGrid
             assets={visible}
             header={
               <header className="flex flex-col gap-3.5 px-5 pt-5">
-                <h1 className="text-xl font-semibold tracking-tight wrap-anywhere">{title}</h1>
+                {titleMenu ? <CommandContextMenu content={titleMenu}>{heading}</CommandContextMenu> : heading}
                 {header}
               </header>
             }

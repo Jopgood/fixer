@@ -43,6 +43,7 @@ export function RollDetail({ roll }: { roll: RollWithCount }) {
         mono
         grow
         value={roll.name}
+        focusTarget="roll-name"
         onSave={(name) => save({ name: name || roll.name })}
       />
       <AutosaveField

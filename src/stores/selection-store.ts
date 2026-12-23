@@ -23,6 +23,14 @@ export const selectionStore = createStore(initialSelection, ({ setState }) => ({
   /** A plain click or an arrow key: just this one. */
   focus: (id: number) => setState(() => ({ focusedId: id, pickedIds: NONE, anchorId: id })),
 
+  /** A right-click: keeps the picked photos when it lands on one, so its menu acts on them all. */
+  focusForMenu: (id: number) =>
+    setState((state) =>
+      state.pickedIds.size > 1 && state.pickedIds.has(id)
+        ? { ...state, focusedId: id }
+        : { focusedId: id, pickedIds: NONE, anchorId: id },
+    ),
+
   /** ⌘-click: add or remove one, keeping the rest. */
   toggle: (id: number) =>
     setState(({ focusedId, pickedIds }) => {

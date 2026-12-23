@@ -38,4 +38,19 @@ describe("selectionStore", () => {
     expect(selectionStore.state.focusedId).toBe(10);
     expect(picked()).toEqual(order);
   });
+
+  it("a right-click on a picked photo keeps the others picked", () => {
+    actions.selectAll(order);
+    actions.focusForMenu(12);
+    expect(selectionStore.state.focusedId).toBe(12);
+    expect(picked()).toEqual(order);
+  });
+
+  it("a right-click outside the picked photos selects just that one", () => {
+    actions.focus(10);
+    actions.toggle(12);
+    actions.focusForMenu(14);
+    expect(selectionStore.state).toMatchObject({ focusedId: 14, anchorId: 14 });
+    expect(picked()).toEqual([]);
+  });
 });

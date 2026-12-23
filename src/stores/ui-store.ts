@@ -5,7 +5,7 @@ import type { EditedCondition } from "@/lib/filters";
 import { FIT, zoomBy, type Zoom } from "@/lib/zoom";
 
 /** Fields a shortcut or command can send the cursor to. */
-export type FocusTarget = "title" | "tag" | "collection-name" | "search";
+export type FocusTarget = "title" | "tag" | "collection-name" | "roll-name" | "search";
 
 type UiState = {
   /** The focused photo is shown large in place of the grid. */

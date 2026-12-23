@@ -8,6 +8,7 @@ import {
   filterValueLabel,
   flipCondition,
   offeredProperties,
+  onlyValue,
   toggleValue,
   typedDateOptions,
   withEdited,
@@ -35,6 +36,18 @@ const names = new Map([["c1", "Prints"]]);
 const ids = (assets: { id: number }[]) => assets.map((asset) => asset.id);
 const matching = (property: FilterProperty, values: string[], not?: boolean) =>
   ids(applyFilter(all, [{ property, values, not }], rolls));
+
+describe("onlyValue", () => {
+  const rating = { property: "rating", values: ["4"] } as const satisfies Condition;
+
+  it("adds a condition, or replaces the property's own", () => {
+    const dusk = { property: "tag", values: ["dusk"] };
+    expect(onlyValue([rating], "tag", "dusk")).toEqual([rating, dusk]);
+    expect(
+      onlyValue([{ property: "tag", values: ["dusk", "sea"], not: true }, rating], "tag", "dusk"),
+    ).toEqual([dusk, rating]);
+  });
+});
 
 describe("applyFilter", () => {
   it("lets everything through when empty", () => {

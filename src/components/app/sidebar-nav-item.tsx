@@ -1,5 +1,6 @@
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 
+import { CommandContextMenu } from "@/components/menu/command-context-menu";
 import { SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 
@@ -11,14 +12,22 @@ export function SidebarNavItem({
   children,
   count,
   dragged = false,
+  menu,
 }: {
   children: ReactElement;
   count?: number;
   /** Its ghost is under the pointer; this is the outline left behind. */
   dragged?: boolean;
+  /** Opens on right-clicking the row. */
+  menu?: ReactNode;
 }) {
-  return (
-    <SidebarMenuItem className={cn(dragged && "rounded-md opacity-50 inset-ring inset-ring-border")}>
+  const row = (
+    <SidebarMenuItem
+      className={cn(
+        "rounded-md -outline-offset-1 outline-primary data-[state=open]:outline",
+        dragged && "opacity-50 inset-ring inset-ring-border",
+      )}
+    >
       <SidebarMenuButton
         asChild
         // WebKit only lets a click or Tab focus a link that has one, and the row shortcuts need focus.
@@ -38,4 +47,5 @@ export function SidebarNavItem({
       )}
     </SidebarMenuItem>
   );
+  return menu ? <CommandContextMenu content={menu}>{row}</CommandContextMenu> : row;
 }

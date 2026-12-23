@@ -11,6 +11,7 @@ import { useEmbedPhotosInBackground } from "@/hooks/use-embed-photos-in-backgrou
 import { useResetOnNavigate } from "@/hooks/use-reset-on-navigate";
 import { useVaultSync } from "@/hooks/use-vault-sync";
 import { useVaultHotkeys } from "@/hooks/use-vault-hotkeys";
+import { aiSettingsQueryOptions } from "@/lib/api/ai-settings";
 import { assetsQueryOptions } from "@/lib/api/assets";
 import { collectionsQueryOptions } from "@/lib/api/collections";
 import { kitQueryOptions } from "@/lib/api/kit";
@@ -24,14 +25,16 @@ export const Route = createFileRoute("/_vault")({
     if (!vaultStore.state.vault) throw redirect({ to: "/" });
   },
   // Load the library before drawing it, so every view can read it directly.
-  loader: ({ context: { queryClient } }) =>
-    Promise.all([
+  loader: ({ context: { queryClient } }) => {
+    void queryClient.prefetchQuery(aiSettingsQueryOptions);
+    return Promise.all([
       queryClient.ensureQueryData(assetsQueryOptions),
       queryClient.ensureQueryData(rollsQueryOptions),
       queryClient.ensureQueryData(collectionsQueryOptions),
       queryClient.ensureQueryData(kitQueryOptions),
       queryClient.ensureQueryData(sidebarOrderQueryOptions),
-    ]),
+    ]);
+  },
   component: VaultLayout,
 });
 
