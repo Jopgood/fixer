@@ -7,12 +7,22 @@ import { MenuRunContext } from "@/lib/menu-run";
  * A right-click menu on `children`, one element that takes a ref and DOM props.
  * `content` is a `MenuCommands`, or a component drawing one, which mounts only while the menu is open.
  */
-export function CommandContextMenu({ content, children }: { content: ReactNode; children: ReactElement }) {
+export function CommandContextMenu({
+  content,
+  disabled,
+  children,
+}: {
+  content: ReactNode;
+  disabled?: boolean;
+  children: ReactElement;
+}) {
   const chosen = useRef<() => void>(undefined);
 
   return (
     <ContextMenu>
-      <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
+      <ContextMenuTrigger asChild disabled={disabled}>
+        {children}
+      </ContextMenuTrigger>
       <ContextMenuContent
         className="max-w-80 min-w-52"
         // The menu may be gone before the key reaches the page's shortcuts, so its own keys stop here.

@@ -22,6 +22,8 @@ type UiState = {
    * call, because the field may not exist yet (a new collection's name).
    */
   focusRequest: FocusTarget | null;
+  /** A photo to open the menu on, once the grid has scrolled to it. */
+  photoMenuRequest: number | null;
   /** The search field stands in for the quick filters. */
   searchOpen: boolean;
   filterMenuOpen: boolean;
@@ -40,6 +42,7 @@ const initialUi: UiState = {
   presenting: null,
   suggestRequest: null,
   focusRequest: null,
+  photoMenuRequest: null,
   searchOpen: false,
   filterMenuOpen: false,
   editedFilter: null,
@@ -75,6 +78,8 @@ export const uiStore = createStore(initialUi, ({ setState }) => ({
   editFilter: (editedFilter: EditedCondition | null) => setState((s) => ({ ...s, editedFilter })),
   setDetailOpen: (detailOpen: boolean) => setState((s) => ({ ...s, detailOpen })),
   clearFocusRequest: () => setState((s) => ({ ...s, focusRequest: null })),
+  requestPhotoMenu: (id: number) => setState((s) => ({ ...s, photoMenuRequest: id })),
+  clearPhotoMenuRequest: () => setState((s) => ({ ...s, photoMenuRequest: null })),
   reset: () => setState((s) => ({ ...initialUi, detailOpen: s.detailOpen })),
 }));
 

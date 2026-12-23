@@ -47,5 +47,10 @@ export function SidebarNavItem({
       )}
     </SidebarMenuItem>
   );
-  return menu ? <CommandContextMenu content={menu}>{row}</CommandContextMenu> : row;
+  // Wrapped even with no menu: a row gains one while it has focus, and must not remount.
+  return (
+    <CommandContextMenu content={menu} disabled={!menu}>
+      {row}
+    </CommandContextMenu>
+  );
 }

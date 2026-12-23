@@ -27,6 +27,7 @@ export function useVaultHotkeys() {
       // A row that was only clicked keeps focus while the arrow keys move through the photos.
       const element = focused && !row?.matches(":focus-visible") ? photoElement(focused.id) : row;
       if (element) openContextMenu(element);
+      else if (focused) uiStore.actions.requestPhotoMenu(focused.id);
     },
     { ignoreInputs: true },
   );

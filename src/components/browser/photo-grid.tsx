@@ -8,6 +8,7 @@ import { PhotoMenu } from "@/components/menu/photo-menu";
 import { useGridAnchor } from "@/hooks/use-grid-anchor";
 import { useGridLayout } from "@/hooks/use-grid-layout";
 import { useGridNavigation } from "@/hooks/use-grid-navigation";
+import { usePhotoMenuRequest } from "@/hooks/use-photo-menu-request";
 import type { Asset } from "@/lib/api/assets";
 import { photoIdAt, photoMenuTarget } from "@/lib/context-menu";
 import { cn } from "@/lib/utils";
@@ -49,7 +50,9 @@ export function PhotoGrid({ assets, header, empty, frameNumbers, hidden, scrollR
     scrollRef.current?.scrollTo(0, 0);
   }, [scrollResetKey]);
 
-  useGridNavigation({ assets, columns, scrollToRow: (row) => virtualizer.scrollToIndex(row) });
+  const scrollToRow = (row: number) => virtualizer.scrollToIndex(row);
+  useGridNavigation({ assets, columns, scrollToRow });
+  usePhotoMenuRequest({ assets, columns, scrollToRow });
 
   const handleSelect = useCallback(
     (id: number, event: MouseEvent) => {

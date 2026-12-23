@@ -1,4 +1,4 @@
-const TRIGGER = "[data-slot=context-menu-trigger]";
+const TRIGGER = "[data-slot=context-menu-trigger]:not([data-disabled])";
 const TEXT_FIELD = "input, textarea, [contenteditable=true]";
 
 /** Marks what the photo menu opens on: a tile or the large photo, or with no id the grid around the tiles. */

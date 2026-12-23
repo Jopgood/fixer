@@ -55,12 +55,12 @@ export function useSelectionCommands() {
     suggest: {
       label: `Suggest tags for ${thisOne}`,
       run: () => void suggest.ask(ids),
-      enabled: selected,
+      enabled: ids.length > 0,
     },
     suggestAgain: {
       label: `Suggest again for ${thisOne}`,
       run: () => void suggest.ask(ids, true),
-      enabled: selected,
+      enabled: ids.length > 0,
     },
     reveal: {
       label: "Reveal in Finder",
