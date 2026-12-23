@@ -1,12 +1,15 @@
 //! Conflict copies: the second file a sync service keeps when two Macs change the same
 //! one before syncing. Found by what's inside, never by name, so any service's naming
-//! is covered. Nothing is deleted: a settled copy moves to `.fixer/conflicts/`.
+//! is covered. iCloud Drive keeps no second file, only hidden versions of the first
+//! (see `versions`). Nothing is deleted: a settled copy goes to `.fixer/conflicts/`.
 
-use crate::error::Result;
+use crate::error::{Error, Result};
+use crate::vault::versions::Version;
 use crate::vault::{FIXER_DIR, files, modified};
 use serde::Deserialize;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 #[derive(Deserialize)]
 struct Record {
@@ -48,8 +51,7 @@ pub fn settle_records(vault: &Path) -> Result<usize> {
 
 /// Move a settled file to the same place under `.fixer/conflicts/`.
 pub fn set_aside(vault: &Path, file: &Path) -> Result<()> {
-    let relative = file.strip_prefix(vault).unwrap_or(file.file_name().map(Path::new).unwrap_or(file));
-    let mut dest = vault.join(FIXER_DIR).join("conflicts").join(relative);
+    let mut dest = set_aside_path(vault, file);
     if dest.exists() {
         let name = dest.file_name().unwrap_or_default().to_string_lossy().into_owned();
         dest.set_file_name(format!("{} {name}", chrono::Utc::now().format("%Y%m%d-%H%M%S%.3f")));
@@ -57,6 +59,66 @@ pub fn set_aside(vault: &Path, file: &Path) -> Result<()> {
     fs::create_dir_all(dest.parent().unwrap_or(vault))?;
     fs::rename(file, &dest)?;
     Ok(())
+}
+
+fn set_aside_path(vault: &Path, file: &Path) -> PathBuf {
+    let relative = file.strip_prefix(vault).unwrap_or(file.file_name().map(Path::new).unwrap_or(file));
+    vault.join(FIXER_DIR).join("conflicts").join(relative)
+}
+
+/// Copy a version of `file` to `.fixer/conflicts/`. Named by when it was changed, so
+/// settling the same version again, here or on another Mac, makes no second copy.
+pub fn keep_version(vault: &Path, file: &Path, version: &Path, changed: SystemTime) -> Result<()> {
+    let bytes = fs::read(version)?;
+    let mut dest = set_aside_path(vault, file);
+    let name = dest.file_name().unwrap_or_default().to_string_lossy().into_owned();
+    let changed = chrono::DateTime::<chrono::Utc>::from(changed);
+    dest.set_file_name(format!("{} {name}", changed.format("%Y%m%d-%H%M%S%.3f")));
+    if dest.exists() {
+        return if fs::read(&dest)? == bytes {
+            Ok(())
+        } else {
+            Err(Error::invalid(format!("{} already holds another version.", dest.display())))
+        };
+    }
+    fs::create_dir_all(dest.parent().unwrap_or(vault))?;
+    files::write_atomic(&dest, &bytes)
+}
+
+/// A file in `.fixer/` that people's edits change: a roll, a collection, the kit lists or
+/// the sidebar order.
+pub fn is_editable_record(vault: &Path, path: &Path) -> bool {
+    let Ok(relative) = path.strip_prefix(vault.join(FIXER_DIR)) else { return false };
+    match relative.parent().and_then(Path::to_str) {
+        Some("") => matches!(relative.to_str(), Some("kit.json" | "sidebar.json")),
+        Some("rolls" | "collections") => files::is_record(path),
+        _ => false,
+    }
+}
+
+/// Settle one record's versions: the one changed last becomes the file, and the rest are
+/// kept. Returns the versions dealt with; an unreadable one is left for the next try.
+pub fn settle_record_versions<'a>(
+    vault: &Path,
+    record: &Path,
+    versions: &'a [Version],
+) -> Result<Vec<&'a Version>> {
+    let readable: Vec<_> = versions
+        .iter()
+        .filter(|version| matches!(files::read_json::<serde_json::Value>(&version.path), Ok(Some(_))))
+        .collect();
+    let Some(newest) = readable.iter().max_by_key(|version| version.modified) else { return Ok(readable) };
+    let ours = modified(record);
+    for version in &readable {
+        keep_version(vault, record, &version.path, version.modified)?;
+    }
+    if ours.is_none_or(|ours| newest.modified > ours) {
+        if let Some(ours) = ours {
+            keep_version(vault, record, record, ours)?;
+        }
+        files::write_atomic(record, &fs::read(&newest.path)?)?;
+    }
+    Ok(readable)
 }
 
 #[cfg(test)]
@@ -88,5 +150,44 @@ mod tests {
         .unwrap();
         assert_eq!(kept.name, "Tour");
         assert_eq!(settle_records(vault).unwrap(), 0);
+    }
+
+    #[test]
+    fn the_record_version_changed_last_wins() {
+        let tmp = tempfile::tempdir().unwrap();
+        let vault = tmp.path();
+        let record = vault.join(".fixer/kit.json");
+        files::write_json(&record, &"ours").unwrap();
+        let ours = modified(&record).unwrap();
+        let version = |name: &str, contents: &str, modified| {
+            let path = vault.join(name);
+            fs::write(&path, contents).unwrap();
+            Version::new(path, modified)
+        };
+        let hour = std::time::Duration::from_secs(3600);
+        let versions = [
+            version("older", "\"older\"", ours - hour),
+            version("newer", "\"newer\"", ours + hour),
+            version("broken", "{ not json", ours + hour * 2),
+        ];
+
+        for _ in 0..2 {
+            assert_eq!(settle_record_versions(vault, &record, &versions).unwrap().len(), 2);
+            assert_eq!(files::read_json::<String>(&record).unwrap().unwrap(), "newer");
+            fs::File::open(&record).unwrap().set_modified(ours + hour).unwrap();
+            assert_eq!(fs::read_dir(vault.join(".fixer/conflicts/.fixer")).unwrap().count(), 3);
+        }
+    }
+
+    #[test]
+    fn only_records_people_edit_are_settled() {
+        let vault = Path::new("/vault");
+        let id = files::new_id();
+        for path in [format!("rolls/{id}.json"), format!("collections/{id}.json"), "kit.json".into()] {
+            assert!(is_editable_record(vault, &vault.join(".fixer").join(&path)), "{path}");
+        }
+        for path in ["vault.json", "rolls/copy 2.json", "conflicts/.fixer/kit.json"] {
+            assert!(!is_editable_record(vault, &vault.join(".fixer").join(path)), "{path}");
+        }
     }
 }

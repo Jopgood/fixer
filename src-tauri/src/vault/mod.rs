@@ -10,6 +10,7 @@ pub mod roll;
 pub mod sidebar;
 pub mod sidecar;
 pub mod suggestion;
+pub mod versions;
 
 use crate::error::{Error, Result};
 use serde::{Deserialize, Serialize};

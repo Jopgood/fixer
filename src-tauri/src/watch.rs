@@ -40,11 +40,16 @@ pub fn start<R: Runtime>(app: &AppHandle<R>, library: &Arc<Library>) -> Option<W
             Err(e) => return eprintln!("watching the vault: {e}"),
         };
         let Some(library) = library.upgrade() else { return };
+        // Before the sync, which reads the rolls and collections this may change.
+        let settled = settle(&library, events.iter().flatten().map(|e| e.path.as_path()));
         let records = events.as_ref().is_none_or(|events| events.iter().any(|e| is_record(&fixer, &e.path)));
-        if !records && events.is_some_and(|events| library.in_step(events.iter().map(|e| e.path.as_path()))) {
+        if settled == Settled::default()
+            && !records
+            && events.is_some_and(|events| library.in_step(events.iter().map(|e| e.path.as_path())))
+        {
             return;
         }
-        if let Err(e) = sync(&app, &library, records) {
+        if let Err(e) = sync_after(&app, &library, records, settled) {
             eprintln!("syncing the vault: {e}");
         }
     })
@@ -76,17 +81,76 @@ fn poll<R: Runtime>(app: AppHandle<R>, library: Weak<Library>) {
 /// Sync, then tell the page if anything it shows changed. `records`: rolls, collections or
 /// kit may have changed, which the page reloads.
 pub fn sync<R: Runtime>(app: &AppHandle<R>, library: &Library, records: bool) -> Result<SyncReport> {
-    let report = library
+    sync_after(app, library, records, Settled::default())
+}
+
+fn sync_after<R: Runtime>(
+    app: &AppHandle<R>,
+    library: &Library,
+    records: bool,
+    settled: Settled,
+) -> Result<SyncReport> {
+    let mut report = library
         .sync(|done, total| {
             // Progress is only for show; a missed update changes nothing.
             let _ = app.emit("sync-progress", Progress { done, total });
         })
         // Some photos may have been read, and the page is waiting to hear the sync is over.
         .inspect_err(|_| drop(app.emit("library-changed", SyncReport::default())))?;
+    report.changed += settled.records;
+    report.merged += settled.photos;
     if records || report.changed > 0 || report.merged > 0 {
         app.emit("library-changed", &report)?;
     }
     Ok(report)
+}
+
+/// Files brought up to date with versions iCloud Drive kept.
+#[derive(Default, PartialEq)]
+struct Settled {
+    photos: usize,
+    records: usize,
+}
+
+fn settle<'a>(library: &Library, files: impl Iterator<Item = &'a Path>) -> Settled {
+    let mut settled = Settled::default();
+    for file in files {
+        match library.settle_versions(file) {
+            Ok(true) if file.extension().is_some_and(|ext| ext == "xmp") => settled.photos += 1,
+            Ok(true) => settled.records += 1,
+            Ok(false) => {}
+            // Its versions stay unresolved, so the next check tries again.
+            Err(e) => eprintln!("{}: {e}", file.display()),
+        }
+    }
+    settled
+}
+
+/// Settle versions that arrived while Fixer was closed. In the background, because asking
+/// about every file in a large vault takes seconds.
+pub fn settle_all<R: Runtime>(app: AppHandle<R>, library: Weak<Library>) {
+    std::thread::spawn(move || {
+        let files = library.upgrade().map(|library| library.versioned_files());
+        let files = match files {
+            Some(Ok(files)) => files,
+            Some(Err(e)) => return eprintln!("looking for conflicts: {e}"),
+            None => return,
+        };
+        let mut settled = Settled::default();
+        for file in &files {
+            // The vault may be closed partway through.
+            let Some(library) = library.upgrade() else { return };
+            let one = settle(&library, std::iter::once(file.as_path()));
+            settled.photos += one.photos;
+            settled.records += one.records;
+        }
+        let Some(library) = library.upgrade() else { return };
+        if settled != Settled::default()
+            && let Err(e) = sync_after(&app, &library, settled.records > 0, settled)
+        {
+            eprintln!("syncing the vault: {e}");
+        }
+    });
 }
 
 /// A file in `.fixer/` other than a set-aside conflict copy.

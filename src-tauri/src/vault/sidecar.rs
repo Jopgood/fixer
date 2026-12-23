@@ -53,7 +53,12 @@ pub fn path_for(photo: &Path) -> PathBuf {
 }
 
 pub fn read(photo: &Path) -> Result<Option<Sidecar>> {
-    let Some(meta) = load(&path_for(photo))? else { return Ok(None) };
+    read_file(&path_for(photo))
+}
+
+/// A sidecar under any name, such as a version iCloud kept.
+pub fn read_file(xmp: &Path) -> Result<Option<Sidecar>> {
+    let Some(meta) = load(xmp)? else { return Ok(None) };
     let text = |name| meta.property(NS, name).map(|v| v.value).unwrap_or_default();
     let localized = |name| {
         meta.localized_text(xmp_ns::DC, name, None, "x-default").map(|(v, _)| v.value).unwrap_or_default()

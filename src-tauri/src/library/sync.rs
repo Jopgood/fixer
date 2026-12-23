@@ -4,8 +4,9 @@
 use super::Library;
 use crate::error::Result;
 use crate::media::{self, Kind};
-use crate::vault::sidecar;
-use crate::vault::{conflict, modified, relative_path, walk};
+use crate::vault::sidecar::{self, Sidecar};
+use crate::vault::versions::{self, Version};
+use crate::vault::{FIXER_DIR, conflict, modified, relative_path, walk};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 
@@ -86,6 +87,84 @@ impl Library {
             merged += 1;
         }
         Ok(merged)
+    }
+
+    /// Every file `settle_versions` can settle.
+    pub fn versioned_files(&self) -> Result<Vec<PathBuf>> {
+        let root = &self.vault.path;
+        let mut files = walk(root)?;
+        let fixer = root.join(FIXER_DIR);
+        for dir in [fixer.clone(), fixer.join("rolls"), fixer.join("collections")] {
+            // A vault without rolls or collections has no folder for them.
+            files.extend(std::fs::read_dir(dir).into_iter().flatten().flatten().map(|entry| entry.path()));
+        }
+        files.retain(|file| self.versioned_photo(file).is_some() || conflict::is_editable_record(root, file));
+        Ok(files)
+    }
+
+    /// Settle the versions iCloud Drive kept of `file`, if it's a sidecar or a record.
+    /// Returns whether the file changed. Asking takes about a millisecond a file, so check
+    /// the ones that changed, not the whole vault each time.
+    pub fn settle_versions(&self, file: &Path) -> Result<bool> {
+        let photo = self.versioned_photo(file);
+        if photo.is_none() && !conflict::is_editable_record(&self.vault.path, file)
+            || versions::unresolved(file).is_empty()
+        {
+            return Ok(false);
+        }
+        let _busy = self.lock();
+        let versions = versions::unresolved(file);
+        let before = modified(file);
+        let settled = match photo {
+            Some(photo) => self.merge_sidecar_versions(&photo, &versions)?,
+            None => conflict::settle_record_versions(&self.vault.path, file, &versions)?,
+        };
+        for version in settled {
+            version.resolve();
+        }
+        Ok(modified(file) != before)
+    }
+
+    /// The photo `file` is the sidecar of.
+    fn versioned_photo(&self, file: &Path) -> Option<PathBuf> {
+        let relative = file.strip_prefix(&self.vault.path).ok()?;
+        let hidden = relative.components().any(|c| c.as_os_str().to_string_lossy().starts_with('.'));
+        let photo = file.with_extension("");
+        (!hidden && file.extension()? == "xmp" && media::kind(&photo) == Kind::Photo && photo.exists())
+            .then_some(photo)
+    }
+
+    /// Merge versions of a photo's sidecar into it and keep a copy of each. Returns the ones
+    /// dealt with: one that can't be read, or describes another photo, is left alone.
+    fn merge_sidecar_versions<'a>(&self, photo: &Path, versions: &'a [Version]) -> Result<Vec<&'a Version>> {
+        let Some(ours) = sidecar::read(photo)? else { return Ok(Vec::new()) };
+        let mut theirs: Vec<_> = versions
+            .iter()
+            .filter_map(|version| Some((version, sidecar::read_file(&version.path).ok()??)))
+            .filter(|(_, sidecar)| sidecar.hash == ours.hash)
+            .collect();
+        theirs.sort_by_key(|(version, _)| version.modified);
+
+        let xmp = sidecar::path_for(photo);
+        for (version, _) in &theirs {
+            conflict::keep_version(&self.vault.path, &xmp, &version.path, version.modified)?;
+        }
+        let merge = |ours: &mut Sidecar| {
+            let mut newest = modified(&xmp);
+            for (version, sidecar) in &theirs {
+                let newer = Some(version.modified) > newest;
+                ours.merge(sidecar.clone(), newer);
+                newest = newest.max(Some(version.modified));
+            }
+        };
+        // When both Macs merge the same versions, writing equal files again would only make
+        // iCloud see another conflict.
+        let mut merged = ours.clone();
+        merge(&mut merged);
+        if merged != ours {
+            self.update_sidecar(photo, merge)?;
+        }
+        Ok(theirs.into_iter().map(|(version, _)| version).collect())
     }
 
     /// Whether the index already has every change in `paths`, as it does after Fixer's own
@@ -176,5 +255,54 @@ mod tests {
         assert!(kept.exists());
         assert!(mac_b.assets().unwrap().iter().find(|b| b.path == a.path).unwrap().favorite);
         assert_eq!(mac_a.sync(|_, _| {}).unwrap(), SyncReport { changed: 1, merged: 0 });
+    }
+
+    #[test]
+    fn versions_of_a_sidecar_are_merged_and_kept() {
+        let (tmp, mac_a, _) = two_macs();
+        let a = &mac_a.assets().unwrap()[0];
+        let photo = mac_a.vault().path.join(&a.path);
+        let xmp = sidecar::path_for(&photo);
+        mac_a.edit_assets(&[a.id], &Edit::AddTags(vec!["Night".into()])).unwrap();
+        mac_a.edit_assets(&[a.id], &Edit::Rating(3)).unwrap();
+        let ours = sidecar::read(&photo).unwrap().unwrap();
+        let hour = Duration::from_secs(3600);
+        let ours_at = modified(&xmp).unwrap() - hour * 5;
+        fs::File::open(&xmp).unwrap().set_modified(ours_at).unwrap();
+        let version = |name: &str, modified, change: &dyn Fn(&mut Sidecar)| {
+            let mut theirs = Sidecar { tags: vec![name.into()], ..ours.clone() };
+            change(&mut theirs);
+            let named = tmp.path().join(name);
+            sidecar::write(&named, &theirs).unwrap();
+            Version::new(sidecar::path_for(&named), modified)
+        };
+        let versions = [
+            version("Newest", ours_at + hour * 2, &|s| s.rating = 5),
+            version("Newer", ours_at + hour, &|s| s.rating = 4),
+            version("Older", ours_at - hour, &|s| s.rating = 1),
+            version("Another photo", ours_at + hour * 3, &|s| s.hash = "blake3:other".into()),
+        ];
+
+        assert_eq!(mac_a.merge_sidecar_versions(&photo, &versions).unwrap().len(), 3);
+        let merged = sidecar::read(&photo).unwrap().unwrap();
+        assert_eq!(merged.tags, ["Night", "Older", "Newer", "Newest"]);
+        assert_eq!(merged.rating, 5);
+        assert_eq!(mac_a.assets().unwrap().iter().find(|b| b.path == a.path).unwrap().rating, 5);
+        let kept = mac_a.vault().path.join(".fixer/conflicts").join(&a.path);
+        assert_eq!(fs::read_dir(kept.parent().unwrap()).unwrap().count(), 3);
+
+        let written = modified(&xmp);
+        mac_a.merge_sidecar_versions(&photo, &versions).unwrap();
+        assert_eq!(modified(&xmp), written, "nothing new, so nothing written");
+        assert_eq!(fs::read_dir(kept.parent().unwrap()).unwrap().count(), 3);
+    }
+
+    #[test]
+    fn sidecars_and_records_can_have_versions() {
+        let (_tmp, mac_a, _) = two_macs();
+        crate::vault::sidebar::save(&mac_a.vault().path, &Default::default()).unwrap();
+        let files = mac_a.versioned_files().unwrap();
+        assert_eq!(files.len(), 4, "three sidecars and the sidebar order: {files:?}");
+        assert!(!mac_a.settle_versions(&files[0]).unwrap());
     }
 }
