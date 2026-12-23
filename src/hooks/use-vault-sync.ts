@@ -40,7 +40,9 @@ export function useVaultSync() {
       activityStore.actions.setReadingPhotos(true);
       return;
     }
-    if (now - started.current > QUIET_FOR_MS) {
+    // AI tagging runs alongside a sync and counts its photos in the same bar.
+    const free = !activityStore.state.progress && progress.done < progress.total;
+    if (showing.current || (free && now - started.current > QUIET_FOR_MS)) {
       showing.current = true;
       activityStore.actions.setProgress(progress);
     }
