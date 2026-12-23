@@ -22,11 +22,14 @@ export function useVaultSync() {
   const showing = useRef(false);
   const started = useRef(0);
   const reloaded = useRef(0);
+  const reload = useRef<number>(undefined);
 
   useEffect(() => {
     mutateAsync().catch(reported);
     // A vault closed mid-sync never hears that it finished.
     return () => {
+      window.clearTimeout(reload.current);
+      reload.current = undefined;
       activityStore.actions.setReadingPhotos(false);
       if (showing.current) activityStore.actions.setProgress(null);
       showing.current = false;
@@ -46,13 +49,19 @@ export function useVaultSync() {
       showing.current = true;
       activityStore.actions.setProgress(progress);
     }
-    if (now - reloaded.current > RELOAD_EVERY_MS) {
-      reloaded.current = now;
-      void queryClient.invalidateQueries({ queryKey: ["assets"] });
-    }
+    reload.current ??= window.setTimeout(
+      () => {
+        reload.current = undefined;
+        reloaded.current = Date.now();
+        void queryClient.invalidateQueries({ queryKey: ["assets"] });
+      },
+      Math.max(0, reloaded.current + RELOAD_EVERY_MS - now),
+    );
   });
 
   useTauriEvent<SyncReport>("library-changed", ({ merged }) => {
+    window.clearTimeout(reload.current);
+    reload.current = undefined;
     activityStore.actions.setReadingPhotos(false);
     if (showing.current) {
       showing.current = false;
