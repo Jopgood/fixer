@@ -42,7 +42,11 @@ pub async fn rebuild_index(state: State<'_, AppState>) -> Result<usize> {
 
 #[tauri::command]
 pub async fn sync_vault<R: Runtime>(app: AppHandle<R>, state: State<'_, AppState>) -> Result<SyncReport> {
-    on_library(&state, move |library| crate::watch::sync(&app, library, true)).await
+    let library = state.library()?;
+    let syncing = app.clone();
+    let report = on_library(&state, move |library| crate::watch::sync(&syncing, library, true)).await?;
+    crate::watch::settle_all(app, std::sync::Arc::downgrade(&library));
+    Ok(report)
 }
 
 #[tauri::command]

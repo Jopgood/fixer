@@ -33,11 +33,14 @@ tokio = { version = "1.54.2", features = ["time", "sync", "fs", "io-util"] }
 thiserror = "2"
 notify-debouncer-mini = "0.8"
 
-# ImageIO for EXIF and thumbnails, the Keychain for the API key, and AppKit for trackpad taps. Elsewhere the core
-# still builds, so its tests run on any machine; those features report they are missing.
+# ImageIO for EXIF and thumbnails, the Keychain for the API key, AppKit for trackpad taps, and
+# Foundation for iCloud's conflicts. Elsewhere the core still builds, so its tests run on any machine; those
+# features report they are missing.
 [target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
 objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSHapticFeedback"] }
 objc2-core-foundation = "0.3.2"
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSArray", "NSDate", "NSFileVersion", "NSURL"] }
 objc2-image-io = "0.3.2"
 objc2-core-graphics = "0.3.2"
 security-framework = "3"

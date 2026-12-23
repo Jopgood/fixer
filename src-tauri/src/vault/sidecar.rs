@@ -12,6 +12,7 @@ use crate::vault::suggestion::Suggestion;
 use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 use xmp_toolkit::{ToStringOptions, XmpMeta, XmpValue, xmp_ns};
 
 /// Fixer's XMP namespace, prefix `fixer`.
@@ -53,7 +54,12 @@ pub fn path_for(photo: &Path) -> PathBuf {
 }
 
 pub fn read(photo: &Path) -> Result<Option<Sidecar>> {
-    let Some(meta) = load(&path_for(photo))? else { return Ok(None) };
+    read_file(&path_for(photo))
+}
+
+/// A sidecar under any name, such as a version iCloud kept.
+pub fn read_file(xmp: &Path) -> Result<Option<Sidecar>> {
+    let Some(meta) = load(xmp)? else { return Ok(None) };
     let text = |name| meta.property(NS, name).map(|v| v.value).unwrap_or_default();
     let localized = |name| {
         meta.localized_text(xmp_ns::DC, name, None, "x-default").map(|(v, _)| v.value).unwrap_or_default()
@@ -131,6 +137,10 @@ impl Sidecar {
 
 /// Write `sidecar` into the photo's XMP file, keeping every field Fixer doesn't own.
 pub fn write(photo: &Path, sidecar: &Sidecar) -> Result<()> {
+    write_as_of(photo, sidecar, None)
+}
+
+pub fn write_as_of(photo: &Path, sidecar: &Sidecar, changed: Option<SystemTime>) -> Result<()> {
     let path = path_for(photo);
     let mut meta = match load(&path)? {
         Some(meta) => meta,
@@ -140,7 +150,7 @@ pub fn write(photo: &Path, sidecar: &Sidecar) -> Result<()> {
     write_tags(&mut meta, &sidecar.tags)?;
     write_suggestions(&mut meta, &sidecar.suggestions)?;
     let xml = meta.to_string_with_options(ToStringOptions::default())?;
-    files::write_atomic(&path, xml.as_bytes())
+    files::write_atomic_as_of(&path, xml.as_bytes(), changed)
 }
 
 fn load(path: &Path) -> Result<Option<XmpMeta>> {
