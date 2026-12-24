@@ -3,6 +3,7 @@ name = "fixer"
 version = "0.1.0"
 description = "Catalogue film and digital photography in a folder you own"
 edition = "2024"
+license = "AGPL-3.0-only"
 
 [lib]
 # The `_lib` suffix may seem redundant but it is necessary

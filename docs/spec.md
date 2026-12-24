@@ -243,7 +243,7 @@ Also decided (16 Dec):
 
 - **Files are never renamed.** The original filename is stored and kept; renaming in Fixer changes a display name in the catalogue only
 - **Tags over folders.** Organisation lives in tags, collections and shoots, not in folder structure
-- **Open source.** Licence to choose
+- **Open source.** AGPL-3.0: free to use, change and share, and anyone who shares a changed version or runs one as an online service has to offer its users the code
 - **Later:** file conversion, video and Live Photos, final typefaces (direction: a bold, heavy sans in the style of modern SaaS products)
 - **Domain:** still open; fixer domains look taken, so a variant (for example getfixer.app or fixer.photos) or another name
 
