@@ -9,6 +9,9 @@ export type Vault = { path: string; name: string; id: string };
 export const recentVaultsQueryOptions = queryOptions({
   queryKey: ["recent-vaults"],
   queryFn: () => invoke<string[]>("recent_vaults"),
+  // Vaults are moved, deleted and unplugged outside Fixer.
+  staleTime: 0,
+  refetchOnWindowFocus: true,
 });
 
 /** Open a vault, or make one in an empty folder with `create`. */
@@ -23,6 +26,7 @@ export function useOpenVault() {
       queryClient.clear();
       vaultStore.actions.open(vault);
     },
+    onError: () => queryClient.invalidateQueries(recentVaultsQueryOptions),
   });
 }
 
