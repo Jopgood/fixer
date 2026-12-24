@@ -8,8 +8,9 @@ use tauri::async_runtime::spawn_blocking;
 use tauri::{AppHandle, Runtime, State};
 
 #[tauri::command]
-pub fn recent_vaults(state: State<AppState>) -> Vec<String> {
-    recent_vaults::list(state.app_dir())
+pub async fn recent_vaults(state: State<'_, AppState>) -> Result<Vec<String>> {
+    let app_dir = state.app_dir().to_path_buf();
+    Ok(spawn_blocking(move || recent_vaults::list(&app_dir)).await?)
 }
 
 #[tauri::command]
