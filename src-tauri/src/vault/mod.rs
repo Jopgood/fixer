@@ -51,6 +51,11 @@ impl Vault {
     }
 
     pub fn open(path: &Path) -> Result<Vault> {
+        if !path.exists() {
+            return Err(Error::invalid(
+                "Fixer can't find this vault. It may have been moved or deleted, or its drive isn't connected.",
+            ));
+        }
         let file: VaultFile = files::read_json(&vault_file(path))
             .ok()
             .flatten()
@@ -129,7 +134,9 @@ mod tests {
     fn create_then_open() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("Fixer Vault");
-        assert!(Vault::open(&path).is_err());
+        let message = |path: &Path| Vault::open(path).unwrap_err().to_string();
+        assert!(message(&path).contains("can't find"));
+        assert!(message(dir.path()).contains("not a Fixer vault"));
         let made = Vault::create(&path).unwrap();
         assert_eq!(made.name, "Fixer Vault");
         assert!(Vault::exists_at(&path));
