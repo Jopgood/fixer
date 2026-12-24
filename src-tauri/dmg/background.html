@@ -1,0 +1,29 @@
+<!doctype html>
+<!--
+  Source of background.png, the picture behind the install window. To redraw it, from this folder:
+
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless \
+    --force-device-scale-factor=2 --window-size=660,400 --screenshot="$PWD/background.png" "file://$PWD/background.html"
+  sips -s dpiWidth 144 -s dpiHeight 144 background.png
+
+  At 144 dpi Finder draws it at 660 x 400 points and keeps it sharp on Retina screens. The title bar takes
+  part of the window's height, so the bottom of the picture is never seen.
+-->
+<html lang="en">
+  <meta charset="utf-8" />
+  <title>Fixer install window</title>
+  <style>
+    body {
+      margin: 0;
+      background: #a3b86c;
+    }
+    svg {
+      position: absolute;
+      left: 264px;
+      top: 141px;
+    }
+  </style>
+  <svg width="125" height="58" fill="#0b0b0c">
+    <path d="M0 18h11v22H0zM17 18h24v22H17zM47 18h40V0l38 29-38 29V40H47z" />
+  </svg>
+</html>
