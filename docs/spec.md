@@ -203,7 +203,7 @@ AI is off by default and opt-in per library; search and grouping run locally, an
 - The app shows how many frames a run will send before it starts
 - Film stock, camera and dates come from you and the roll, not from AI guesses
 
-**MCP server (planned, after digital and iPhone support)**
+**MCP server (planned, after digital and iPhone imports are checked)**
 
 - Lets a person use Claude, or another AI app that supports MCP, with their vault on their own plan. Fixer never handles that app's sign-in. It sits alongside the API key and Bedrock options
 - Four tools to start: find photos, look at a photo, list existing tags, suggest tags. Suggestions land in the queue; nothing can be applied, renamed, moved or deleted
