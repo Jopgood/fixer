@@ -64,7 +64,7 @@ function Welcome() {
           {recent.map((path) => (
             <RecentVault key={path} path={path} onOpen={() => void open(path)} />
           ))}
-          {recent.length === 0 && <p className="px-2.5 py-2 text-muted-foreground">None yet.</p>}
+          {recent.length === 0 && <p className="px-2.5 py-2 text-muted-foreground">No recent vaults.</p>}
         </nav>
       </aside>
       <main data-tauri-drag-region className="flex flex-1 flex-col items-center justify-center gap-10 p-12">
