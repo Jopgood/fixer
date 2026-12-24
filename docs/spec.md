@@ -203,6 +203,15 @@ AI is off by default and opt-in per library; search and grouping run locally, an
 - The app shows how many frames a run will send before it starts
 - Film stock, camera and dates come from you and the roll, not from AI guesses
 
+**MCP server (planned, after digital and iPhone support)**
+
+- Lets a person use Claude, or another AI app that supports MCP, with their vault on their own plan. Fixer never handles that app's sign-in. It sits alongside the API key and Bedrock options
+- Four tools to start: find photos, look at a photo, list existing tags, suggest tags. Suggestions land in the queue; nothing can be applied, renamed, moved or deleted
+- Off by default, with a clear switch, because previews go to whichever AI app is connected
+- Small images first: a photo is sent at 512px, and the 1024px copy only when the AI app asks for a closer look. Dates, rolls and tags narrow the list before any photo is sent
+- Starts with a trial on about 20 photos in a test vault, comparing tag quality and usage at 512px and 1024px
+- Later: send one photo from a burst and suggest the same tags for the rest, once similar frames exists
+
 ## Architecture and stack
 
 Tauri 2 with a Rust core and a React front end: a small native app, and real Rust work in the parts that need speed.
@@ -227,7 +236,7 @@ The first usable version is milestones 1–3: a standalone catalogue you can tag
 4. **AI suggestions.** Claude vision tagging per roll and the suggestions queue.
 5. **Local search.** Embeddings, plain-language search, similar frames and duplicate detection.
 6. **Sync.** Watch the vault for changes made by iCloud Drive or Finder, reindex, handle conflict copies; test a vault shared by two Macs.
-7. **Later.** Share links with proofing, iPhone companion for browsing and quick tagging, duplicate finder and clean-up, shared libraries, faces, map view, a Fixer sync service in the style of Obsidian Sync.
+7. **Later.** Share links with proofing, iPhone companion for browsing and quick tagging, duplicate finder and clean-up, shared libraries, faces, map view, an MCP server (see AI assistance), a Fixer sync service in the style of Obsidian Sync.
 
 ## Decisions
 
