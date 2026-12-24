@@ -25,4 +25,4 @@ Fixer needs macOS 14 or later on a Mac with Apple silicon.
 2. Push a matching tag, such as `v0.2.0`. GitHub checks and builds that commit, then drafts a release with the disk image.
 3. Try the disk image, then publish the draft.
 
-Licence: to be decided.
+Fixer is open source under the [AGPL-3.0](LICENSE).
