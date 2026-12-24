@@ -200,14 +200,15 @@ AI is off by default and opt-in per library; search and grouping run locally, an
 **Guardrails**
 
 - Suggestions land in the queue with their source and confidence; nothing is written as fact until accepted
-- The app shows how many frames a run will send before it starts
+- The app shows how many frames a run started in Fixer will send before it starts
 - Film stock, camera and dates come from you and the roll, not from AI guesses
 
 **MCP server (planned, after digital and iPhone imports are checked)**
 
 - Lets a person use Claude, or another AI app that supports MCP, with their vault on their own plan. Fixer never handles that app's sign-in. It sits alongside the API key and Bedrock options
 - Four tools to start: find photos, look at a photo, list existing tags, suggest tags. Suggestions land in the queue; nothing can be applied, renamed, moved or deleted
-- Off by default, with a clear switch, because previews go to whichever AI app is connected
+- Off by default, with a clear switch, because previews, dates, rolls and tags go to whichever AI app is connected. File names and paths are never sent
+- The AI app chooses photos as it goes, so Fixer shows a running count of photos sent and stops at a limit per session
 - Small images first: a photo is sent at 512px, and the 1024px copy only when the AI app asks for a closer look. Dates, rolls and tags narrow the list before any photo is sent
 - Starts with a trial on about 20 photos in a test vault, comparing tag quality and usage at 512px and 1024px
 - Later: send one photo from a burst and suggest the same tags for the rest, once similar frames exists
