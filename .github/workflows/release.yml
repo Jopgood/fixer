@@ -37,6 +37,9 @@ jobs:
       - run: pnpm verify
       - run: pnpm verify:rust
       - run: pnpm tauri build --bundles app,dmg
+        env:
+          # On CI, Tauri skips the Finder step that lays out the install window unless told not to.
+          TAURI_BUNDLER_DMG_IGNORE_CI: "true"
 
       - name: Check the app
         run: |
