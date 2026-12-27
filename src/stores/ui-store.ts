@@ -27,6 +27,7 @@ type UiState = {
   /** The search field stands in for the quick filters. */
   searchOpen: boolean;
   filterMenuOpen: boolean;
+  updateOpen: boolean;
   /** The filter chip whose values are open. */
   editedFilter: EditedCondition | null;
   /** Kept between launches, unlike the rest. */
@@ -45,6 +46,7 @@ const initialUi: UiState = {
   photoMenuRequest: null,
   searchOpen: false,
   filterMenuOpen: false,
+  updateOpen: false,
   editedFilter: null,
   detailOpen: localStorage.getItem(DETAIL_OPEN_KEY) !== "false",
 };
@@ -75,6 +77,7 @@ export const uiStore = createStore(initialUi, ({ setState }) => ({
     setState((s) => ({ ...s, searchOpen: true, filterMenuOpen: false, focusRequest: "search" })),
   closeSearch: () => setState((s) => ({ ...s, searchOpen: false })),
   setFilterMenuOpen: (filterMenuOpen: boolean) => setState((s) => ({ ...s, filterMenuOpen })),
+  setUpdateOpen: (updateOpen: boolean) => setState((s) => ({ ...s, updateOpen })),
   editFilter: (editedFilter: EditedCondition | null) => setState((s) => ({ ...s, editedFilter })),
   setDetailOpen: (detailOpen: boolean) => setState((s) => ({ ...s, detailOpen })),
   clearFocusRequest: () => setState((s) => ({ ...s, focusRequest: null })),

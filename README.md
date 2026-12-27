@@ -17,12 +17,17 @@ Fixer needs macOS 14 or later on a Mac with Apple silicon.
 
 1. Download the disk image from the [latest release](https://github.com/Jopgood/fixer/releases/latest), open it and drag Fixer to Applications.
 2. Open Fixer. macOS stops it, because it isn't notarised by Apple yet.
-3. Go to System Settings > Privacy & Security, scroll down and choose **Open Anyway**. You only do this once for each version.
+3. Go to System Settings > Privacy & Security, scroll down and choose **Open Anyway**.
+
+Fixer then keeps itself up to date: it downloads new versions from GitHub and installs them when it restarts. You can turn this off in Settings.
 
 ## Release
 
 1. Set the new version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`, and merge it.
-2. Push a matching tag, such as `v0.2.0`. GitHub checks and builds that commit, then drafts a release with the disk image.
-3. Try the disk image, then publish the draft.
+2. Push a matching tag, such as `v0.2.0`. GitHub checks and builds that commit, then drafts a release with the disk image and the signed update.
+3. Try the disk image, and edit the draft's notes: its bullet points are what people see in Fixer.
+4. Publish the draft. Installed copies are offered it from then on.
+
+Updates are signed. The public key is `plugins.updater.pubkey` in `src-tauri/tauri.conf.json`; the private key and its password are the repository secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Keep a copy of both somewhere safe: installed copies only accept updates signed with that key.
 
 Fixer is open source under the [AGPL-3.0](LICENSE).

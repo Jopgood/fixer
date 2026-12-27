@@ -1,9 +1,10 @@
 //! What the app holds while it runs: where its own files go, the open library, the
-//! switch that cancels an AI run, and smart search's model once loaded.
+//! switch that cancels an AI run, smart search's model once loaded, and a downloaded update.
 
 use crate::error::{Error, Result};
 use crate::library::Library;
 use crate::search::{self, Clip};
+use crate::updates::Updates;
 use crate::watch::Watcher;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
@@ -20,6 +21,7 @@ pub struct AppState {
     pub embedding: Arc<AtomicBool>,
     /// Smart search's model is downloading; a second download is refused.
     pub installing: Arc<AtomicBool>,
+    pub updates: Updates,
 }
 
 impl AppState {
@@ -32,6 +34,7 @@ impl AppState {
             clip: Mutex::default(),
             embedding: Arc::default(),
             installing: Arc::default(),
+            updates: Updates::default(),
         }
     }
 

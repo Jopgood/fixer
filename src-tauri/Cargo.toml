@@ -33,6 +33,7 @@ base64 = "0.23.1"
 tokio = { version = "1.54.2", features = ["time", "sync", "fs", "io-util"] }
 thiserror = "2"
 notify-debouncer-mini = "0.8"
+tauri-plugin-updater = "2.14.1"
 
 # ImageIO for EXIF and thumbnails, the Keychain for the API key, AppKit for trackpad taps, and
 # Foundation for iCloud's conflicts. Elsewhere the core still builds, so its tests run on any machine; those

@@ -2,6 +2,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { DownloadIcon, EjectIcon, LayoutGridIcon, RefreshCwIcon } from "lucide-react";
 
 import { RailButton } from "@/components/app/rail-button";
+import { UpdateButton } from "@/components/app/update-button";
 import { useCloseVault } from "@/hooks/use-close-vault";
 import { useCurrentView } from "@/hooks/use-current-view";
 import { useImportPhotos } from "@/hooks/use-import-photos";
@@ -27,6 +28,7 @@ export function AppRail() {
       />
       <RailButton icon={DownloadIcon} label="Import folder…" disabled={busy} onClick={importPhotos} />
       <span data-tauri-drag-region className="flex-1" />
+      <UpdateButton />
       <RailButton
         icon={RefreshCwIcon}
         label="Rebuild index"

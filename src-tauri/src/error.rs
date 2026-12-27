@@ -1,5 +1,5 @@
 //! One error type for the core. The page shows the message as it is, so variants that
-//! reach the person (`Invalid`, `Media`, `Ai`) are written for them, not for a log.
+//! reach the person (`Invalid`, `Media`, `Ai`, `Update`) are written for them, not for a log.
 
 use serde::{Serialize, Serializer};
 use std::path::PathBuf;
@@ -24,6 +24,9 @@ pub enum Error {
     /// Smart search: its download, or its model.
     #[error("{0}")]
     Search(String),
+    /// Checking for, downloading or installing a new version of Fixer.
+    #[error("{0}")]
+    Update(String),
     #[error("{}: {source}", path.display())]
     Sidecar { path: PathBuf, source: xmp_toolkit::XmpError },
     #[error(transparent)]

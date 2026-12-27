@@ -11,8 +11,10 @@ import { useEditTargets } from "@/hooks/use-edit-targets";
 import { useGoToCommands } from "@/hooks/use-go-to-commands";
 import { useKeyCommands } from "@/hooks/use-key-commands";
 import { useLibraryCommands } from "@/hooks/use-library-commands";
+import { useCheckForUpdates } from "@/hooks/use-check-for-updates";
 import { useCheckVault } from "@/hooks/use-check-vault";
 import { useRebuild } from "@/hooks/use-rebuild";
+import { useRestart } from "@/hooks/use-restart";
 import { useRollCommands } from "@/hooks/use-roll-commands";
 import { useSelectionCommands } from "@/hooks/use-selection-commands";
 import { useViewAssets } from "@/hooks/use-view-assets";
@@ -36,6 +38,8 @@ export function useCommands(): CommandGroup[] {
   const rebuild = useRebuild();
   const checkVault = useCheckVault();
   const closeVault = useCloseVault();
+  const checkForUpdates = useCheckForUpdates();
+  const { canRestart, restart } = useRestart();
 
   const openRoll = view?.kind === "roll" ? rolls.find((roll) => roll.id === view.rollId) : undefined;
 
@@ -74,6 +78,11 @@ export function useCommands(): CommandGroup[] {
     { label: "Close vault", run: () => void closeVault() },
   ];
 
+  const updates: Command[] = [
+    { label: "Restart to update", run: restart, enabled: canRestart },
+    { label: "Check for updates", run: () => void checkForUpdates() },
+  ];
+
   const goTo: Command[] = [
     { label: "Go to All photos", run: () => void navigate({ to: "/photos" }) },
     { label: "Go to Favourites", run: () => void navigate({ to: "/favourites" }) },
@@ -82,7 +91,7 @@ export function useCommands(): CommandGroup[] {
     ...rolls.map(goToView.roll),
     ...collections.map(goToView.collection),
     { label: "Go to Kit", run: () => void navigate({ to: "/kit" }) },
-    { label: "AI settings", run: () => void navigate({ to: "/settings/ai" }) },
+    { label: "Settings", run: () => void navigate({ to: "/settings" }) },
   ];
 
   return [
@@ -91,6 +100,7 @@ export function useCommands(): CommandGroup[] {
     { heading: "AI", commands: ai },
     { heading: "Library", commands: library },
     { heading: "Go to", commands: goTo },
+    { heading: "Updates", commands: updates },
   ]
     .map((group) => ({ ...group, commands: group.commands.filter((command) => command.enabled !== false) }))
     .filter((group) => group.commands.length > 0);

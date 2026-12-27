@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { invalidateRolls, type Roll } from "@/lib/api/rolls";
+import { reloadVault } from "@/lib/api/vault";
 import { withEvents } from "@/lib/tauri";
 
 export type Progress = { done: number; total: number };
@@ -12,6 +13,12 @@ const LIBRARY_WORK = ["library"];
 /** An import, rebuild or roll-making is running: other library work waits. */
 export function useLibraryBusy(): boolean {
   return useIsMutating({ mutationKey: LIBRARY_WORK }) > 0;
+}
+
+const IMPORT = [...LIBRARY_WORK, "import"];
+
+export function useIsImporting(): boolean {
+  return useIsMutating({ mutationKey: IMPORT }) > 0;
 }
 
 /** What an import did (mirrors `ImportReport` in Rust). */
@@ -29,7 +36,7 @@ export function useImportFolder() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationKey: [...LIBRARY_WORK, "import"],
+    mutationKey: IMPORT,
     mutationFn: ({ source, onProgress }: { source: string; onProgress: (p: Progress) => void }) =>
       withEvents("import-progress", onProgress, () => invoke<ImportReport>("import_folder", { source })),
     onSuccess: () => invalidateRolls(queryClient),
@@ -43,7 +50,7 @@ export function useRebuildIndex() {
   return useMutation({
     mutationKey: [...LIBRARY_WORK, "rebuild"],
     mutationFn: () => invoke<number>("rebuild_index"),
-    onSuccess: () => queryClient.invalidateQueries(),
+    onSuccess: () => reloadVault(queryClient),
   });
 }
 

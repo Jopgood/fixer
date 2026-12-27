@@ -5,7 +5,7 @@ import type { View } from "@/lib/views";
 
 /**
  * The grid view the router is showing, or null on a page that isn't one
- * (Kit, AI settings). Each browse route names its view in `staticData`.
+ * (Kit, Settings). Each browse route names its view in `staticData`.
  */
 export function useCurrentView(): View | null {
   const kind = useMatches({

@@ -51,7 +51,7 @@ const VIEW_LINKS = {
 
 const SETTINGS = [
   { to: "/kit", Icon: PackageIcon, label: "Kit" },
-  { to: "/settings/ai", Icon: SlidersHorizontalIcon, label: "AI settings" },
+  { to: "/settings", Icon: SlidersHorizontalIcon, label: "Settings" },
 ] as const;
 
 const resetOrder = ({ reordered, reset }: { reordered: boolean; reset: () => void }): Command => ({

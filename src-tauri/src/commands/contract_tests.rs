@@ -250,6 +250,15 @@ fn every_command_answers_the_page() {
     assert!(page.err("embed_photos", json!({})).contains("Smart search"));
     page.ok("remove_smart_search", json!({}));
 
+    // Updates: on until turned off. Checking needs the updater plugin, which the mock app hasn't got.
+    let updates = page.ok("update_info", json!({}));
+    assert_eq!(keys(&updates), set(&["version", "automatic", "checkedAt", "ready"]));
+    assert_eq!((&updates["automatic"], &updates["ready"]), (&json!(true), &Value::Null));
+    page.ok("save_update_automatically", json!({ "automatic": false }));
+    assert_eq!(page.ok("update_info", json!({}))["automatic"], false);
+    assert!(page.err("restart_to_update", json!({})).contains("No update"));
+    assert_eq!(page.ok("take_launch", json!({})), json!({ "updatedTo": null, "reopenVault": null }));
+
     // The index can be thrown away and rebuilt from the vault.
     assert_eq!(page.ok("rebuild_index", json!({})), 3);
     assert_eq!(page.ok("sync_vault", json!({})), json!({ "changed": 0, "merged": 0 }));

@@ -1,45 +1,33 @@
 //! The vaults opened on this Mac, newest first, for the welcome screen. Kept in the
 //! app's own settings file, not in any vault.
 
+use crate::app_settings::AppSettings;
 use crate::error::Result;
-use crate::vault::{Vault, files};
-use serde::{Deserialize, Serialize};
-use std::path::{Path, PathBuf};
+use crate::vault::Vault;
+use std::path::Path;
 
 const LIMIT: usize = 10;
 
-#[derive(Serialize, Deserialize, Default)]
-#[serde(rename_all = "camelCase", default)]
-struct AppSettings {
-    recent_vaults: Vec<String>,
-}
-
-fn settings_path(app_dir: &Path) -> PathBuf {
-    app_dir.join("settings.json")
-}
-
-fn load(app_dir: &Path) -> AppSettings {
-    files::read_json(&settings_path(app_dir)).ok().flatten().unwrap_or_default()
-}
-
 /// Recent vaults that are still there.
 pub fn list(app_dir: &Path) -> Vec<String> {
-    load(app_dir).recent_vaults.into_iter().filter(|path| Vault::exists_at(Path::new(path))).collect()
+    AppSettings::load(app_dir)
+        .recent_vaults
+        .into_iter()
+        .filter(|path| Vault::exists_at(Path::new(path)))
+        .collect()
 }
 
 pub fn remember(app_dir: &Path, vault: &Path) -> Result<()> {
-    let mut settings = load(app_dir);
     let path = vault.to_string_lossy().into_owned();
-    settings.recent_vaults.retain(|recent| *recent != path);
-    settings.recent_vaults.insert(0, path);
-    settings.recent_vaults.truncate(LIMIT);
-    files::write_json(&settings_path(app_dir), &settings)
+    AppSettings::update(app_dir, |settings| {
+        settings.recent_vaults.retain(|recent| *recent != path);
+        settings.recent_vaults.insert(0, path);
+        settings.recent_vaults.truncate(LIMIT);
+    })
 }
 
 pub fn forget(app_dir: &Path, vault: &str) -> Result<()> {
-    let mut settings = load(app_dir);
-    settings.recent_vaults.retain(|recent| recent != vault);
-    files::write_json(&settings_path(app_dir), &settings)
+    AppSettings::update(app_dir, |settings| settings.recent_vaults.retain(|recent| recent != vault))
 }
 
 #[cfg(test)]

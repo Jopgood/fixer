@@ -4,6 +4,7 @@ import { toast } from "sonner";
 
 import { useTauriEvent } from "@/hooks/use-tauri-event";
 import { type Progress, type SyncReport, useSyncVault } from "@/lib/api/library";
+import { reloadVault } from "@/lib/api/vault";
 import { reported } from "@/lib/query-client";
 import { activityStore } from "@/stores/activity-store";
 
@@ -67,7 +68,7 @@ export function useVaultSync() {
       showing.current = false;
       activityStore.actions.setProgress(null);
     }
-    void queryClient.invalidateQueries();
+    void reloadVault(queryClient);
     if (merged) {
       toast.success(
         `Merged changes from another Mac into ${merged.toLocaleString()} ${merged === 1 ? "photo" : "photos"}`,

@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { ApiKeyField } from "@/components/ai/api-key-field";
 import { ModelPicker } from "@/components/ai/model-picker";
 import { SmartSearchSetting } from "@/components/ai/smart-search-setting";
+import { UpdatesSetting } from "@/components/app/updates-setting";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,12 +16,12 @@ import {
   useSaveAiSettings,
 } from "@/lib/api/ai-settings";
 
-export const Route = createFileRoute("/_vault/settings/ai")({
+export const Route = createFileRoute("/_vault/settings")({
   loader: ({ context: { queryClient } }) => queryClient.ensureQueryData(aiSettingsQueryOptions),
-  component: AiSettingsPage,
+  component: SettingsPage,
 });
 
-function AiSettingsPage() {
+function SettingsPage() {
   const settings = useAiSettings();
   const saveSettings = useSaveAiSettings();
   const save = (patch: Partial<typeof settings>) => saveSettings.mutate({ ...settings, ...patch });
@@ -29,7 +30,10 @@ function AiSettingsPage() {
 
   return (
     <div className="flex max-w-[640px] flex-1 flex-col items-start gap-2.5 overflow-y-auto px-6 py-5">
-      <h1 className="text-xl font-bold">AI suggestions</h1>
+      <h1 className="text-xl font-bold">Updates</h1>
+      <UpdatesSetting />
+
+      <h1 className="mt-6 text-xl font-bold">AI suggestions</h1>
       <Note>
         Claude can suggest tags, a caption and a place for each frame. You accept or reject every suggestion;
         nothing is written as fact until you do. These settings are for this vault on this Mac only.
