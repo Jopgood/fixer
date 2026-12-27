@@ -44,8 +44,6 @@ jobs:
           node-version: lts/*
 
       - run: pnpm install --frozen-lockfile
-      - run: pnpm verify
-      - run: pnpm verify:rust
       - run: pnpm tauri build --bundles app,dmg --config '{"bundle":{"createUpdaterArtifacts":true}}'
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -69,9 +67,33 @@ jobs:
             src-tauri/target/release/bundle/macos/Fixer.app.tar.gz.sig
           if-no-files-found: error
 
+  checked:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      actions: read
+      checks: read
+    steps:
+      - name: Wait for this commit's checks on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          run=$(gh run list --workflow checks.yml --branch main --event push --commit "$GITHUB_SHA" \
+            --limit 1 --json databaseId --jq '.[].databaseId')
+          if [ -z "$run" ]; then
+            echo "::error::No checks found for this commit on main. Tag the latest commit on main, or re-run this job if you only just pushed it"
+            exit 1
+          fi
+          if ! gh run watch "$run" --exit-status --interval 30; then
+            echo "::error::Checks on main didn't pass. Re-run their failed jobs, then re-run this job"
+            exit 1
+          fi
+
   draft:
     if: github.event_name == 'push'
-    needs: build
+    needs: [build, checked]
     runs-on: ubuntu-latest
     permissions:
       contents: write
