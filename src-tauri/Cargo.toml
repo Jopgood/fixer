@@ -1,6 +1,6 @@
 [package]
 name = "fixer"
-version = "0.1.0"
+version = "0.2.0"
 description = "Catalogue film and digital photography in a folder you own"
 edition = "2024"
 license = "AGPL-3.0-only"
