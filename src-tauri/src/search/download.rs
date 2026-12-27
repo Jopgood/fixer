@@ -3,6 +3,7 @@
 
 use super::FILES;
 use crate::error::{Error, Result};
+use crate::http::STALLED;
 use std::path::Path;
 use tokio::io::AsyncWriteExt;
 
@@ -15,14 +16,15 @@ pub async fn install(dir: &Path, progress: impl Fn(u64, u64)) -> Result<()> {
     tokio::fs::create_dir_all(dir).await?;
     let total = super::download_bytes();
     let mut done = 0;
-    let client = reqwest::Client::new();
+    let failed = |e: reqwest::Error| Error::Search(format!("Couldn't download smart search: {e}"));
+    let client =
+        reqwest::Client::builder().connect_timeout(STALLED).read_timeout(STALLED).build().map_err(failed)?;
     for file in FILES {
         let out = dir.join(file.name);
         if out.exists() {
             done += file.bytes;
             continue;
         }
-        let failed = |e: reqwest::Error| Error::Search(format!("Couldn't download smart search: {e}"));
         let mut response = client
             .get(format!("{SOURCE}/{}", file.path))
             .send()

@@ -1,7 +1,13 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { replaceCachedAssets, updateCachedAssets, type Asset, type Suggestion } from "@/lib/api/assets";
+import {
+  PHOTO_EDITS,
+  replaceCachedAssets,
+  updateCachedAssets,
+  type Asset,
+  type Suggestion,
+} from "@/lib/api/assets";
 import type { Progress } from "@/lib/api/library";
 import { withEvents } from "@/lib/tauri";
 
@@ -85,6 +91,7 @@ export function useReviewSuggestions() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    mutationKey: PHOTO_EDITS,
     mutationFn: ({ ids, accept, pick }: { ids: number[]; accept: boolean; pick?: SuggestionPick }) =>
       invoke<Asset[]>("review_suggestions", {
         ids,

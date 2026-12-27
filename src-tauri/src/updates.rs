@@ -4,15 +4,12 @@
 
 use crate::app_settings::AppSettings;
 use crate::error::{Error, Result};
+use crate::http::STALLED;
 use serde::Serialize;
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard, PoisonError};
-use std::time::Duration;
 use tauri::{AppHandle, Manager, Runtime};
 use tauri_plugin_updater::{Error as UpdaterError, Update, UpdaterExt};
-
-/// A connection that goes quiet for this long has failed.
-const STALLED: Duration = Duration::from_secs(30);
 
 #[derive(Default)]
 pub struct Updates {
@@ -133,7 +130,11 @@ impl Updates {
         Ok(())
     }
 
-    pub fn install_on_quit(&self) {
+    /// With automatic updates off, only Restart now installs.
+    pub fn install_on_quit(&self, app_dir: &Path) {
+        if !AppSettings::load(app_dir).update_automatically {
+            return;
+        }
         let taken = lock(&self.downloaded).take();
         if let Some(Downloaded { update, bytes }) = taken
             && let Err(e) = update.install(bytes)

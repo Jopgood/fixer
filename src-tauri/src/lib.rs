@@ -17,6 +17,7 @@ mod dates;
 mod error;
 mod finder;
 mod haptics;
+mod http;
 mod index;
 mod library;
 mod media;
@@ -51,7 +52,8 @@ pub fn run() {
         .expect("error while building tauri application")
         .run(|app, event| {
             if let RunEvent::Exit = event {
-                app.state::<AppState>().updates.install_on_quit();
+                let state = app.state::<AppState>();
+                state.updates.install_on_quit(state.app_dir());
             }
         });
 }

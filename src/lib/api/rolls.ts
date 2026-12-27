@@ -7,7 +7,7 @@ import {
   type QueryClient,
 } from "@tanstack/react-query";
 
-import { assetsQueryOptions } from "@/lib/api/assets";
+import { PHOTO_EDITS, assetsQueryOptions } from "@/lib/api/assets";
 
 /** A roll of film the person made from imported folders (mirrors `roll::Roll`). */
 export type Roll = {
@@ -52,6 +52,7 @@ export function useUpdateRoll() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    mutationKey: PHOTO_EDITS,
     // One at a time, so the last edit is the one that stays.
     scope: { id: "update-roll" },
     mutationFn: (roll: Roll) => invoke<void>("update_roll", { roll }),
