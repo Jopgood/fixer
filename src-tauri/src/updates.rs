@@ -115,16 +115,18 @@ impl Updates {
 
     /// Swap in the downloaded version. `vault` opens again when Fixer comes back.
     pub fn install(&self, app_dir: &Path, vault: Option<&Path>) -> Result<()> {
-        let mut downloaded = lock(&self.downloaded);
-        let Some(Downloaded { update, bytes }) = downloaded.as_ref() else {
+        // Installing can wait on the main thread to ask for an admin password, and the main
+        // thread takes this lock too, so it must be free by then.
+        let taken = lock(&self.downloaded).take();
+        let Some(downloaded) = taken else {
             return Err(Error::Update("No update is ready to install.".into()));
         };
-        update.install(bytes).map_err(|e| {
-            Error::Update(format!(
+        if let Err(e) = downloaded.update.install(&downloaded.bytes) {
+            *lock(&self.downloaded) = Some(downloaded);
+            return Err(Error::Update(format!(
                 "Couldn't install the update. Check that Fixer is in your Applications folder. ({e})"
-            ))
-        })?;
-        *downloaded = None;
+            )));
+        }
         let reopen = vault.map(|path| path.to_string_lossy().into_owned());
         // The new version is in place; without this it opens on the welcome screen.
         let _ = AppSettings::update(app_dir, |settings| settings.reopen_vault = reopen);
@@ -132,7 +134,8 @@ impl Updates {
     }
 
     pub fn install_on_quit(&self) {
-        if let Some(Downloaded { update, bytes }) = lock(&self.downloaded).take()
+        let taken = lock(&self.downloaded).take();
+        if let Some(Downloaded { update, bytes }) = taken
             && let Err(e) = update.install(bytes)
         {
             eprintln!("Couldn't install the update: {e}");

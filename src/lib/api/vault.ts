@@ -1,5 +1,11 @@
 import { invoke } from "@tauri-apps/api/core";
-import { queryOptions, useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import {
+  queryOptions,
+  useMutation,
+  useQueryClient,
+  type Query,
+  type QueryClient,
+} from "@tanstack/react-query";
 
 import { vaultStore } from "@/stores/vault-store";
 
@@ -15,9 +21,16 @@ export const recentVaultsQueryOptions = queryOptions({
   meta: { appWide: true },
 });
 
+const aboutVault = { predicate: ({ meta }: Query) => !meta?.appWide };
+
 /** Drop what is cached about the vault that was open. */
 export function forgetVault(queryClient: QueryClient) {
-  queryClient.removeQueries({ predicate: ({ meta }) => !meta?.appWide });
+  queryClient.removeQueries(aboutVault);
+}
+
+/** Reload everything about the open vault. App-wide queries stay put: one of them contacts GitHub. */
+export function reloadVault(queryClient: QueryClient) {
+  return queryClient.invalidateQueries(aboutVault);
 }
 
 /** Open a vault, or make one in an empty folder with `create`. */

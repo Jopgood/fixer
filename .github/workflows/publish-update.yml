@@ -22,8 +22,8 @@ jobs:
           DATE: ${{ github.event.release.published_at }}
         run: |
           gh release download "$TAG" --pattern Fixer.app.tar.gz.sig
-          # The body's bullets, one per line, without GitHub's "by @someone in <link>".
-          notes=$(tr -d '\r' <<< "$BODY" | sed -nE 's/^[*-] +//p' | sed -E 's/ by @[^ ]+ in https:[^ ]+$//')
+          # The body's bullets, one per line, without GitHub's credits: "by @someone in <link>" and new contributors.
+          notes=$(tr -d '\r' <<< "$BODY" | sed -nE 's/^[*-] +//p' | sed -E '/ made their first contribution in https:/d; s/ by @[^ ]+ in https:[^ ]+$//')
           jq -n --arg version "${TAG#v}" --arg notes "$notes" --arg date "$DATE" \
             --rawfile signature Fixer.app.tar.gz.sig \
             --arg url "https://github.com/$GH_REPO/releases/download/$TAG/Fixer.app.tar.gz" \

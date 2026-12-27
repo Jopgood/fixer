@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { invalidateRolls, type Roll } from "@/lib/api/rolls";
+import { reloadVault } from "@/lib/api/vault";
 import { withEvents } from "@/lib/tauri";
 
 export type Progress = { done: number; total: number };
@@ -49,7 +50,7 @@ export function useRebuildIndex() {
   return useMutation({
     mutationKey: [...LIBRARY_WORK, "rebuild"],
     mutationFn: () => invoke<number>("rebuild_index"),
-    onSuccess: () => queryClient.invalidateQueries(),
+    onSuccess: () => reloadVault(queryClient),
   });
 }
 
