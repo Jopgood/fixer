@@ -8,6 +8,8 @@ const API_VERSION: &str = "2026-10-21";
 const RETRIES: u32 = 3;
 /// The answer comes all at once, so the connection is quiet for as long as Claude works.
 const ANSWER_LIMIT: Duration = Duration::from_secs(180);
+/// Asked to wait longer than this many seconds, the call fails instead.
+const LONGEST_WAIT: u64 = 60;
 
 pub fn client() -> Result<reqwest::Client> {
     client_with(ANSWER_LIMIT)
@@ -65,8 +67,9 @@ pub async fn call(client: &reqwest::Client, url: &str, key: &str, body: &Value) 
         if status.is_success() {
             return Ok(json);
         }
-        if (status.as_u16() == 429 || status.is_server_error()) && retry {
-            tokio::time::sleep(Duration::from_secs(retry_after.unwrap_or(wait))).await;
+        let pause = retry_after.unwrap_or(wait);
+        if (status.as_u16() == 429 || status.is_server_error()) && retry && pause <= LONGEST_WAIT {
+            tokio::time::sleep(Duration::from_secs(pause)).await;
             wait *= 2;
             continue;
         }
@@ -111,5 +114,11 @@ mod tests {
     fn gives_up_when_an_answer_stops_partway() {
         let opening = "HTTP/1.1 200 OK\r\ncontent-length: 100\r\n\r\n{";
         assert!(ask_silent_server(opening).contains("took too long"));
+    }
+
+    #[test]
+    fn gives_up_when_told_to_wait_too_long() {
+        let opening = "HTTP/1.1 429 Too Many Requests\r\nretry-after: 61\r\ncontent-length: 2\r\n\r\n{}";
+        assert!(ask_silent_server(opening).contains("429"));
     }
 }
