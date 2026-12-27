@@ -44,7 +44,7 @@ pub async fn call(client: &reqwest::Client, url: &str, key: &str, body: &Value) 
         }
         let details = json["error"]["message"].as_str().unwrap_or("no details");
         return Err(Error::Ai(match status.as_u16() {
-            401 | 403 => format!("The API key was refused ({details}). Check it in AI settings."),
+            401 | 403 => format!("The API key was refused ({details}). Check it in Settings."),
             _ => format!("Claude returned an error ({status}): {details}"),
         }));
     }

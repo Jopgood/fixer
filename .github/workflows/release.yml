@@ -1,6 +1,7 @@
 name: Release
 
-# A version tag drafts a release. A manual run builds the same disk image without one.
+# A version tag drafts a release. A manual run builds the same files without one.
+# Publishing the draft offers it to installed copies: see publish-update.yml.
 on:
   push:
     tags: ["v*"]
@@ -26,6 +27,15 @@ jobs:
             exit 1
           fi
 
+      - name: Check updates can be signed
+        env:
+          KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if [ -z "$KEY" ] || [ -z "$(jq -r .plugins.updater.pubkey src-tauri/tauri.conf.json)" ]; then
+            echo "::error::Updates need a signing key. See Release in README.md"
+            exit 1
+          fi
+
       - uses: pnpm/action-setup@v6
         with:
           version: 10
@@ -36,8 +46,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm verify
       - run: pnpm verify:rust
-      - run: pnpm tauri build --bundles app,dmg
+      - run: pnpm tauri build --bundles app,dmg --config '{"bundle":{"createUpdaterArtifacts":true}}'
         env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           # On CI, Tauri skips the Finder step that lays out the install window unless told not to.
           TAURI_BUNDLER_DMG_IGNORE_CI: "true"
 
@@ -50,8 +62,11 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: disk-image
-          path: src-tauri/target/release/bundle/dmg/*.dmg
+          name: release
+          path: |
+            src-tauri/target/release/bundle/dmg/*.dmg
+            src-tauri/target/release/bundle/macos/Fixer.app.tar.gz
+            src-tauri/target/release/bundle/macos/Fixer.app.tar.gz.sig
           if-no-files-found: error
 
   draft:
@@ -63,12 +78,12 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with:
-          name: disk-image
+          name: release
       - name: Draft the release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release create "$GITHUB_REF_NAME" ./*.dmg --draft --verify-tag --generate-notes \
+          gh release create "$GITHUB_REF_NAME" dmg/*.dmg macos/* --draft --verify-tag --generate-notes \
             --title "Fixer ${GITHUB_REF_NAME#v}" \
             --notes "New to Fixer? See [how to install it](https://github.com/$GITHUB_REPOSITORY#install)."

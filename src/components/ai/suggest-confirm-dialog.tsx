@@ -27,10 +27,10 @@ export function SuggestConfirmDialog() {
         confirm: false,
         title: "AI suggestions are unavailable",
         text: estimate.blocked,
-        action: "Open AI settings",
+        action: "Open Settings",
         run: () => {
           close();
-          void navigate({ to: "/settings/ai" });
+          void navigate({ to: "/settings" });
         },
       };
     }

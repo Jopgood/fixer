@@ -3,6 +3,7 @@ import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 
 import { RecentVault } from "@/components/app/recent-vault";
 import { Button } from "@/components/ui/button";
+import { useAfterUpdate } from "@/hooks/use-after-update";
 import { recentVaultsQueryOptions, useOpenVault } from "@/lib/api/vault";
 import { reported } from "@/lib/query-client";
 import { pickFolder } from "@/lib/tauri";
@@ -26,6 +27,7 @@ function Welcome() {
       .mutateAsync({ path, create })
       .then(() => navigate({ to: "/photos" }))
       .catch(reported);
+  useAfterUpdate(open);
 
   const choose = async (create: boolean) => {
     const folder = await pickFolder(

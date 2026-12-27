@@ -61,7 +61,7 @@ impl Settings {
                     && region.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-');
                 if !valid {
                     return Err(Error::Ai(format!(
-                        "\"{region}\" isn't an AWS region. Check it in AI settings."
+                        "\"{region}\" isn't an AWS region. Check it in Settings."
                     )));
                 }
                 Ok(format!("https://bedrock-runtime.{region}.amazonaws.com/anthropic/v1/messages"))

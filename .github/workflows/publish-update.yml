@@ -1,0 +1,31 @@
+name: Publish update
+
+# Installed copies read latest.json from the latest release. It is written on publish, not
+# with the draft, so its notes are the ones edited in the draft.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  latest-json:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Offer the release to installed copies
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.event.release.tag_name }}
+          BODY: ${{ github.event.release.body }}
+          DATE: ${{ github.event.release.published_at }}
+        run: |
+          gh release download "$TAG" --pattern Fixer.app.tar.gz.sig
+          # The body's bullets, one per line, without GitHub's "by @someone in <link>".
+          notes=$(tr -d '\r' <<< "$BODY" | sed -nE 's/^[*-] +//p' | sed -E 's/ by @[^ ]+ in https:[^ ]+$//')
+          jq -n --arg version "${TAG#v}" --arg notes "$notes" --arg date "$DATE" \
+            --rawfile signature Fixer.app.tar.gz.sig \
+            --arg url "https://github.com/$GH_REPO/releases/download/$TAG/Fixer.app.tar.gz" \
+            '{$version, $notes, pub_date: $date, platforms: {"darwin-aarch64": {$signature, $url}}}' > latest.json
+          gh release upload "$TAG" latest.json --clobber

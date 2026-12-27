@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 
 import { vaultStore } from "@/stores/vault-store";
 
@@ -12,7 +12,13 @@ export const recentVaultsQueryOptions = queryOptions({
   // Vaults are moved, deleted and unplugged outside Fixer.
   staleTime: 0,
   refetchOnWindowFocus: true,
+  meta: { appWide: true },
 });
+
+/** Drop what is cached about the vault that was open. */
+export function forgetVault(queryClient: QueryClient) {
+  queryClient.removeQueries({ predicate: ({ meta }) => !meta?.appWide });
+}
 
 /** Open a vault, or make one in an empty folder with `create`. */
 export function useOpenVault() {
@@ -22,8 +28,7 @@ export function useOpenVault() {
     mutationFn: ({ path, create }: { path: string; create: boolean }) =>
       invoke<Vault>(create ? "create_vault" : "open_vault", { path }),
     onSuccess: (vault) => {
-      // Everything cached belongs to the previous vault.
-      queryClient.clear();
+      forgetVault(queryClient);
       vaultStore.actions.open(vault);
     },
     onError: () => queryClient.invalidateQueries(recentVaultsQueryOptions),

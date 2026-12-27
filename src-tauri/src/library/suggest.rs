@@ -20,8 +20,8 @@ use tokio::sync::Semaphore;
 const CONCURRENT: usize = 4;
 /// The most-used tags sent as a vocabulary, when the person allows it.
 const VOCABULARY_SIZE: usize = 200;
-const AI_OFF: &str = "AI suggestions are off. Turn them on in AI settings.";
-const NO_KEY: &str = "No API key yet. Add one in AI settings.";
+const AI_OFF: &str = "AI suggestions are off. Turn them on in Settings.";
+const NO_KEY: &str = "No API key yet. Add one in Settings.";
 
 /// What a run would cost, before the person confirms it.
 #[derive(Serialize)]

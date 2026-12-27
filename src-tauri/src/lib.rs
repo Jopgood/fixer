@@ -7,8 +7,10 @@
 //! - `index`: the per-Mac SQLite index and image cache, rebuildable from the vault.
 //! - `media` and `ai`: reading photos through ImageIO, and asking Claude.
 //! - `search`: smart search's model, run on this Mac.
+//! - `updates`: fetching new versions of Fixer and swapping them in.
 
 mod ai;
+mod app_settings;
 mod commands;
 mod content_hash;
 mod dates;
@@ -23,26 +25,35 @@ mod recent_vaults;
 mod search;
 mod state;
 mod tags;
+mod updates;
 mod vault;
 mod watch;
 
 use state::AppState;
-use tauri::{Manager, Runtime};
+use tauri::{Manager, RunEvent, Runtime};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             let app_dir = app.path().data_dir()?.join("Fixer");
-            app.manage(AppState::new(app_dir));
+            let state = AppState::new(app_dir);
+            state.updates.launched(state.app_dir(), &app.package_info().version.to_string());
+            app.manage(state);
             Ok(())
         })
         .menu(menu::build)
         .on_menu_event(menu::on_event)
         .invoke_handler(handler())
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|app, event| {
+            if let RunEvent::Exit = event {
+                app.state::<AppState>().updates.install_on_quit();
+            }
+        });
 }
 
 fn handler<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + Sync + 'static {
@@ -82,5 +93,10 @@ fn handler<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + Sync
         commands::search::remove_smart_search,
         commands::search::embed_photos,
         commands::search::smart_scores,
+        commands::updates::update_info,
+        commands::updates::save_update_automatically,
+        commands::updates::check_for_update,
+        commands::updates::restart_to_update,
+        commands::updates::take_launch,
     ]
 }

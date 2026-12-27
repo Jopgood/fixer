@@ -14,6 +14,12 @@ export function useLibraryBusy(): boolean {
   return useIsMutating({ mutationKey: LIBRARY_WORK }) > 0;
 }
 
+const IMPORT = [...LIBRARY_WORK, "import"];
+
+export function useIsImporting(): boolean {
+  return useIsMutating({ mutationKey: IMPORT }) > 0;
+}
+
 /** What an import did (mirrors `ImportReport` in Rust). */
 export type ImportReport = {
   /** The folder it copied into, offered as a roll afterwards. */
@@ -29,7 +35,7 @@ export function useImportFolder() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationKey: [...LIBRARY_WORK, "import"],
+    mutationKey: IMPORT,
     mutationFn: ({ source, onProgress }: { source: string; onProgress: (p: Progress) => void }) =>
       withEvents("import-progress", onProgress, () => invoke<ImportReport>("import_folder", { source })),
     onSuccess: () => invalidateRolls(queryClient),
