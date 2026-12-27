@@ -10,7 +10,7 @@ mod request;
 mod settings;
 
 pub use answer::parse;
-pub use client::call;
+pub use client::{call, client};
 pub use models::{MODELS, estimate, model};
 pub use request::{Context, request};
 pub use settings::{Provider, Settings};

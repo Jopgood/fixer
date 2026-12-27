@@ -171,15 +171,8 @@ pub async fn suggest(
     .await??;
 
     cancel.store(false, Ordering::Relaxed);
-    let run = Arc::new(SuggestRun {
-        library,
-        settings,
-        url,
-        key,
-        collections,
-        vocabulary,
-        client: reqwest::Client::new(),
-    });
+    let run =
+        Arc::new(SuggestRun { library, settings, url, key, collections, vocabulary, client: ai::client()? });
     let slots = Arc::new(Semaphore::new(CONCURRENT));
     let done = Arc::new(AtomicUsize::new(0));
     let on_progress = Arc::new(on_progress);
