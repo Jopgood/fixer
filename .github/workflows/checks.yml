@@ -4,12 +4,13 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: checks-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  group: checks-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: true
 
 jobs:
@@ -29,14 +30,35 @@ jobs:
       - run: pnpm verify
 
   rust:
-    # Photos are read with ImageIO, so its tests only run on a Mac.
-    runs-on: macos-26
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       # Tauri won't compile without the built page's folder.
       - run: mkdir dist
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev
       - uses: pnpm/action-setup@v6
         with:
           version: 10
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: pnpm verify:rust
+
+  # Photos are read with ImageIO, so its tests only run on a Mac. GitHub's Macs can take many
+  # minutes to start, so pull requests don't wait for one: run this workflow by hand on a
+  # branch that changes Mac-only code.
+  rust-mac:
+    if: github.event_name != 'pull_request'
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: mkdir dist
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
       - run: pnpm verify:rust

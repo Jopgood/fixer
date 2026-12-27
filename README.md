@@ -24,7 +24,7 @@ Fixer then keeps itself up to date: it downloads new versions from GitHub and in
 ## Release
 
 1. Set the new version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`, and merge it.
-2. Push a matching tag, such as `v0.2.0`. GitHub checks and builds that commit, then drafts a release with the disk image and the signed update.
+2. Push a matching tag, such as `v0.2.0`. GitHub builds that commit and, once its checks on `main` have passed, drafts a release with the disk image and the signed update.
 3. Try the disk image, and edit the draft's notes: its bullet points are what people see in Fixer.
 4. Publish the draft. Installed copies are offered it from then on.
 
