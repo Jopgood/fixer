@@ -1,8 +1,7 @@
-import { useIsMutating } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import type { Progress } from "@/lib/api/library";
-import { INSTALL_KEY, useInstallSmartSearch } from "@/lib/api/smart-search";
+import { useInstallSmartSearch, useIsInstallingSmartSearch } from "@/lib/api/smart-search";
 import { formatMegabytes } from "@/lib/format";
 import { nextProgressToast, SMART_SEARCH_TOASTS, showProgressToast } from "@/lib/progress-toast";
 import { reported } from "@/lib/query-client";
@@ -43,6 +42,6 @@ export function useTurnOnSmartSearch() {
       .finally(() => activityStore.actions.setProgress(null));
   };
 
-  const pending = useIsMutating({ mutationKey: INSTALL_KEY }) > 0;
+  const pending = useIsInstallingSmartSearch();
   return { turnOn, pending };
 }

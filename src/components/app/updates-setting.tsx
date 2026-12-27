@@ -35,7 +35,8 @@ export function UpdatesSetting() {
         <span className="flex flex-1 flex-col gap-0.5">
           <span className="font-medium">Update automatically</span>
           <span className="text-[11px] text-muted-foreground">
-            Fixer asks GitHub for new versions and downloads them. Nothing about you or your photos is sent.
+            Fixer downloads new versions from GitHub and installs them when it closes. Nothing about you or
+            your photos is sent.
           </span>
         </span>
         <Checkbox checked={info.automatic} onCheckedChange={(on) => save.mutate(on === true)} />

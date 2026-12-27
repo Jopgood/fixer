@@ -1,4 +1,6 @@
+import { useIsEditingPhotos } from "@/lib/api/assets";
 import { useIsImporting, useLibraryBusy } from "@/lib/api/library";
+import { useIsInstallingSmartSearch } from "@/lib/api/smart-search";
 import { useSuggesting } from "@/lib/api/suggestions";
 import { useRestartToUpdate, useUpdateInfo } from "@/lib/api/updates";
 
@@ -9,6 +11,8 @@ export function useRestart() {
   const importing = useIsImporting();
   const busy = useLibraryBusy();
   const suggesting = useSuggesting();
+  const installingSmartSearch = useIsInstallingSmartSearch();
+  const editing = useIsEditingPhotos();
 
   const waitingFor = importing
     ? "An import is running."
@@ -16,7 +20,11 @@ export function useRestart() {
       ? "Fixer is working on your library."
       : suggesting
         ? "AI suggestions are running."
-        : null;
+        : installingSmartSearch
+          ? "Smart search is downloading."
+          : editing
+            ? "Fixer is saving your changes."
+            : null;
 
   return {
     ready,

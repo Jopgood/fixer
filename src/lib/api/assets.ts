@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import {
   queryOptions,
+  useIsMutating,
   useMutation,
   useQueryClient,
   useSuspenseQuery,
@@ -91,10 +92,18 @@ export function replaceCachedAssets(queryClient: QueryClient, updated: Asset[]) 
   updateCachedAssets(queryClient, byId.keys(), (asset) => byId.get(asset.id) ?? asset);
 }
 
+/** The key edits that can rewrite many photos share. */
+export const PHOTO_EDITS = ["photo-edits"];
+
+export function useIsEditingPhotos(): boolean {
+  return useIsMutating({ mutationKey: PHOTO_EDITS }) > 0;
+}
+
 export function useEditAssets() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    mutationKey: PHOTO_EDITS,
     mutationFn: ({ ids, edit }: { ids: number[]; edit: AssetEdit }) =>
       invoke<Asset[]>("edit_assets", { ids, edit }),
     onSuccess: (updated) => replaceCachedAssets(queryClient, updated),

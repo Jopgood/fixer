@@ -1,5 +1,12 @@
 import { invoke } from "@tauri-apps/api/core";
-import { keepPreviousData, queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  queryOptions,
+  useIsMutating,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 
 import type { Progress } from "@/lib/api/library";
 import type { Scores } from "@/lib/search";
@@ -17,7 +24,11 @@ export function useSmartSearch(): SmartSearchInfo | undefined {
   return useQuery(smartSearchQueryOptions).data;
 }
 
-export const INSTALL_KEY = ["smart-search", "install"];
+const INSTALL_KEY = ["smart-search", "install"];
+
+export function useIsInstallingSmartSearch(): boolean {
+  return useIsMutating({ mutationKey: INSTALL_KEY }) > 0;
+}
 
 export function useInstallSmartSearch() {
   const queryClient = useQueryClient();
