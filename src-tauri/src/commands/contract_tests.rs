@@ -63,24 +63,6 @@ fn set<'a>(names: &[&'a str]) -> BTreeSet<&'a str> {
     names.iter().copied().collect()
 }
 
-const ROLL_KEYS: &[&str] = &[
-    "id",
-    "name",
-    "folder",
-    "stock",
-    "format",
-    "camera",
-    "lens",
-    "iso",
-    "push",
-    "shotFrom",
-    "shotTo",
-    "lab",
-    "developed",
-    "scanned",
-    "notes",
-];
-
 #[test]
 fn every_command_answers_the_page() {
     let tmp = tempfile::tempdir().unwrap();
@@ -99,9 +81,8 @@ fn every_command_answers_the_page() {
 
     let source = crate::library::test_support::copy_fixture("source", &tmp.path().join("Press night"));
     let report = page.ok("import_folder", json!({ "source": source }));
-    assert_eq!(keys(&report), set(&["folder", "imported", "duplicates", "videos", "other", "failed"]));
+    assert_eq!(keys(&report), set(&["imported", "duplicates", "videos", "other", "failed"]));
     assert_eq!(report["imported"], 3);
-    let folder = report["folder"].as_str().unwrap().to_owned();
 
     let assets = page.ok("list_assets", json!({}));
     let asset = &assets[0];
@@ -118,8 +99,7 @@ fn every_command_answers_the_page() {
             "lens",
             "width",
             "height",
-            "rollId",
-            "frameNo",
+            "stock",
             "shotDate",
             "dateSource",
             "setShotDate",
@@ -167,38 +147,21 @@ fn every_command_answers_the_page() {
     let listed = page.ok("list_assets", json!({}));
     assert_eq!(listed.as_array().unwrap().iter().find(|a| a["id"] == id), Some(&edited));
 
-    // Frames: the page spreads the frame, so `shotDate` arrives camelCase.
-    let frame = json!({ "id": id, "shotDate": "2026-10-19", "camera": " Nikon FM2 ", "lens": "" });
-    page.ok("update_frame", frame);
-    let edited = page.ok("list_assets", json!({}));
-    let edited = edited.as_array().unwrap().iter().find(|a| a["id"] == id).unwrap();
+    let edit = |kind: &str, value: &str| json!({ "ids": [id], "edit": { "kind": kind, "value": value } });
+    page.ok("edit_assets", edit("shotDate", "2026-10-19"));
+    page.ok("edit_assets", edit("lens", "50mm"));
+    page.ok("edit_assets", edit("stock", "Portra 400"));
+    let edited = &page.ok("edit_assets", edit("camera", " Nikon FM2 "))[0];
     assert_eq!((&edited["setShotDate"], &edited["setCamera"]), (&json!("2026-10-19"), &json!("Nikon FM2")));
-    assert_eq!(edited["dateSource"], "frame");
-    let bad =
-        page.err("update_frame", json!({ "id": id, "shotDate": "19/10/2026", "camera": "", "lens": "" }));
+    assert_eq!((&edited["setLens"], &edited["stock"]), (&json!("50mm"), &json!("Portra 400")));
+    assert_eq!(edited["dateSource"], "set");
+    let bad = page.err("edit_assets", edit("shotDate", "19/10/2026"));
     assert!(bad.contains("19/10/2026"), "{bad}");
 
     let reviewed =
         page.ok("review_suggestions", json!({ "ids": ids, "accept": true, "kind": null, "value": null }));
     assert_eq!(reviewed.as_array().unwrap().len(), ids.len());
     page.ok("review_suggestions", json!({ "ids": ids, "accept": false, "kind": "tag", "value": "Stage" }));
-
-    let made = page.ok("make_roll", json!({ "folder": folder }));
-    assert_eq!(keys(&made), set(ROLL_KEYS));
-    let rolls = page.ok("list_rolls", json!({}));
-    assert_eq!(rolls.as_array().unwrap().len(), 1);
-    let mut roll_keys = set(ROLL_KEYS);
-    roll_keys.insert("count");
-    assert_eq!(keys(&rolls[0]), roll_keys);
-    let mut roll = rolls[0].clone();
-    roll.as_object_mut().unwrap().remove("count");
-    roll["stock"] = json!("Portra 400");
-    roll["shotFrom"] = json!("2026-10");
-    page.ok("update_roll", json!({ "roll": roll }));
-    let rolls = page.ok("list_rolls", json!({}));
-    assert!(rolls.as_array().unwrap().iter().any(|r| r["stock"] == "Portra 400"));
-    roll["shotFrom"] = json!("October");
-    assert!(page.err("update_roll", json!({ "roll": roll })).contains("October"));
 
     let saved =
         page.ok("save_collection", json!({ "collection": { "id": "", "name": " Press ", "kind": "event" } }));
@@ -216,12 +179,12 @@ fn every_command_answers_the_page() {
     assert_eq!(camera["nickname"], "");
 
     let order = page.ok("get_sidebar_order", json!({}));
-    assert_eq!(order, json!({ "views": [], "rolls": [], "collections": [] }));
-    let order = json!({ "views": ["digital", "all"], "rolls": [], "collections": [saved["id"]] });
+    assert_eq!(order, json!({ "views": [], "collections": [] }));
+    let order = json!({ "views": ["film", "all"], "collections": [saved["id"]] });
     page.ok("save_sidebar_order", json!({ "order": order }));
     assert_eq!(page.ok("get_sidebar_order", json!({})), order);
     // An empty section is how the page resets it.
-    let reset = json!({ "views": [], "rolls": [], "collections": [saved["id"]] });
+    let reset = json!({ "views": [], "collections": [saved["id"]] });
     page.ok("save_sidebar_order", json!({ "order": reset }));
     assert_eq!(page.ok("get_sidebar_order", json!({})), reset);
     page.ok("tap_trackpad", json!({}));
@@ -230,7 +193,7 @@ fn every_command_answers_the_page() {
     let ai = page.ok("get_ai", json!({}));
     assert_eq!(keys(&ai), set(&["enabled", "provider", "region", "model", "sendTags", "hasKey", "models"]));
     assert_eq!(ai["enabled"], false);
-    assert_eq!(keys(&ai["models"][0]), set(&["id", "label", "perRoll"]));
+    assert_eq!(keys(&ai["models"][0]), set(&["id", "label", "perHundred"]));
     let estimate = page.ok("suggest_estimate", json!({ "ids": ids, "again": false }));
     assert_eq!(keys(&estimate), set(&["frames", "dollars", "model", "blocked"]));
     assert!(estimate["blocked"].is_string());

@@ -7,7 +7,7 @@ import { activityStore } from "@/stores/activity-store";
 import { uiStore } from "@/stores/ui-store";
 
 function announce(report: SuggestReport) {
-  const parts = [`Suggestions ready for ${pluralize(report.done, "frame")}`];
+  const parts = [`Suggestions ready for ${pluralize(report.done, "photo")}`];
   if (report.failed) parts.push(`${report.failed} failed: ${report.error}`);
   if (report.cancelled) parts.push("stopped");
   const message = parts.join(" · ");

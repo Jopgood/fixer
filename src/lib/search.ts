@@ -1,5 +1,5 @@
 import type { Asset } from "@/lib/api/assets";
-import { filterFacts, onOrAfter, onOrBefore, type RollsById } from "@/lib/filters";
+import { filterFacts, onOrAfter, onOrBefore } from "@/lib/filters";
 import { placeOf } from "@/lib/tags";
 
 const KEYS = ["stock", "camera", "tag", "place", "rating", "from", "to"] as const;
@@ -33,8 +33,8 @@ export function parseQuery(q: string): Query {
 /** Lower case, letters and digits only, so `portra400` finds `Kodak Portra 400`. */
 const loose = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 
-function matchesToken(asset: Asset, { key, value }: Token, rolls: RollsById) {
-  const facts = filterFacts(asset, rolls);
+function matchesToken(asset: Asset, { key, value }: Token) {
+  const facts = filterFacts(asset);
   const has = (text: string) => loose(text).includes(loose(value));
   switch (key) {
     case "stock":
@@ -55,8 +55,8 @@ function matchesToken(asset: Asset, { key, value }: Token, rolls: RollsById) {
 }
 
 /** Every word appears somewhere in the photo's name, title, caption, tags, stock or camera. */
-function matchesWords(asset: Asset, words: string, rolls: RollsById) {
-  const facts = filterFacts(asset, rolls);
+function matchesWords(asset: Asset, words: string) {
+  const facts = filterFacts(asset);
   const text = [asset.originalFilename, asset.title, asset.caption, facts.stock, facts.camera, ...asset.tags]
     .join(" ")
     .replaceAll("|", " ")
@@ -71,10 +71,10 @@ function matchesWords(asset: Asset, words: string, rolls: RollsById) {
  * Tokens narrow; words then find photos by their text. With smart search's
  * scores, photos that only look like the words join in, best first.
  */
-export function applySearch(assets: Asset[], query: Query, rolls: RollsById, scores?: Scores): Asset[] {
-  const narrowed = assets.filter((asset) => query.tokens.every((token) => matchesToken(asset, token, rolls)));
+export function applySearch(assets: Asset[], query: Query, scores?: Scores): Asset[] {
+  const narrowed = assets.filter((asset) => query.tokens.every((token) => matchesToken(asset, token)));
   if (!query.words) return narrowed;
-  const byText = narrowed.filter((asset) => matchesWords(asset, query.words, rolls));
+  const byText = narrowed.filter((asset) => matchesWords(asset, query.words));
   if (!scores?.size) return byText;
 
   const score = (asset: Asset) => scores.get(asset.id) ?? 0;

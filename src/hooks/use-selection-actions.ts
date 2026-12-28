@@ -9,6 +9,8 @@ export function useSelectionActions() {
   const editAssets = useEditAssets();
   const reviewSuggestions = useReviewSuggestions();
 
+  /** Rejects if the change wasn't saved. */
+  const save = (change: AssetEdit) => editAssets.mutateAsync({ ids, edit: change });
   const edit = (change: AssetEdit) => {
     if (ids.length) editAssets.mutate({ ids, edit: change });
   };
@@ -16,6 +18,7 @@ export function useSelectionActions() {
 
   return {
     edit,
+    save,
     allFavourite,
     toggleFavourite: () => edit({ kind: "favorite", value: !allFavourite }),
     rate: (value: number) => edit({ kind: "rating", value }),

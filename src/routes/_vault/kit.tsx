@@ -12,7 +12,7 @@ function KitPage() {
     <div className="flex flex-1 flex-col items-start gap-2.5 overflow-y-auto px-6 py-5">
       <h1 className="text-xl font-bold">Kit</h1>
       <p className="text-[11px] text-muted-foreground">
-        Film stocks, cameras and lenses offered when you fill in a roll. Saved in the vault, in
+        Film stocks, cameras and lenses offered when you fill in a photo. Saved in the vault, in
         .fixer/kit.json.
       </p>
       <StockList />

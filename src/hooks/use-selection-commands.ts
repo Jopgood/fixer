@@ -22,7 +22,7 @@ export function useSelectionCommands() {
   const loupe = useUi((s) => s.loupe);
 
   const selected = focused !== null;
-  const thisOne = many ? "selection" : "this frame";
+  const thisOne = many ? "selection" : "this photo";
   const openCollection =
     view?.kind === "collection" ? collections.find((c) => c.id === view.collectionId) : undefined;
 

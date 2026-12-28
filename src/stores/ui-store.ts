@@ -1,11 +1,12 @@
 import { createStore, useSelector } from "@tanstack/react-store";
 
 import type { SuggestEstimate } from "@/lib/api/suggestions";
+import type { DetailField } from "@/lib/detail-fields";
 import type { EditedCondition } from "@/lib/filters";
 import { FIT, zoomBy, type Zoom } from "@/lib/zoom";
 
 /** Fields a shortcut or command can send the cursor to. */
-export type FocusTarget = "title" | "tag" | "collection-name" | "roll-name" | "search";
+export type FocusTarget = "title" | "tag" | "collection-name" | "search" | DetailField;
 
 type UiState = {
   /** The focused photo is shown large in place of the grid. */
@@ -15,7 +16,7 @@ type UiState = {
   commandMenu: { open: boolean; query: string };
   /** Present mode's slideshow: photo ids in order, and where to start. */
   presenting: { ids: number[]; startIndex: number } | null;
-  /** Waiting for the person to confirm sending frames to Claude. */
+  /** Waiting for the person to confirm sending photos to Claude. */
   suggestRequest: { ids: number[]; again: boolean; estimate: SuggestEstimate } | null;
   /**
    * A field to focus as soon as it is on screen. A request rather than a

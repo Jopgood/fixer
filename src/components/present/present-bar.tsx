@@ -29,8 +29,7 @@ export function PresentBar({
   onTogglePlay: () => void;
   onClose: () => void;
 }) {
-  const date = asset.shotDate ?? asset.capturedAt?.slice(0, 10);
-  const details = [asset.frameNo != null && `Frame ${asset.frameNo}`, date].filter(Boolean).join(" · ");
+  const details = [asset.shotDate?.slice(0, 10), asset.stock].filter(Boolean).join(" · ");
 
   return (
     <div

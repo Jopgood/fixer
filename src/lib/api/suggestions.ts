@@ -13,7 +13,7 @@ import { withEvents } from "@/lib/tauri";
 
 const SUGGEST_RUN = ["suggest"];
 
-/** What sending these frames would cost, or why it can't happen. */
+/** What sending these photos would cost, or why it can't happen. */
 export type SuggestEstimate = {
   frames: number;
   dollars: number;
@@ -22,7 +22,7 @@ export type SuggestEstimate = {
   blocked: string | null;
 };
 
-/** One frame's answer, emitted as `suggest-progress`. */
+/** One photo's answer, emitted as `suggest-progress`. */
 type SuggestProgress = Progress & {
   id: number;
   suggestions: Suggestion[];
@@ -43,7 +43,7 @@ export function useSuggestEstimate() {
 }
 
 /**
- * Ask Claude for suggestions, four frames at a time. Each answer lands in the
+ * Ask Claude for suggestions, four photos at a time. Each answer lands in the
  * cache as it arrives, so the grid fills in while the batch runs.
  */
 export function useRunSuggestions() {
@@ -81,7 +81,7 @@ export function useSuggesting(): boolean {
   return useIsMutating({ mutationKey: SUGGEST_RUN }) > 0;
 }
 
-/** Stop a batch: frames already sent finish, nothing more goes out. */
+/** Stop a batch: photos already sent finish, nothing more goes out. */
 export function cancelSuggestions() {
   return invoke<void>("cancel_suggest");
 }

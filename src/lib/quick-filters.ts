@@ -6,7 +6,6 @@ export const QUICK_FILTER_IDS = [
   "favourites",
   "untagged",
   "film",
-  "digital",
   "top-rated",
   "tags",
   "places",
@@ -21,8 +20,7 @@ export const QUICK_FILTERS: Record<QuickFilterId, { label: string; matches: (ass
   favourites: { label: "Favourites", matches: (asset) => asset.favorite },
   // A place has its own field, so it doesn't count as tagging.
   untagged: { label: "Untagged", matches: (asset) => asset.tags.every(isPlace) },
-  film: { label: "Film", matches: (asset) => asset.rollId !== null },
-  digital: { label: "Digital", matches: (asset) => asset.rollId === null },
+  film: { label: "Film", matches: (asset) => asset.stock !== null },
   "top-rated": { label: "4★ and up", matches: (asset) => asset.rating >= 4 },
   tags: { label: "Tags", matches: suggests("tag") },
   places: { label: "Places", matches: suggests("place") },

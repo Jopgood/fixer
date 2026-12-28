@@ -11,7 +11,7 @@ function AllPhotos() {
   return (
     <PhotoBrowser
       crumbs={{ section: "Library", page: "All photos" }}
-      quickFilters={["favourites", "untagged", "film", "digital"]}
+      quickFilters={["favourites", "untagged", "film"]}
       empty={{ title: "No photos yet", description: "Import a folder to start." }}
     />
   );

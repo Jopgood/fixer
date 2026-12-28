@@ -21,7 +21,7 @@ function CollectionPage() {
       crumbs={{ section: "Collections", page: collection.name }}
       titleMenu={<CollectionMenu collection={collection} />}
       header={<CollectionChips collection={collection} />}
-      quickFilters={["film", "digital", "favourites"]}
+      quickFilters={["film", "favourites"]}
       empty={{
         title: "Nothing in this collection yet",
         description: "Select photos anywhere and press C to add them here.",

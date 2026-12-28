@@ -27,7 +27,7 @@ export function formatRelativeTime(iso: string, now = Date.now()): string {
   return formatDate(iso.slice(0, 10));
 }
 
-/** `1 frame`, `36 frames`. */
+/** `1 photo`, `36 photos`. */
 export function pluralize(count: number, singular: string, plural = `${singular}s`): string {
   return `${count.toLocaleString()} ${count === 1 ? singular : plural}`;
 }

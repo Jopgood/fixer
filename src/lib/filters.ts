@@ -1,7 +1,6 @@
 import { z } from "zod";
 
 import type { Asset } from "@/lib/api/assets";
-import type { RollWithCount } from "@/lib/api/rolls";
 import { isPartialDate } from "@/lib/dates";
 import { formatDate } from "@/lib/format";
 import { isPlace, tagLabel, tagWithAncestors } from "@/lib/tags";
@@ -16,7 +15,6 @@ export const FILTER_PROPERTIES = [
   "stock",
   "camera",
   "lens",
-  "roll",
 ] as const;
 export type FilterProperty = (typeof FILTER_PROPERTIES)[number];
 
@@ -36,15 +34,12 @@ export type Condition = z.infer<typeof conditionSchema>;
 export const filterSchema = z.array(conditionSchema);
 export type Filter = z.infer<typeof filterSchema>;
 
-export type RollsById = ReadonlyMap<string, RollWithCount>;
-
-/** A photo's facts as the filters see them: a frame takes stock, camera and lens from its roll. */
-export function filterFacts(asset: Asset, rolls: RollsById) {
-  const roll = asset.rollId ? rolls.get(asset.rollId) : undefined;
+/** A photo's facts as the filters see them: what a person set, or else what the file says. */
+export function filterFacts(asset: Asset) {
   return {
-    stock: roll?.stock ?? "",
-    camera: asset.setCamera || roll?.camera || asset.camera || "",
-    lens: asset.setLens || roll?.lens || asset.lens || "",
+    stock: asset.stock ?? "",
+    camera: asset.setCamera || asset.camera || "",
+    lens: asset.setLens || asset.lens || "",
     date: asset.shotDate ?? "",
   };
 }
@@ -58,7 +53,7 @@ export function onOrBefore(date: string, to: string) {
 }
 
 /** Tags and places include every parent, so `Places|US` finds all of its places. */
-function valuesOf(asset: Asset, property: FilterProperty, rolls: RollsById): string[] {
+function valuesOf(asset: Asset, property: FilterProperty): string[] {
   switch (property) {
     case "tag":
       return asset.tags.filter((tag) => !isPlace(tag)).flatMap(tagWithAncestors);
@@ -68,10 +63,8 @@ function valuesOf(asset: Asset, property: FilterProperty, rolls: RollsById): str
       return asset.collections;
     case "rating":
       return asset.rating ? [String(asset.rating)] : [];
-    case "roll":
-      return asset.rollId ? [asset.rollId] : [];
     default:
-      return [filterFacts(asset, rolls)[property]].filter(Boolean);
+      return [filterFacts(asset)[property]].filter(Boolean);
   }
 }
 
@@ -86,8 +79,8 @@ function matchesDate(date: string, values: string[]) {
   return values.some(isRange) ? values.every(matches) : values.some(matches);
 }
 
-function matchesCondition(asset: Asset, { property, values, not }: Condition, rolls: RollsById): boolean {
-  const has = valuesOf(asset, property, rolls);
+function matchesCondition(asset: Asset, { property, values, not }: Condition): boolean {
+  const has = valuesOf(asset, property);
   const matches =
     property === "rating"
       ? asset.rating >= Number(values[0])
@@ -97,8 +90,8 @@ function matchesCondition(asset: Asset, { property, values, not }: Condition, ro
   return matches !== Boolean(not);
 }
 
-export function applyFilter(assets: Asset[], filter: Filter, rolls: RollsById): Asset[] {
-  return assets.filter((asset) => filter.every((condition) => matchesCondition(asset, condition, rolls)));
+export function applyFilter(assets: Asset[], filter: Filter): Asset[] {
+  return assets.filter((asset) => filter.every((condition) => matchesCondition(asset, condition)));
 }
 
 export const conditionOn = (filter: Filter, property: FilterProperty) =>
@@ -163,21 +156,20 @@ export function filterOptions(
   candidates: Asset[],
   filter: Filter,
   property: FilterProperty,
-  rolls: RollsById,
   names: ReadonlyMap<string, string>,
 ): FilterOption[] {
-  const others = applyFilter(candidates, withoutProperty(filter, property), rolls);
-  const inUse = tally(inView, property, rolls);
-  const counts = tally(others, property, rolls);
+  const others = applyFilter(candidates, withoutProperty(filter, property));
+  const inUse = tally(inView, property);
+  const counts = tally(others, property);
   const offered = inView
-    .flatMap((asset) => offeredFor(asset, property, rolls))
+    .flatMap((asset) => offeredFor(asset, property))
     .filter((value) => (inUse.get(value) ?? 0) < inView.length);
   const chosen = conditionOn(filter, property)?.values ?? [];
 
   const options = [...new Set([...offered, ...chosen])].map((value) => ({
     value,
     label: filterValueLabel(property, value, names),
-    count: isRange(value) ? countDate(others, value, rolls) : (counts.get(value) ?? 0),
+    count: isRange(value) ? countDate(others, value) : (counts.get(value) ?? 0),
   }));
   return property === "rating" || property === "date"
     ? options.sort((a, b) => (a.value < b.value ? 1 : -1))
@@ -189,26 +181,25 @@ export function typedDateOptions(
   text: string,
   candidates: Asset[],
   filter: Filter,
-  rolls: RollsById,
   names: ReadonlyMap<string, string>,
 ): FilterOption[] {
   if (!isPartialDate(text)) return [];
-  const others = applyFilter(candidates, withoutProperty(filter, "date"), rolls);
+  const others = applyFilter(candidates, withoutProperty(filter, "date"));
   return [`from:${text}`, `to:${text}`].map((value) => ({
     value,
     label: filterValueLabel("date", value, names),
-    count: countDate(others, value, rolls),
+    count: countDate(others, value),
   }));
 }
 
-const countDate = (assets: Asset[], value: string, rolls: RollsById) =>
-  applyFilter(assets, [{ property: "date", values: [value] }], rolls).length;
+const countDate = (assets: Asset[], value: string) =>
+  applyFilter(assets, [{ property: "date", values: [value] }]).length;
 
 /** How many photos each value would match. */
-function tally(assets: Asset[], property: FilterProperty, rolls: RollsById): Map<string, number> {
+function tally(assets: Asset[], property: FilterProperty): Map<string, number> {
   const counts = new Map<string, number>();
   for (const asset of assets) {
-    for (const value of new Set(matchedBy(asset, property, rolls))) {
+    for (const value of new Set(matchedBy(asset, property))) {
       counts.set(value, (counts.get(value) ?? 0) + 1);
     }
   }
@@ -216,30 +207,29 @@ function tally(assets: Asset[], property: FilterProperty, rolls: RollsById): Map
 }
 
 /** The values that would match a photo: a date's year, month and day, and every rating up to its own. */
-function matchedBy(asset: Asset, property: FilterProperty, rolls: RollsById): string[] {
-  const values = valuesOf(asset, property, rolls);
+function matchedBy(asset: Asset, property: FilterProperty): string[] {
+  const values = valuesOf(asset, property);
   if (property === "date") return values.flatMap((date) => [4, 7, 10].map((length) => date.slice(0, length)));
   if (property === "rating") return Array.from({ length: asset.rating }, (_, i) => String(i + 1));
   return values;
 }
 
 /** Dates are offered by month, or by year when that is all a photo has. */
-function offeredFor(asset: Asset, property: FilterProperty, rolls: RollsById): string[] {
-  if (property === "date") return valuesOf(asset, property, rolls).map((date) => date.slice(0, 7));
-  return matchedBy(asset, property, rolls);
+function offeredFor(asset: Asset, property: FilterProperty): string[] {
+  if (property === "date") return valuesOf(asset, property).map((date) => date.slice(0, 7));
+  return matchedBy(asset, property);
 }
 
 /** The properties worth offering: photos in view differ on them, or they already filter. */
-export function offeredProperties(inView: Asset[], filter: Filter, rolls: RollsById): FilterProperty[] {
+export function offeredProperties(inView: Asset[], filter: Filter): FilterProperty[] {
   return FILTER_PROPERTIES.filter(
     (property) =>
       conditionOn(filter, property) ||
-      new Set(inView.map((asset) => [...new Set(valuesOf(asset, property, rolls))].sort().join("\n"))).size >
-        1,
+      new Set(inView.map((asset) => [...new Set(valuesOf(asset, property))].sort().join("\n"))).size > 1,
   );
 }
 
-/** How a value reads in the menu. Collections and rolls are named by `names`. */
+/** How a value reads in the menu. Collections are named by `names`. */
 export function filterValueLabel(
   property: FilterProperty,
   value: string,
@@ -257,7 +247,6 @@ export function filterValueLabel(
       if (value.startsWith("to:")) return `Until ${formatDate(value.slice(3))}`;
       return formatDate(value);
     case "collection":
-    case "roll":
       return names.get(value) ?? "Unknown";
     default:
       return value;

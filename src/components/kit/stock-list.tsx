@@ -2,8 +2,7 @@ import { KitSection } from "@/components/kit/kit-section";
 import { KitTextCell } from "@/components/kit/kit-text-cell";
 import { OptionSelect } from "@/components/option-select";
 import { useKitList } from "@/hooks/use-kit-list";
-import { STOCK_KINDS } from "@/lib/film";
-import { EMPTY_STOCK } from "@/lib/kit";
+import { EMPTY_STOCK, STOCK_KINDS } from "@/lib/kit";
 
 const COLUMNS: [string, number][] = [
   ["Maker", 140],

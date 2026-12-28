@@ -14,8 +14,8 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-/// Bump when the table changes: an older index is dropped and rebuilt from the vault.
-const SCHEMA_VERSION: i32 = 7;
+/// Bump when the assets table changes: an older one is dropped and rebuilt from the vault.
+const SCHEMA_VERSION: i32 = 8;
 
 const SCHEMA: &str = "
     DROP TABLE IF EXISTS assets;
@@ -28,7 +28,11 @@ const SCHEMA: &str = "
       favorite INTEGER NOT NULL DEFAULT 0,
       width INTEGER, height INTEGER,
       captured_at TEXT, camera TEXT, lens TEXT,
-      roll_id TEXT, frame_no INTEGER,
+      stock TEXT,
+      -- 1 when captured_at, camera and lens are the scanner's
+      on_film INTEGER NOT NULL,
+      -- set while the photo is still on a roll from an older vault
+      roll_id TEXT,
       shot_date TEXT, date_source TEXT NOT NULL,
       set_shot_date TEXT, set_camera TEXT, set_lens TEXT,
       rating INTEGER NOT NULL DEFAULT 0, title TEXT,
@@ -39,27 +43,25 @@ const SCHEMA: &str = "
       -- `vault::stamp` when the row was last read; a different one means read it again
       stamp TEXT NOT NULL DEFAULT '');
     CREATE INDEX assets_hash ON assets(hash);
-    CREATE INDEX assets_roll ON assets(roll_id);
     -- Smart search's image vectors, by content hash so a rebuild keeps them.
     -- scanned whole in Rust; move to sqlite-vec if a library outgrows ~100k photos.
-    DROP TABLE IF EXISTS embeddings;
-    CREATE TABLE embeddings (hash TEXT PRIMARY KEY, vector BLOB NOT NULL);";
+    CREATE TABLE IF NOT EXISTS embeddings (hash TEXT PRIMARY KEY, vector BLOB NOT NULL);";
 
 const UPSERT: &str = "
     INSERT INTO assets (path, hash, original_filename, imported_at, favorite, width, height,
-                        captured_at, camera, lens, roll_id, frame_no, shot_date, date_source,
+                        captured_at, camera, lens, stock, on_film, roll_id, shot_date, date_source,
                         set_shot_date, set_camera, set_lens, rating, title, tags, collections,
                         caption, suggestions, stamp)
     VALUES (:path, :hash, :original_filename, :imported_at, :favorite, :width, :height,
-            :captured_at, :camera, :lens, :roll_id, :frame_no, :shot_date, :date_source,
+            :captured_at, :camera, :lens, :stock, :on_film, :roll_id, :shot_date, :date_source,
             :set_shot_date, :set_camera, :set_lens, :rating, :title, :tags, :collections,
             :caption, :suggestions, :stamp)
     ON CONFLICT(path) DO UPDATE SET
       hash = excluded.hash, original_filename = excluded.original_filename,
       imported_at = excluded.imported_at, favorite = excluded.favorite,
       width = excluded.width, height = excluded.height, captured_at = excluded.captured_at,
-      camera = excluded.camera, lens = excluded.lens, roll_id = excluded.roll_id,
-      frame_no = excluded.frame_no, shot_date = excluded.shot_date,
+      camera = excluded.camera, lens = excluded.lens, stock = excluded.stock,
+      on_film = excluded.on_film, roll_id = excluded.roll_id, shot_date = excluded.shot_date,
       date_source = excluded.date_source, set_shot_date = excluded.set_shot_date,
       set_camera = excluded.set_camera, set_lens = excluded.set_lens, rating = excluded.rating,
       title = excluded.title, tags = excluded.tags, collections = excluded.collections,
@@ -86,13 +88,11 @@ impl Index {
         upsert(&self.conn(), row)
     }
 
-    /// Each photo's path, and the stamp and roll it was indexed with.
-    pub fn stamps(&self) -> Result<HashMap<String, (String, String)>> {
+    /// Each photo's path, and the stamp it was indexed with.
+    pub fn stamps(&self) -> Result<HashMap<String, String>> {
         let conn = self.conn();
-        let mut stmt = conn.prepare("SELECT path, stamp, COALESCE(roll_id, '') FROM assets")?;
-        let stamps = stmt
-            .query_map([], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?))))?
-            .collect::<rusqlite::Result<_>>()?;
+        let mut stmt = conn.prepare("SELECT path, stamp FROM assets")?;
+        let stamps = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?;
         Ok(stamps)
     }
 
@@ -150,26 +150,23 @@ impl Index {
         Ok(self.conn().query_row("SELECT path FROM assets WHERE id = ?1", [id], |r| r.get(0))?)
     }
 
-    pub fn roll_paths(&self, roll_id: &str) -> Result<Vec<String>> {
+    /// The photos still on a roll, by the roll's id.
+    pub fn on_rolls(&self) -> Result<HashMap<String, Vec<String>>> {
         let conn = self.conn();
-        let mut stmt = conn.prepare("SELECT path FROM assets WHERE roll_id = ?1")?;
-        let paths = stmt.query_map([roll_id], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
-        Ok(paths)
+        let mut stmt = conn.prepare("SELECT roll_id, path FROM assets WHERE roll_id IS NOT NULL")?;
+        let mut rolls = HashMap::<String, Vec<String>>::new();
+        for row in stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))? {
+            let (roll, path) = row?;
+            rolls.entry(roll).or_default().push(path);
+        }
+        Ok(rolls)
     }
 
-    pub fn roll_counts(&self) -> Result<HashMap<String, i64>> {
-        let conn = self.conn();
-        let mut stmt =
-            conn.prepare("SELECT roll_id, COUNT(*) FROM assets WHERE roll_id IS NOT NULL GROUP BY roll_id")?;
-        let counts = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?;
-        Ok(counts)
-    }
-
-    /// Every photo, oldest shot first, frames in order.
+    /// Every photo, oldest shot first, then in path order.
     pub fn list(&self, cache: &Cache) -> Result<Vec<Asset>> {
         let conn = self.conn();
         let mut stmt =
-            conn.prepare("SELECT * FROM assets ORDER BY COALESCE(shot_date, imported_at), frame_no, path")?;
+            conn.prepare("SELECT * FROM assets ORDER BY COALESCE(shot_date, imported_at), path")?;
         let assets = stmt.query_map([], |row| asset(row, cache))?.collect::<rusqlite::Result<_>>()?;
         Ok(assets)
     }
@@ -242,8 +239,9 @@ fn upsert(conn: &Connection, row: &IndexRow) -> Result<()> {
             ":captured_at": info.captured_at,
             ":camera": info.camera,
             ":lens": info.lens,
-            ":roll_id": non_empty(&sidecar.roll_id),
-            ":frame_no": sidecar.frame_number,
+            ":stock": non_empty(&sidecar.stock),
+            ":on_film": sidecar.on_film(),
+            ":roll_id": non_empty(&sidecar.roll_id).filter(|_| !sidecar.roll_converted),
             ":shot_date": row.shot_date,
             ":date_source": row.date_source.as_str(),
             ":set_shot_date": non_empty(&sidecar.shot_date),
@@ -264,6 +262,8 @@ fn upsert(conn: &Connection, row: &IndexRow) -> Result<()> {
 fn asset(row: &Row, cache: &Cache) -> rusqlite::Result<Asset> {
     let lines = |text: String| text.lines().map(String::from).collect();
     let hash: String = row.get("hash")?;
+    let on_film: bool = row.get("on_film")?;
+    let from_file = |column| if on_film { Ok(None) } else { row.get(column) };
     Ok(Asset {
         id: row.get("id")?,
         path: row.get("path")?,
@@ -271,12 +271,11 @@ fn asset(row: &Row, cache: &Cache) -> rusqlite::Result<Asset> {
         thumb: cache.thumb(&hash).map(|path| path.to_string_lossy().into_owned()),
         favorite: row.get("favorite")?,
         captured_at: row.get("captured_at")?,
-        camera: row.get("camera")?,
-        lens: row.get("lens")?,
+        camera: from_file("camera")?,
+        lens: from_file("lens")?,
         width: row.get("width")?,
         height: row.get("height")?,
-        roll_id: row.get("roll_id")?,
-        frame_no: row.get("frame_no")?,
+        stock: row.get("stock")?,
         shot_date: row.get("shot_date")?,
         date_source: row.get("date_source")?,
         set_shot_date: row.get("set_shot_date")?,
@@ -304,7 +303,7 @@ mod tests {
     use crate::vault::sidecar::Sidecar;
 
     fn row(path: &str, sidecar: Sidecar) -> IndexRow {
-        IndexRow::new(path.into(), sidecar, Info::default(), None, path.into())
+        IndexRow::new(path.into(), sidecar, Info::default(), path.into())
     }
 
     #[test]
@@ -334,10 +333,6 @@ mod tests {
         index.forget_stamps().unwrap();
         drop(index);
         let stamps = Index::open(dir.path()).unwrap().stamps().unwrap();
-        assert_eq!(
-            stamps,
-            HashMap::from([("a.jpg".into(), (String::new(), String::new()))]),
-            "an up-to-date index is kept"
-        );
+        assert_eq!(stamps, HashMap::from([("a.jpg".into(), String::new())]), "an up-to-date index is kept");
     }
 }

@@ -15,7 +15,7 @@ pub mod versions;
 use crate::error::{Error, Result};
 use serde::{Deserialize, Serialize};
 use std::fs;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Fixer's own folder inside the vault: vault settings and records.
@@ -69,15 +69,6 @@ impl Vault {
 
     pub fn exists_at(path: &Path) -> bool {
         vault_file(path).exists()
-    }
-
-    /// A vault-relative folder from the page, refused if it could point outside the vault.
-    pub fn folder(&self, relative: &str) -> Result<PathBuf> {
-        let rel = Path::new(relative);
-        if rel.components().any(|c| !matches!(c, Component::Normal(_))) {
-            return Err(Error::invalid("Not a vault folder."));
-        }
-        Ok(self.path.join(rel))
     }
 }
 
@@ -142,19 +133,6 @@ mod tests {
         assert!(Vault::exists_at(&path));
         assert_eq!(Vault::open(&path).unwrap().id, made.id);
         assert!(Vault::create(&path).is_err(), "a vault is never made twice");
-    }
-
-    #[test]
-    fn folders_stay_inside_the_vault() {
-        let dir = tempfile::tempdir().unwrap();
-        let vault = Vault::create(dir.path()).unwrap();
-        assert_eq!(
-            vault.folder("2026/2026-10-19 Press night").unwrap(),
-            dir.path().join("2026/2026-10-19 Press night")
-        );
-        for bad in ["../elsewhere", "2026/../../x", "/etc", "./2026"] {
-            assert!(vault.folder(bad).is_err(), "{bad}");
-        }
     }
 
     #[test]

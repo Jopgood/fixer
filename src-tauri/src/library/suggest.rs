@@ -106,9 +106,8 @@ impl Library {
         vocabulary: &[String],
     ) -> Result<(ai::Context, Vec<u8>)> {
         let frame = sidecar::read_or_new(photo)?;
-        let roll = crate::vault::roll::load(&self.vault.path, &frame.roll_id)?;
         let context = ai::Context {
-            stock: roll.map(|r| r.stock).unwrap_or_default(),
+            stock: frame.stock.clone(),
             collections: collections
                 .iter()
                 .filter(|c| frame.collections.contains(&c.id))

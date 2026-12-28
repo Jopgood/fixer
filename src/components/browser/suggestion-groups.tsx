@@ -11,7 +11,7 @@ import { selectionStore } from "@/stores/selection-store";
 
 /**
  * The Suggestions queue: one row per suggested tag or place. Accept or
- * reject a whole group at once, or open it to go frame by frame.
+ * reject a whole group at once, or open it to go photo by photo.
  */
 export function SuggestionGroups() {
   const assets = useAssets();
@@ -30,7 +30,7 @@ export function SuggestionGroups() {
   return (
     <div className="flex max-w-[560px] flex-col gap-0.5">
       <p className="mb-1.5 text-[11px] text-muted-foreground">
-        Frames with suggestions waiting. Accept or reject a whole group here, or select a frame to go one by
+        Photos with suggestions waiting. Accept or reject a whole group here, or select a photo to go one by
         one (A accepts, ⇧A rejects).
       </p>
       {groups.map((group) => (
@@ -43,7 +43,7 @@ export function SuggestionGroups() {
         >
           <button type="button" className="flex-1 text-left" onClick={() => toggle(group.key)}>
             {group.kind === "place" ? `${group.value}?` : group.value}{" "}
-            <span className="text-muted-foreground">· {pluralize(group.ids.length, "frame")}</span>
+            <span className="text-muted-foreground">· {pluralize(group.ids.length, "photo")}</span>
           </button>
           <Button
             variant="link"

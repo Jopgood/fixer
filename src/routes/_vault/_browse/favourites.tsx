@@ -11,7 +11,7 @@ function Favourites() {
   return (
     <PhotoBrowser
       crumbs={{ section: "Library", page: "Favourites" }}
-      quickFilters={["film", "digital", "untagged"]}
+      quickFilters={["film", "untagged"]}
       empty={{ title: "No favourites yet" }}
     />
   );

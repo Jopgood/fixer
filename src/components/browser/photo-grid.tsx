@@ -20,7 +20,6 @@ type PhotoGridProps = {
   /** Scrolls with the grid, above the first row. */
   header: ReactNode;
   empty?: GridEmptyProps;
-  frameNumbers: boolean;
   /** Hidden rather than unmounted in the loupe, so the scroll position survives. */
   hidden: boolean;
   /** Back to the top whenever this changes (another view, another tab). */
@@ -29,9 +28,9 @@ type PhotoGridProps = {
 
 /**
  * The virtualised grid: only rows near the viewport exist, so a vault of
- * tens of thousands of photos scrolls as lightly as a roll of 36.
+ * tens of thousands of photos scrolls as lightly as a small one.
  */
-export function PhotoGrid({ assets, header, empty, frameNumbers, hidden, scrollResetKey }: PhotoGridProps) {
+export function PhotoGrid({ assets, header, empty, hidden, scrollResetKey }: PhotoGridProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLDivElement>(null);
   const { columns, rowHeight, headerHeight } = useGridLayout(scrollRef, headerRef);
@@ -101,13 +100,7 @@ export function PhotoGrid({ assets, header, empty, frameNumbers, hidden, scrollR
                 }}
               >
                 {assets.slice(row.index * columns, (row.index + 1) * columns).map((asset) => (
-                  <PhotoTile
-                    key={asset.id}
-                    asset={asset}
-                    frameNumbers={frameNumbers}
-                    onSelect={handleSelect}
-                    onOpen={handleOpen}
-                  />
+                  <PhotoTile key={asset.id} asset={asset} onSelect={handleSelect} onOpen={handleOpen} />
                 ))}
               </div>
             ))}

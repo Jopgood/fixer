@@ -26,10 +26,13 @@ pub struct Sidecar {
     pub original_filename: String,
     pub imported_at: String,
     pub favorite: bool,
-    /// Film only: the roll this frame belongs to (`.fixer/rolls/<id>.json`).
+    /// The roll this photo was on in an older vault (`.fixer/rolls/<id>.json`).
     pub roll_id: String,
-    pub frame_number: Option<u32>,
-    /// Per-frame overrides; empty means "inherit" (from the roll, or EXIF for digital).
+    /// What that roll said is in this sidecar now.
+    pub roll_converted: bool,
+    /// The film it was shot on; empty for a digital photo.
+    pub stock: String,
+    /// What a person set; empty means what the file's EXIF says.
     pub shot_date: String,
     pub camera: String,
     pub lens: String,
@@ -70,7 +73,8 @@ pub fn read_file(xmp: &Path) -> Result<Option<Sidecar>> {
         imported_at: text("ImportedAt"),
         favorite: meta.property_bool(NS, "Favorite").is_some_and(|v| v.value),
         roll_id: text("RollID"),
-        frame_number: meta.property_i32(NS, "FrameNumber").and_then(|v| u32::try_from(v.value).ok()),
+        roll_converted: meta.property_bool(NS, "RollConverted").is_some_and(|v| v.value),
+        stock: text("Stock"),
         shot_date: text("ShotDate"),
         camera: text("Camera"),
         lens: text("Lens"),
@@ -96,6 +100,11 @@ pub fn read_or_new(photo: &Path) -> Result<Sidecar> {
 }
 
 impl Sidecar {
+    /// On film, the date, camera and lens in the file are the scanner's.
+    pub fn on_film(&self) -> bool {
+        !self.stock.is_empty() || !self.roll_id.is_empty()
+    }
+
     /// Fold in a conflict copy of this sidecar. Lists are joined and a favourite from either
     /// is kept; single values, and a suggestion's status, come from the file changed last.
     /// Known gap: a tag one Mac removed comes back if the other still had it. Fixing that
@@ -124,7 +133,8 @@ impl Sidecar {
         self.favorite |= theirs.favorite;
         if theirs_newer {
             self.roll_id = theirs.roll_id;
-            self.frame_number = theirs.frame_number;
+            self.roll_converted = theirs.roll_converted;
+            self.stock = theirs.stock;
             self.shot_date = theirs.shot_date;
             self.camera = theirs.camera;
             self.lens = theirs.lens;
@@ -176,6 +186,7 @@ fn write_fields(meta: &mut XmpMeta, sidecar: &Sidecar) -> Result<()> {
     // Optional fields are left out of the file entirely when empty.
     let optional = [
         ("RollID", &sidecar.roll_id),
+        ("Stock", &sidecar.stock),
         ("ShotDate", &sidecar.shot_date),
         ("Camera", &sidecar.camera),
         ("Lens", &sidecar.lens),
@@ -187,9 +198,9 @@ fn write_fields(meta: &mut XmpMeta, sidecar: &Sidecar) -> Result<()> {
             text(meta, name, value)?;
         }
     }
-    match sidecar.frame_number {
-        Some(n) => meta.set_property_i32(NS, "FrameNumber", &XmpValue::new(n as i32))?,
-        None => meta.delete_property(NS, "FrameNumber")?,
+    match sidecar.roll_converted {
+        true => meta.set_property_bool(NS, "RollConverted", &XmpValue::new(true))?,
+        false => meta.delete_property(NS, "RollConverted")?,
     }
     match sidecar.rating {
         0 => meta.delete_property(xmp_ns::XMP, "Rating")?,
@@ -344,15 +355,17 @@ mod tests {
         write(&photo, &sc).unwrap();
         assert_eq!(read(&photo).unwrap(), Some(sc.clone()));
 
-        // Film fields round-trip, and clearing them removes them from the file.
+        // Optional fields round-trip, and clearing them removes them from the file.
         sc.roll_id = "7f3c".into();
-        sc.frame_number = Some(12);
+        sc.roll_converted = true;
+        sc.stock = "Kodak Portra 400".into();
         sc.shot_date = "2026-08-14".into();
         sc.lens = "Nikkor 105mm f/2.5".into();
         write(&photo, &sc).unwrap();
         assert_eq!(read(&photo).unwrap(), Some(sc.clone()));
         sc.roll_id.clear();
-        sc.frame_number = None;
+        sc.roll_converted = false;
+        sc.stock.clear();
         sc.shot_date.clear();
         sc.lens.clear();
         write(&photo, &sc).unwrap();
@@ -360,7 +373,7 @@ mod tests {
 
         let xml = fs::read_to_string(path_for(&photo)).unwrap();
         assert!(xml.contains("darktable"), "{xml}");
-        assert!(!xml.contains("RollID") && !xml.contains("FrameNumber"), "{xml}");
+        assert!(!xml.contains("Roll") && !xml.contains("Stock"), "{xml}");
         assert!(!dir.path().join(".DSC_4812.ARW.xmp.fixer-tmp").exists());
     }
 

@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useAutoHeight } from "@/hooks/use-auto-height";
 import { useFocusRequest } from "@/hooks/use-focus-request";
-import { INLINE_CONTROL } from "@/lib/field-styles";
+import { FALLBACK_TEXT, INLINE_CONTROL } from "@/lib/field-styles";
 import { cn } from "@/lib/utils";
 import type { FocusTarget } from "@/stores/ui-store";
 
@@ -21,7 +21,7 @@ type Control = HTMLInputElement & HTMLTextAreaElement;
 
 /** The full value as a tooltip, only while it's cut off. */
 function showCutOffValue({ currentTarget: field }: MouseEvent<HTMLInputElement>) {
-  field.title = field.scrollWidth > field.clientWidth ? field.value : "";
+  field.title = field.scrollWidth > field.clientWidth ? field.value || field.placeholder : "";
 }
 
 /**
@@ -34,8 +34,8 @@ export function AutosaveField({
   onSave,
   hint,
   placeholder,
+  fallback,
   list,
-  mono,
   multiline,
   grow,
   focusTarget,
@@ -43,11 +43,12 @@ export function AutosaveField({
   label: string;
   value: string;
   onSave: (value: string) => void;
-  /** Under the label: where the value comes from ("from roll"). */
+  /** After the value: where it comes from. */
   hint?: ReactNode;
   placeholder?: string;
+  /** The value that applies while this one is empty, shown in its place. */
+  fallback?: string;
   list?: string;
-  mono?: boolean;
   multiline?: boolean;
   /** One line of text that wraps to stay readable when it's long. Can't be used with `list`. */
   grow?: boolean;
@@ -65,8 +66,9 @@ export function AutosaveField({
 
   const control = {
     ref,
+    "aria-label": label,
     value: draft,
-    placeholder,
+    placeholder: fallback || placeholder,
     onChange: (e: ChangeEvent<Control>) =>
       setDraft(grow ? e.target.value.replace(/\s*[\r\n]+\s*/g, " ") : e.target.value),
     onBlur: () => {
@@ -85,7 +87,7 @@ export function AutosaveField({
       }
     },
   };
-  const className = cn(INLINE_CONTROL, mono && "font-mono");
+  const className = cn(INLINE_CONTROL, fallback && FALLBACK_TEXT);
 
   return (
     <FieldRow label={label} hint={hint}>

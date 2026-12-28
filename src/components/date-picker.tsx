@@ -37,7 +37,6 @@ export function DatePicker({
   reading,
   near,
   allowTime,
-  inherits,
   onPick,
   onType,
   onClear,
@@ -46,7 +45,6 @@ export function DatePicker({
   reading: DateReading;
   near: string;
   allowTime: boolean;
-  inherits: boolean;
   onPick: (date: string) => void;
   /** The whole date as text, which may not be a date yet. */
   onType: (text: string) => void;
@@ -84,7 +82,7 @@ export function DatePicker({
             <span className="text-destructive">{reading.error}</span>
           ) : (
             <span className={cn(date ? "font-semibold" : "text-muted-foreground")}>
-              {date ? formatDateTime(date) : inherits ? "Same as the roll" : "No date"}
+              {date ? formatDateTime(date) : "Not set"}
             </span>
           )}
           <span className="whitespace-nowrap text-muted-foreground">{precisionLabel(chosen)}</span>
@@ -188,7 +186,7 @@ export function DatePicker({
 
       <div className="flex justify-between border-t px-2 py-1.5">
         <Button variant="ghost" size="sm" tabIndex={-1} className="text-muted-foreground" onClick={onClear}>
-          {inherits ? "Use the roll’s date" : "Clear"}
+          Clear
         </Button>
         <Button size="sm" tabIndex={-1} onClick={onDone}>
           Done

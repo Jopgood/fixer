@@ -9,7 +9,6 @@ import { selectViewAssets } from "@/lib/views";
 
 import { useBrowseSearch } from "@/hooks/use-browse-search";
 import { useCurrentView } from "@/hooks/use-current-view";
-import { useRollsById } from "@/hooks/use-rolls-by-id";
 
 /**
  * The photos on screen, in three stages:
@@ -19,15 +18,14 @@ import { useRollsById } from "@/hooks/use-rolls-by-id";
 export function useViewAssets() {
   const view = useCurrentView();
   const assets = useAssets();
-  const rollsById = useRollsById();
   const { quick, filter, q } = useBrowseSearch();
   const query = useMemo(() => parseQuery(q), [q]);
   const scores = useSmartScores(query.words);
 
   const inView = useMemo(() => (view ? selectViewAssets(assets, view) : []), [assets, view]);
   const filtered = useMemo(
-    () => applySearch(applyFilter(inView, filter, rollsById), query, rollsById, scores),
-    [inView, filter, query, rollsById, scores],
+    () => applySearch(applyFilter(inView, filter), query, scores),
+    [inView, filter, query, scores],
   );
   const visible = useMemo(() => applyQuickFilter(filtered, quick), [filtered, quick]);
 

@@ -28,10 +28,14 @@ pub fn write_atomic_as_of(path: &Path, bytes: &[u8], changed: Option<SystemTime>
 
 /// Pretty JSON, so the files stay readable and diff well when synced.
 pub fn write_json<T: Serialize>(path: &Path, value: &T) -> Result<()> {
+    write_json_as_of(path, value, None)
+}
+
+pub fn write_json_as_of<T: Serialize>(path: &Path, value: &T, changed: Option<SystemTime>) -> Result<()> {
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir)?;
     }
-    write_atomic(path, &serde_json::to_vec_pretty(value)?)
+    write_atomic_as_of(path, &serde_json::to_vec_pretty(value)?, changed)
 }
 
 /// `None` when the file doesn't exist.

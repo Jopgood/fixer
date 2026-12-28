@@ -6,12 +6,11 @@ use crate::vault::{FIXER_DIR, files};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
-/// Ids, top first. One may name a roll or collection whose file hasn't synced yet.
+/// Ids, top first. One may name a collection whose file hasn't synced yet.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
 #[serde(rename_all = "camelCase", default)]
 pub struct SidebarOrder {
     pub views: Vec<String>,
-    pub rolls: Vec<String>,
     pub collections: Vec<String>,
 }
 
@@ -40,7 +39,7 @@ mod tests {
     fn saved_then_loaded() {
         let tmp = tempfile::tempdir().unwrap();
         assert_eq!(load(tmp.path()), SidebarOrder::default());
-        let order = SidebarOrder { rolls: vec!["b".into(), "a".into()], ..Default::default() };
+        let order = SidebarOrder { collections: vec!["b".into(), "a".into()], ..Default::default() };
         save(tmp.path(), &order).unwrap();
         assert_eq!(load(tmp.path()), order);
     }

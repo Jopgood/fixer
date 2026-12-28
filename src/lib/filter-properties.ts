@@ -4,7 +4,6 @@ import {
   CameraIcon,
   FilmIcon,
   FolderIcon,
-  LayersIcon,
   MapPinIcon,
   StarIcon,
   TagIcon,
@@ -22,8 +21,7 @@ export const PROPERTY_LABELS: Record<FilterProperty, { label: string; Icon: Luci
   stock: { label: "Film stock", Icon: FilmIcon },
   camera: { label: "Camera", Icon: CameraIcon },
   lens: { label: "Lens", Icon: ApertureIcon },
-  roll: { label: "Roll", Icon: LayersIcon },
 };
 
 /** The menu's two halves: about the photo, then about the gear. */
-export const GEAR_PROPERTIES: readonly FilterProperty[] = ["stock", "camera", "lens", "roll"];
+export const GEAR_PROPERTIES: readonly FilterProperty[] = ["stock", "camera", "lens"];

@@ -8,7 +8,7 @@ import {
   type QueryClient,
 } from "@tanstack/react-query";
 
-type DateSource = "frame" | "roll" | "exif" | "unknown";
+type DateSource = "set" | "exif" | "unknown";
 
 export type Suggestion = {
   kind: "tag" | "caption" | "place";
@@ -32,12 +32,11 @@ export type Asset = {
   lens: string | null;
   width: number | null;
   height: number | null;
-  rollId: string | null;
-  frameNo: number | null;
-  /** The effective shot date, after inheritance from the roll. */
+  stock: string | null;
+  /** The effective date: what a person set, or else the file's. */
   shotDate: string | null;
   dateSource: DateSource;
-  /** Set on this frame itself, overriding the roll. */
+  /** What a person set, over what the file says. */
   setShotDate: string | null;
   setCamera: string | null;
   setLens: string | null;
@@ -56,6 +55,8 @@ export type AssetEdit =
   | { kind: "title"; value: string }
   | { kind: "caption"; value: string }
   | { kind: "place"; value: string }
+  /** Empty goes back to what the file says. */
+  | { kind: "stock" | "camera" | "lens" | "shotDate"; value: string }
   | { kind: "addTags"; value: string[] }
   | { kind: "removeTags"; value: string[] }
   | { kind: "addToCollection"; value: string }

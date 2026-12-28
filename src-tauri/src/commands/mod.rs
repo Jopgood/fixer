@@ -7,7 +7,6 @@ pub mod collections;
 pub mod edits;
 pub mod kit;
 pub mod library;
-pub mod rolls;
 pub mod search;
 pub mod sidebar;
 pub mod updates;

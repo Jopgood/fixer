@@ -7,6 +7,7 @@ use crate::error::{Error, Result};
 use crate::vault::{FIXER_DIR, files};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
@@ -39,6 +40,14 @@ pub fn save(vault: &Path, mut collection: Collection) -> Result<Collection> {
     dates::check_partial(&collection.to)?;
     files::write_json(&path, &collection)?;
     Ok(collection)
+}
+
+/// Adds a collection unless its id is taken. `changed` is the modified time to give the file.
+pub fn add_as_of(vault: &Path, collection: &Collection, changed: Option<SystemTime>) -> Result<()> {
+    match files::record_path(&dir(vault), &collection.id) {
+        Some(path) if !path.exists() => files::write_json_as_of(&path, collection, changed),
+        _ => Ok(()),
+    }
 }
 
 /// Newest first, then by name.

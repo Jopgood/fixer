@@ -1,26 +1,23 @@
 import { describe, expect, it } from "vitest";
 
-import type { RollsById } from "@/lib/filters";
 import { applySearch, parseQuery } from "@/lib/search";
-import { makeAsset, makeRoll } from "@/test/fixtures";
+import { makeAsset } from "@/test/fixtures";
 
-const roll = makeRoll({ id: "r1", stock: "Kodak Portra 400", camera: "Nikon FM2" });
-const rolls: RollsById = new Map([[roll.id, roll]]);
+const film = { stock: "Kodak Portra 400", camera: "Nikon FM2" };
 
 const door = makeAsset({
   id: 1,
-  rollId: "r1",
+  ...film,
   tags: ["door", "Places|US|Boston"],
   rating: 4,
   shotDate: "2026-08",
 });
-const street = makeAsset({ id: 2, rollId: "r1", caption: "A wet street at night", shotDate: "2026-09" });
-const digital = makeAsset({ id: 3, camera: "Sony A7 IV", title: "Red door" });
-const all = [door, street, digital];
+const street = makeAsset({ id: 2, ...film, caption: "A wet street at night", shotDate: "2026-09" });
+const sony = makeAsset({ id: 3, camera: "Sony A7 IV", title: "Red door" });
+const all = [door, street, sony];
 
 const ids = (assets: { id: number }[]) => assets.map((asset) => asset.id);
-const search = (q: string, scores?: Map<number, number>) =>
-  ids(applySearch(all, parseQuery(q), rolls, scores));
+const search = (q: string, scores?: Map<number, number>) => ids(applySearch(all, parseQuery(q), scores));
 
 describe("parseQuery", () => {
   it("splits tokens from words, with quotes for spaces", () => {

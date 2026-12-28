@@ -1,5 +1,4 @@
 import { useKit } from "@/lib/api/kit";
-import { FILM_FORMATS } from "@/lib/film";
 import { gearName, KIT_LISTS, stockName } from "@/lib/kit";
 
 /** The `<datalist>`s behind KIT_LISTS, rendered once in the panel. */
@@ -21,11 +20,6 @@ export function KitDatalists() {
       <datalist id={KIT_LISTS.lenses}>
         {kit.lenses.map((gear, i) => (
           <option key={i} value={gearName(gear)} />
-        ))}
-      </datalist>
-      <datalist id={KIT_LISTS.formats}>
-        {FILM_FORMATS.map((format) => (
-          <option key={format} value={format} />
         ))}
       </datalist>
     </>

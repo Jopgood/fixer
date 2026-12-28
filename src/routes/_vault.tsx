@@ -15,7 +15,6 @@ import { aiSettingsQueryOptions } from "@/lib/api/ai-settings";
 import { assetsQueryOptions } from "@/lib/api/assets";
 import { collectionsQueryOptions } from "@/lib/api/collections";
 import { kitQueryOptions } from "@/lib/api/kit";
-import { rollsQueryOptions } from "@/lib/api/rolls";
 import { sidebarOrderQueryOptions } from "@/lib/api/sidebar";
 import { vaultStore } from "@/stores/vault-store";
 
@@ -29,7 +28,6 @@ export const Route = createFileRoute("/_vault")({
     void queryClient.prefetchQuery(aiSettingsQueryOptions);
     return Promise.all([
       queryClient.ensureQueryData(assetsQueryOptions),
-      queryClient.ensureQueryData(rollsQueryOptions),
       queryClient.ensureQueryData(collectionsQueryOptions),
       queryClient.ensureQueryData(kitQueryOptions),
       queryClient.ensureQueryData(sidebarOrderQueryOptions),

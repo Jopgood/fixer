@@ -88,7 +88,7 @@ export function readDate(text: string, options: ReadOptions = {}): DateReading {
 
   const clock = splitTime(typed);
   if (!clock) return refuse("That time doesn’t exist");
-  if (clock.time && !allowTime) return refuse("Only a single frame can have a time");
+  if (clock.time && !allowTime) return refuse("A time can’t be added here");
   const reading = readDay(clock.rest, near, now);
   if (allowTime && reading.date === null && !clock.time) {
     const day = /^(.*\d{4}),/.exec(text)?.[1] ?? "";
