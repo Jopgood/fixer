@@ -1,18 +1,23 @@
 use super::on_library;
 use crate::error::Result;
 use crate::index::Asset;
-use crate::library::{ImportReport, SyncReport};
+use crate::library::{ImportOptions, ImportReport, SyncReport};
 use crate::state::AppState;
 use serde::Serialize;
 use std::path::Path;
 use tauri::{AppHandle, Emitter, Runtime, State};
 
-const IMPORT_PROGRESS: &str = "import-progress";
+pub const IMPORT_PROGRESS: &str = "import-progress";
 
 #[derive(Serialize, Clone)]
 struct Progress {
     done: usize,
     total: usize,
+}
+
+pub fn emit_progress<R: Runtime>(app: AppHandle<R>, event: &'static str) -> impl Fn(usize, usize) {
+    // Progress is only for show; a missed update changes nothing.
+    move |done, total| drop(app.emit(event, Progress { done, total }))
 }
 
 #[tauri::command]
@@ -25,13 +30,10 @@ pub async fn import_folder<R: Runtime>(
     app: AppHandle<R>,
     state: State<'_, AppState>,
     source: String,
-    bring_back: bool,
+    options: ImportOptions,
 ) -> Result<ImportReport> {
     on_library(&state, move |library| {
-        library.import(Path::new(&source), bring_back, |done, total| {
-            // Progress is only for show; a missed update changes nothing.
-            let _ = app.emit(IMPORT_PROGRESS, Progress { done, total });
-        })
+        library.import(Path::new(&source), &options, emit_progress(app, IMPORT_PROGRESS))
     })
     .await
 }

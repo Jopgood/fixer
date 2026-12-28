@@ -11,6 +11,7 @@ pub mod recently_deleted;
 pub mod roll;
 pub mod sidebar;
 pub mod sidecar;
+pub mod source;
 pub mod suggestion;
 pub mod versions;
 

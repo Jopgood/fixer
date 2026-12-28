@@ -28,6 +28,7 @@ export function DateField({
   allowTime = false,
   focusTarget,
   notBefore = "",
+  bordered = false,
 }: {
   label: string;
   value: string;
@@ -41,6 +42,8 @@ export function DateField({
   focusTarget?: FocusTarget;
   /** The start of the range this date ends. */
   notBefore?: string;
+  /** Looks like a form field at rest, not like text in a detail panel. */
+  bordered?: boolean;
 }) {
   const [saved, setSaved] = useState(value);
   const [open, setOpen] = useState(false);
@@ -136,7 +139,7 @@ export function DateField({
               spellCheck={false}
               value={draft ?? shown}
               placeholder={formatDateTime(fallback) || placeholder}
-              className={cn(INLINE_CONTROL, "pr-7 text-ellipsis", fallback && FALLBACK_TEXT)}
+              className={cn(!bordered && INLINE_CONTROL, "pr-7 text-ellipsis", fallback && FALLBACK_TEXT)}
               onMouseDown={focusWithoutCaret}
               onFocus={(e) => {
                 setOpen(true);
@@ -154,7 +157,12 @@ export function DateField({
               }}
             />
           </PopoverAnchor>
-          <CalendarIcon className="pointer-events-none absolute top-2 right-2 size-3 text-muted-foreground opacity-0 group-focus-within/date:opacity-100 group-hover/date:opacity-100" />
+          <CalendarIcon
+            className={cn(
+              "pointer-events-none absolute top-2 right-2 size-3 text-muted-foreground",
+              !bordered && "opacity-0 group-focus-within/date:opacity-100 group-hover/date:opacity-100",
+            )}
+          />
           {(problem || early) && (
             <p
               role="status"

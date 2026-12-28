@@ -55,11 +55,12 @@ src-tauri/src/
 ├── lib.rs              app setup and the command list (`handler()`), nothing else
 ├── commands/           #[tauri::command] wrappers, one file per area: parse args, call Library, return
 │   └── contract_tests  every command called by name with the page's JSON (mock runtime)
-├── library/            `Library` = Vault + Index + Cache: the operations (import, edits, deleting, sync, suggest)
-├── vault/              the files that are the truth: vault, sidecar, edits, suggestions, collections, kit, history
+├── library/            `Library` = Vault + Index + Cache: the operations (import, sources, edits, deleting, sync, suggest)
+├── vault/              the files that are the truth: vault, sidecar, edits, suggestions, collections, sources, kit, history
 ├── index/              the rebuildable SQLite index, asset rows and the thumbnail/preview cache
 ├── media/              file kinds and EXIF; ImageIO on macOS (`imageio.rs`), a stand-in elsewhere
 ├── ai/                 settings, models and prices, Keychain, request, client, answer parsing
+├── auto_sync.rs        syncs the sources set to sync by themselves
 └── *.rs                small shared pieces: error, dates, tags, content_hash, trash, state, menu, recent_vaults
 ```
 
@@ -99,13 +100,13 @@ Fixer Vault/
 │       ├── DSC_4812.ARW
 │       ├── DSC_4812.ARW.xmp
 │       └── …
-└── .fixer/            vault settings, collection definitions, records of imports and deletions
+└── .fixer/            vault settings, collection and source definitions, records of imports and deletions
 ```
 
 ## Out of scope for now — do not build
 
 - **Culling** (pick/reject flow, burst grouping, first-step modes) — on hold, logic not decided. Favourites _are_ in scope.
-- **Splitting imports into shoots** by time gap — on hold. For now one import = one batch.
+- **Splitting imports into shoots** by time gap — on hold. For now one import = one batch; a source's syncs are split by day taken.
 - Video and Live Photos (skip on import, report the count), file conversion, sharing, sync services, iPhone app, faces, map view.
 
 ## Build order

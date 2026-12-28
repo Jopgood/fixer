@@ -16,6 +16,9 @@ export function gridLayout(width: number): { columns: number; rowHeight: number 
   return { columns, rowHeight: Math.round((tileWidth * 2) / 3 + TILE_LABEL_HEIGHT + TILE_GAP) };
 }
 
+/** How many small thumbnails, `gap-2.5` apart, fit in `width`. */
+export const thumbColumns = (width: number) => Math.max(2, Math.floor((width + 10) / 128));
+
 export type GridShape = { columns: number; rowHeight: number; headerHeight: number };
 
 export function rowTop({ columns, rowHeight, headerHeight }: GridShape, index: number): number {

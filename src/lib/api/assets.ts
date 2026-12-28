@@ -46,6 +46,7 @@ export type Asset = {
   collections: string[];
   caption: string | null;
   suggestions: Suggestion[];
+  importedAt: string;
   /** When it went to Recently Deleted; null for a photo in the library. */
   deletedAt: string | null;
 };

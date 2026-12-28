@@ -65,7 +65,7 @@ Fixer Vault/                       local disk, external drive or iCloud Drive
 │       ├── DSC_4812.ARW           original filename, never changed
 │       ├── DSC_4812.ARW.xmp       tags, rating, favourite, display name, shoot
 │       └── …
-└── .fixer/                        vault settings, collections, records of imports and deletions
+└── .fixer/                        vault settings, collections, sources, records of imports and deletions
 ```
 
 **Rules**
@@ -112,9 +112,18 @@ The core loop is import a folder, describe it once, then go through its photos w
 
 **Import**
 
-- Point at a folder; the app hashes, reads EXIF and makes thumbnails in the background
+- Point at a folder or card; its photos show by day, all of them ticked, to untick by photo or by day before anything is copied
+- A From and To narrow it by when photos were taken, to the day or the minute. A folder imported before starts from its last import
 - Fixer never reads a lab's folder names or info files. Film stock, camera, lens and dates are set on the photos after the import, many at a time
-- Already-imported files are recognised by hash and skipped
+- Already-imported files are recognised by hash and skipped, and so are ones deleted before unless the person asks for them
+
+**Sources**
+
+- A source is a folder or card kept in the sidebar, so the next import only brings in what’s new. An import can be kept as one under its options
+- It syncs when asked, or automatically when it’s connected and when something in it changes. A sync only adds: emptying the folder never removes anything from the vault
+- Each sync goes into folders by the day the photos were taken
+- Photos deleted in Fixer stay out of a sync. They can be included for one sync, or picked from a list of what was deleted before: ones in Recently Deleted come back with their tags and rating, ones deleted for good are copied again as new
+- Removing a source keeps every photo it brought in
 
 **Splitting a batch into shoots (on hold: not decided yet)**
 

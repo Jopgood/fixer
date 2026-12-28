@@ -41,6 +41,31 @@ export function formatDay(iso: string, now = new Date()): string {
   });
 }
 
+/** `Sunday 27 December`, with the year if it's another one. */
+export function formatWeekday(iso: string, now = new Date()): string {
+  const date = new Date(iso);
+  return date
+    .toLocaleDateString("en-GB", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: date.getFullYear() === now.getFullYear() ? undefined : "numeric",
+    })
+    .replace(",", "");
+}
+
+/** `December 2026`. */
+export function formatMonth(iso: string): string {
+  return new Date(iso).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+}
+
+/** Like `formatDay`, with the time while it's recent enough to matter: `Today, 09:40`. */
+export function formatDayAndTime(iso: string, now = new Date()): string {
+  const day = formatDay(iso, now);
+  if (day !== "Today") return day;
+  return `${day}, ${new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`;
+}
+
 /** `1 photo`, `36 photos`. */
 export function pluralize(count: number, singular: string, plural = `${singular}s`): string {
   return `${count.toLocaleString()} ${count === 1 ? singular : plural}`;

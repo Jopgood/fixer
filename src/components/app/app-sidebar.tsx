@@ -17,6 +17,9 @@ import { SidebarSortableMenu } from "@/components/app/sidebar-sortable-menu";
 import { CollectionMenu } from "@/components/menu/collection-menu";
 import { CommandContextMenu } from "@/components/menu/command-context-menu";
 import { MenuCommands } from "@/components/menu/menu-commands";
+import { SourceMenu } from "@/components/menu/source-menu";
+import { SourceIcon } from "@/components/sources/source-icon";
+import { ConnectedDot } from "@/components/sources/connected-dot";
 import { Button } from "@/components/ui/button";
 import { ButtonTooltip } from "@/components/ui/button-tooltip";
 import { Kbd } from "@/components/ui/kbd";
@@ -34,8 +37,10 @@ import {
 import { useLibraryCommands } from "@/hooks/use-library-commands";
 import { useLibraryCounts } from "@/hooks/use-library-counts";
 import { useSidebarSections } from "@/hooks/use-sidebar-sections";
+import { useSources } from "@/lib/api/sources";
 import type { Command } from "@/lib/commands";
 import { SHORTCUTS } from "@/lib/shortcuts";
+import { cn } from "@/lib/utils";
 import { uiStore } from "@/stores/ui-store";
 import { vaultStore } from "@/stores/vault-store";
 
@@ -60,7 +65,8 @@ export function AppSidebar() {
   const vault = useSelector(vaultStore, (s) => s.vault);
   const { views, collections } = useSidebarSections();
   const counts = useLibraryCounts();
-  const { newCollection } = useLibraryCommands();
+  const sources = useSources();
+  const { newCollection, addSource } = useLibraryCommands();
   const formatForDisplay = useFormatForDisplay();
   const viewCounts = { ...counts, suggestions: counts.waiting };
 
@@ -106,6 +112,33 @@ export function AppSidebar() {
                 );
               }}
             </SidebarSortableMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+
+        <SidebarGroup>
+          <CommandContextMenu content={<MenuCommands sections={[[addSource]]} />}>
+            <SidebarGroupLabel className="h-7 font-normal text-muted-foreground">Sources</SidebarGroupLabel>
+          </CommandContextMenu>
+          <ButtonTooltip label="Add source">
+            <SidebarGroupAction onClick={addSource.run}>
+              <PlusIcon />
+              <span className="sr-only">Add source</span>
+            </SidebarGroupAction>
+          </ButtonTooltip>
+          <SidebarGroupContent>
+            <SidebarMenu className="gap-0.5">
+              {sources.map((source) => (
+                <SidebarNavItem key={source.id} menu={<SourceMenu source={source} />}>
+                  <Link to="/sources/$sourceId" params={{ sourceId: source.id }}>
+                    <SourceIcon path={source.path} />
+                    <span className={cn("flex-1 truncate", !source.connected && "text-muted-foreground")}>
+                      {source.name}
+                    </span>
+                    {source.connected && <ConnectedDot />}
+                  </Link>
+                </SidebarNavItem>
+              ))}
+            </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
 

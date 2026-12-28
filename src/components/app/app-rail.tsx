@@ -5,16 +5,16 @@ import { RailButton } from "@/components/app/rail-button";
 import { UpdateButton } from "@/components/app/update-button";
 import { useCloseVault } from "@/hooks/use-close-vault";
 import { useCurrentView } from "@/hooks/use-current-view";
-import { useImportPhotos } from "@/hooks/use-import-photos";
-import { useLibraryBusy } from "@/lib/api/library";
+import { useLibraryCommands } from "@/hooks/use-library-commands";
 import { useRebuild } from "@/hooks/use-rebuild";
+import { useLibraryBusy } from "@/lib/api/library";
 import { SHORTCUTS } from "@/lib/shortcuts";
 
 export function AppRail() {
   const navigate = useNavigate();
   const inLibrary = useCurrentView() !== null;
   const busy = useLibraryBusy();
-  const importPhotos = useImportPhotos();
+  const { importFolder } = useLibraryCommands();
   const rebuild = useRebuild();
   const closeVault = useCloseVault();
 
@@ -26,7 +26,7 @@ export function AppRail() {
         active={inLibrary}
         onClick={() => void navigate({ to: "/photos" })}
       />
-      <RailButton icon={DownloadIcon} label="Import folder…" disabled={busy} onClick={importPhotos} />
+      <RailButton icon={DownloadIcon} label={importFolder.label} disabled={busy} onClick={importFolder.run} />
       <span data-tauri-drag-region className="flex-1" />
       <UpdateButton />
       <RailButton

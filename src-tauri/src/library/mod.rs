@@ -7,11 +7,13 @@ mod edits;
 mod import;
 mod rolls;
 mod smart;
+mod sources;
 mod suggest;
 mod sync;
 
 pub use deleted::DeleteReport;
-pub use import::ImportReport;
+pub use import::{ImportOptions, ImportReport, SETTLES_IN};
+pub use sources::{FolderScan, SourceState, Sync};
 pub use suggest::{SuggestEstimate, SuggestReport, suggest};
 pub use sync::SyncReport;
 
@@ -24,8 +26,9 @@ use crate::vault::kit::{self, Kit};
 use crate::vault::sidebar::{self, SidebarOrder};
 use crate::vault::sidecar::{self, Sidecar};
 use crate::vault::{self, Vault, relative_path};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, LazyLock, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::SystemTime;
 
 pub struct Library {
@@ -34,24 +37,41 @@ pub struct Library {
     cache: Cache,
     /// This vault's folder on this Mac, outside the vault: index, cache, AI settings.
     dir: PathBuf,
+    locks: Arc<Locks>,
+}
+
+/// Shared by every `Library` open on the same vault: work started before the vault was
+/// closed can still be running when it's opened again.
+#[derive(Default)]
+struct Locks {
     /// Held by a sync or an import, so one never reads files the other is halfway through.
     busy: Mutex<()>,
     /// Held while a sidecar or a record in `.fixer/` is changed, so two changes can't
     /// interleave. Taken after `busy` when both are needed.
     editing: Mutex<()>,
+    /// The id of the source syncing by itself now.
+    syncing: Mutex<Option<String>>,
+}
+
+impl Locks {
+    fn of(dir: &Path) -> Arc<Locks> {
+        static OPEN: LazyLock<Mutex<HashMap<PathBuf, Weak<Locks>>>> = LazyLock::new(Mutex::default);
+        let mut open = OPEN.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(locks) = open.get(dir).and_then(Weak::upgrade) {
+            return locks;
+        }
+        let locks = Arc::<Locks>::default();
+        open.insert(dir.to_path_buf(), Arc::downgrade(&locks));
+        locks
+    }
 }
 
 impl Library {
     /// Open `vault` with its index in `dir`. The index catches up at the next `sync`.
     pub fn open(vault: Vault, dir: &Path) -> Result<Library> {
-        Ok(Library {
-            index: Index::open(dir)?,
-            cache: Cache::new(dir),
-            dir: dir.to_path_buf(),
-            vault,
-            busy: Mutex::default(),
-            editing: Mutex::default(),
-        })
+        let cache = Cache::new(dir);
+        cache.clear_folder_thumbs();
+        Ok(Library { index: Index::open(dir)?, cache, dir: dir.to_path_buf(), vault, locks: Locks::of(dir) })
     }
 
     pub fn vault(&self) -> &Vault {
@@ -159,11 +179,11 @@ impl Library {
     }
 
     fn lock(&self) -> MutexGuard<'_, ()> {
-        self.busy.lock().unwrap_or_else(PoisonError::into_inner)
+        self.locks.busy.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     fn lock_edits(&self) -> MutexGuard<'_, ()> {
-        self.editing.lock().unwrap_or_else(PoisonError::into_inner)
+        self.locks.editing.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 

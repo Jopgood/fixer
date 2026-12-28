@@ -233,6 +233,7 @@ fn is_network(_path: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::Recent;
+    use crate::library::ImportOptions;
     use crate::library::Library;
     use crate::library::test_support::{copy_fixture, new_library};
     use std::fs;
@@ -245,7 +246,9 @@ mod tests {
     #[test]
     fn a_sync_that_fails_still_says_it_is_over() {
         let (tmp, mac_a) = new_library();
-        mac_a.import(&copy_fixture("scans", &tmp.path().join("scans")), false, |_, _| {}).unwrap();
+        mac_a
+            .import(&copy_fixture("scans", &tmp.path().join("scans")), &ImportOptions::default(), |_, _| {})
+            .unwrap();
         let mac_b = Library::open(mac_a.vault().clone(), &tmp.path().join("index-b")).unwrap();
         let photo = mac_a.vault().path.join(&mac_a.assets().unwrap()[0].path);
         let sidecar = crate::vault::sidecar::path_for(&photo);

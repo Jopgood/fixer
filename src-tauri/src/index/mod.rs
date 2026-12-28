@@ -3,9 +3,11 @@
 
 mod asset;
 mod cache;
+mod source_files;
 
 pub use asset::{Asset, DeletedRow, IndexRow};
 pub use cache::Cache;
+pub use source_files::{ByNameAndTime, SourceFile};
 
 use crate::error::Result;
 use crate::media::Info;
@@ -15,7 +17,7 @@ use std::path::Path;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 /// Bump when the assets table changes: an older one is dropped and rebuilt from the vault.
-const SCHEMA_VERSION: i32 = 9;
+const SCHEMA_VERSION: i32 = 10;
 
 const SCHEMA: &str = "
     DROP TABLE IF EXISTS assets;
@@ -47,7 +49,13 @@ const SCHEMA: &str = "
     CREATE INDEX assets_hash ON assets(hash);
     -- Smart search's image vectors, by content hash so a rebuild keeps them.
     -- scanned whole in Rust; move to sqlite-vec if a library outgrows ~100k photos.
-    CREATE TABLE IF NOT EXISTS embeddings (hash TEXT PRIMARY KEY, vector BLOB NOT NULL);";
+    CREATE TABLE IF NOT EXISTS embeddings (hash TEXT PRIMARY KEY, vector BLOB NOT NULL);
+    -- Files in folders photos are imported from, so an unchanged one isn't read again.
+    CREATE TABLE IF NOT EXISTS source_files (
+      path TEXT PRIMARY KEY, stamp TEXT NOT NULL,
+      -- unset until an import has read the whole file
+      hash TEXT,
+      captured_at TEXT);";
 
 const UPSERT: &str = "
     INSERT INTO assets (path, hash, original_filename, imported_at, favorite, deleted_at, width, height,
@@ -294,6 +302,7 @@ fn asset(row: &Row, cache: &Cache) -> rusqlite::Result<Asset> {
         original_filename: row.get("original_filename")?,
         thumb: cache.thumb(&hash).map(|path| path.to_string_lossy().into_owned()),
         favorite: row.get("favorite")?,
+        imported_at: row.get("imported_at")?,
         deleted_at: row.get("deleted_at")?,
         captured_at: from_file("captured_at")?,
         camera: from_file("camera")?,

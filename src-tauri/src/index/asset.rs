@@ -42,6 +42,7 @@ pub struct Asset {
     /// Absolute path of the thumbnail, once made.
     pub thumb: Option<String>,
     pub favorite: bool,
+    pub imported_at: String,
     /// When it was put in Recently Deleted.
     pub deleted_at: Option<String>,
     /// From EXIF.
@@ -80,6 +81,7 @@ mod tests {
             original_filename: "x.jpg".into(),
             thumb: None,
             favorite: false,
+            imported_at: String::new(),
             deleted_at: None,
             captured_at: None,
             camera: None,
@@ -104,6 +106,7 @@ mod tests {
         keys.sort();
         let mut expected = [
             "id",
+            "importedAt",
             "path",
             "originalFilename",
             "thumb",

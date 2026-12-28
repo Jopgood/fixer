@@ -10,6 +10,7 @@ pub mod kit;
 pub mod library;
 pub mod search;
 pub mod sidebar;
+pub mod sources;
 pub mod updates;
 pub mod vault;
 

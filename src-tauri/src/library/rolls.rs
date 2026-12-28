@@ -49,6 +49,7 @@ mod tests {
     use super::*;
     use crate::dates::DateSource;
     use crate::index::Asset;
+    use crate::library::ImportOptions;
     use crate::library::SyncReport;
     use crate::library::test_support::*;
     use crate::vault::edit::Edit;
@@ -69,7 +70,7 @@ mod tests {
     /// own date and camera.
     fn older_vault() -> (tempfile::TempDir, Library, Vec<PathBuf>) {
         let (tmp, library) = new_library();
-        library.import(&fixtures("scans"), false, |_, _| {}).unwrap();
+        library.import(&fixtures("scans"), &ImportOptions::default(), |_, _| {}).unwrap();
         let photos: Vec<_> =
             library.assets().unwrap().iter().map(|a| library.vault().path.join(&a.path)).collect();
         for (i, photo) in photos.iter().enumerate() {

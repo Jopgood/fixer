@@ -113,6 +113,7 @@ impl Library {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::library::ImportOptions;
     use crate::library::test_support::*;
     use crate::vault::edit::Edit;
     use std::fs;
@@ -120,7 +121,9 @@ mod tests {
 
     fn with_photos() -> (tempfile::TempDir, Library, Vec<i64>) {
         let (tmp, library) = new_library();
-        library.import(&copy_fixture("scans", &tmp.path().join("scans")), false, |_, _| {}).unwrap();
+        library
+            .import(&copy_fixture("scans", &tmp.path().join("scans")), &ImportOptions::default(), |_, _| {})
+            .unwrap();
         let ids = library.assets().unwrap().iter().map(|a| a.id).collect();
         (tmp, library, ids)
     }
@@ -187,7 +190,7 @@ mod tests {
         for i in 0..=RECORD_EVERY {
             fs::write(source.join(format!("{i}.jpg")), format!("photo {i}")).unwrap();
         }
-        library.import(&source, false, |_, _| {}).unwrap();
+        library.import(&source, &ImportOptions::default(), |_, _| {}).unwrap();
         let ids: Vec<i64> = library.assets().unwrap().iter().map(|a| a.id).collect();
         library.edit_assets(&ids, &Edit::Deleted(true)).unwrap();
 

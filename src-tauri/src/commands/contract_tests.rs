@@ -80,10 +80,10 @@ fn every_command_answers_the_page() {
     assert_eq!(page.ok("open_vault", json!({ "path": vault_path }))["id"], vault["id"]);
 
     let source = crate::library::test_support::copy_fixture("source", &tmp.path().join("Press night"));
-    let report = page.ok("import_folder", json!({ "source": source, "bringBack": false }));
+    let report = page.ok("import_folder", json!({ "source": source, "options": {} }));
     assert_eq!(
         keys(&report),
-        set(&["imported", "duplicates", "deleted", "restored", "videos", "other", "failed"])
+        set(&["imported", "duplicates", "deleted", "restored", "undated", "videos", "other", "failed"])
     );
     assert_eq!(report["imported"], 3);
 
@@ -97,6 +97,7 @@ fn every_command_answers_the_page() {
             "originalFilename",
             "thumb",
             "favorite",
+            "importedAt",
             "deletedAt",
             "capturedAt",
             "camera",
@@ -188,6 +189,36 @@ fn every_command_answers_the_page() {
     page.ok("save_recently_deleted", json!({ "settings": clearing }));
     assert_eq!(page.ok("get_recently_deleted", json!({})), clearing);
 
+    // Sources: a folder is looked through, kept, synced and forgotten again.
+    let card = crate::library::test_support::copy_fixture("scans", &tmp.path().join("Card"));
+    let scan = page.ok("scan_folder", json!({ "path": card }));
+    assert_eq!(keys(&scan), set(&["path", "name", "photos", "videos", "lastImport"]));
+    assert_eq!(keys(&scan["photos"][0]), set(&["path", "takenAt", "status"]));
+    assert_eq!(scan["photos"][0]["status"], "new");
+    let thumb = json!({ "path": card.join("01.jpg") });
+    #[cfg(target_os = "macos")]
+    assert!(page.ok("folder_thumb", thumb).as_str().unwrap().ends_with(".jpg"));
+    #[cfg(not(target_os = "macos"))]
+    page.err("folder_thumb", thumb);
+    let left_out = json!([{ "path": "01.jpg", "takenAt": scan["photos"][0]["takenAt"] }]);
+    let source = json!({ "id": "", "name": "Card", "path": scan["path"], "leftOut": left_out });
+    let source = page.ok("save_source", json!({ "source": source }));
+    assert_eq!(
+        keys(&source),
+        set(&["id", "name", "path", "from", "to", "automatic", "leftOut", "connected", "syncing"])
+    );
+    assert_eq!(page.ok("list_sources", json!({})), json!([source]));
+    let report = page.ok("sync_source", json!({ "id": source["id"], "bringBack": false }));
+    assert_eq!(report["imported"], 2);
+    let syncs = page.ok("list_syncs", json!({ "id": source["id"] }));
+    assert_eq!((syncs[0]["imported"].clone(), &syncs[0]["sourceId"]), (json!(2), &source["id"]));
+    assert!(syncs[0]["importedAt"].is_string());
+    let options = json!({ "sourceId": source["id"], "photos": ["01.jpg"], "bringBackPhotos": [] });
+    let report = page.ok("import_folder", json!({ "source": card, "options": options }));
+    assert_eq!(report["imported"], 1);
+    page.ok("remove_source", json!({ "id": source["id"] }));
+    assert_eq!(page.ok("list_sources", json!({})), json!([]));
+
     let order = page.ok("get_sidebar_order", json!({}));
     assert_eq!(order, json!({ "views": [], "collections": [] }));
     let order = json!({ "views": ["film", "all"], "collections": [saved["id"]] });
@@ -233,7 +264,7 @@ fn every_command_answers_the_page() {
     assert_eq!(page.ok("take_launch", json!({})), json!({ "updatedTo": null, "reopenVault": null }));
 
     // The index can be thrown away and rebuilt from the vault.
-    assert_eq!(page.ok("rebuild_index", json!({})), 3);
+    assert_eq!(page.ok("rebuild_index", json!({})), 6);
     assert_eq!(page.ok("sync_vault", json!({})), json!({ "changed": 0, "merged": 0 }));
     let rebuilt = page.ok("list_assets", json!({}));
     let rebuilt =
@@ -247,5 +278,5 @@ fn every_command_answers_the_page() {
     let removed = &page.ok("edit_assets", json!({ "ids": [id], "edit": edit }))[0];
     assert!(removed["deletedAt"].is_string());
     assert_eq!(page.ok("delete_for_good", json!({ "ids": [id] }))["deleted"], 1);
-    assert_eq!(page.ok("list_assets", json!({})).as_array().unwrap().len(), 2);
+    assert_eq!(page.ok("list_assets", json!({})).as_array().unwrap().len(), 5);
 }

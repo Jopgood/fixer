@@ -1,0 +1,130 @@
+import { invoke } from "@tauri-apps/api/core";
+import { queryOptions, useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { useState } from "react";
+
+import type { ImportReport, Progress } from "@/lib/api/library";
+import { withEvents } from "@/lib/tauri";
+
+/** A folder or card Fixer goes back to for new photos, stored in `.fixer/sources` (mirrors `Source`). */
+export type Source = {
+  /** Empty for a source not saved yet; the backend assigns one. */
+  id: string;
+  name: string;
+  path: string;
+  /** Only photos taken between these are synced; either can be empty. */
+  from: string;
+  to: string;
+  /** Sync whenever it's connected and has something new, not only when asked. */
+  automatic: boolean;
+  /** Photos a sync leaves alone. */
+  leftOut: { path: string; takenAt: string | null }[];
+};
+
+export type SourceState = Source & {
+  connected: boolean;
+  /** It's syncing by itself now. */
+  syncing: boolean;
+};
+
+/** One time a source brought photos in. */
+export type SourceSync = ImportReport & { importedAt: string };
+
+/** A photo in a folder outside the vault. */
+export type FolderPhoto = {
+  /** Relative to the folder. */
+  path: string;
+  takenAt: string | null;
+  status: "new" | "inVault" | "recentlyDeleted" | "deletedForGood";
+};
+
+export type FolderScan = {
+  path: string;
+  name: string;
+  photos: FolderPhoto[];
+  videos: number;
+  /** When the newest photo in the last import from here was taken. */
+  lastImport: string | null;
+};
+
+export const sourcesQueryOptions = queryOptions({
+  queryKey: ["sources"],
+  queryFn: () => invoke<SourceState[]>("list_sources"),
+});
+
+export function useSources() {
+  return useSuspenseQuery(sourcesQueryOptions).data;
+}
+
+export const SYNCS = ["source-syncs"];
+export const FOLDER_SCAN = ["folder-scan"];
+
+/** Newest first. */
+export const syncsQueryOptions = (id: string) =>
+  queryOptions({
+    queryKey: [...SYNCS, id],
+    queryFn: () => invoke<SourceSync[]>("list_syncs", { id }),
+  });
+
+/** What's in a folder now: read again each time a screen opens on it. */
+export function useFolderScan(path: string, enabled = true) {
+  const [progress, setProgress] = useState<Progress | null>(null);
+  const scan = useQuery({
+    queryKey: [...FOLDER_SCAN, path],
+    queryFn: () =>
+      withEvents("scan-progress", setProgress, () => invoke<FolderScan>("scan_folder", { path })),
+    enabled,
+    gcTime: 0,
+    meta: { quiet: true },
+  });
+  return { ...scan, progress };
+}
+
+export const folderThumbQueryOptions = (path: string) =>
+  queryOptions({
+    queryKey: ["folder-thumb", path],
+    queryFn: () => invoke<string>("folder_thumb", { path }),
+    // Another card can have a different photo at the same path.
+    gcTime: 0,
+    meta: { quiet: true },
+  });
+
+/** Create (empty id) or update a source. Resolves to the saved one. */
+export function useSaveSource() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    scope: { id: "save-source" },
+    mutationFn: (source: Source) => invoke<SourceState>("save_source", { source }),
+    onSuccess: () => queryClient.invalidateQueries(sourcesQueryOptions),
+  });
+}
+
+/** Change some of a saved source. Changes made in quick succession add up. */
+export function useUpdateSource(id: string) {
+  const queryClient = useQueryClient();
+  const { queryKey } = sourcesQueryOptions;
+
+  return useMutation({
+    scope: { id: "save-source" },
+    mutationFn: (change: Partial<Source>) => {
+      const saved = queryClient.getQueryData(queryKey)?.find((source) => source.id === id);
+      if (!saved) throw new Error("That source was removed.");
+      return invoke<SourceState>("save_source", { source: { ...saved, ...change } });
+    },
+    onSuccess: (saved) => {
+      queryClient.setQueryData(queryKey, (old) => old?.map((source) => (source.id === id ? saved : source)));
+      return queryClient.invalidateQueries({ queryKey });
+    },
+  });
+}
+
+/** Forget a source. The photos it brought in stay. */
+export function useRemoveSource() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    scope: { id: "save-source" },
+    mutationFn: (id: string) => invoke<void>("remove_source", { id }),
+    onSuccess: () => queryClient.invalidateQueries(sourcesQueryOptions),
+  });
+}

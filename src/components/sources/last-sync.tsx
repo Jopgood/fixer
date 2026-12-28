@@ -1,0 +1,46 @@
+import { Link } from "@tanstack/react-router";
+
+import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
+import type { SourceState, SourceSync } from "@/lib/api/sources";
+import { pluralize } from "@/lib/format";
+import { added } from "@/lib/import-report";
+
+/** What the latest sync did, and what it skipped because it was deleted before. */
+export function LastSync({ sync, source }: { sync: SourceSync; source: SourceState }) {
+  return (
+    <section aria-label="Last sync" className="flex flex-col gap-3 rounded-lg border bg-card p-4">
+      <div>
+        <h2 className="text-sm font-semibold">{pluralize(added(sync), "photo")} added</h2>
+        {sync.duplicates > 0 && (
+          <p className="text-muted-foreground">
+            {sync.duplicates.toLocaleString()} {sync.duplicates === 1 ? "was" : "were"} already here.
+          </p>
+        )}
+        {sync.failed.length > 0 && (
+          <p className="text-destructive">
+            {pluralize(sync.failed.length, "photo")} couldn’t be copied: {sync.failed[0]}
+          </p>
+        )}
+      </div>
+      {sync.deleted > 0 && (
+        <>
+          <Separator />
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-muted-foreground">
+              {sync.deleted.toLocaleString()} skipped because you deleted {sync.deleted === 1 ? "it" : "them"}{" "}
+              before
+            </p>
+            {source.connected && (
+              <Button variant="outline" size="sm" asChild>
+                <Link to="/sources/$sourceId/deleted" params={{ sourceId: source.id }}>
+                  Bring some back
+                </Link>
+              </Button>
+            )}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}

@@ -1,6 +1,7 @@
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useParams } from "@tanstack/react-router";
 
 import { useCollections } from "@/lib/api/collections";
+import { useSources } from "@/lib/api/sources";
 import type { Command, CommandGroup } from "@/lib/commands";
 import { SHORTCUTS } from "@/lib/shortcuts";
 
@@ -16,6 +17,7 @@ import { useCheckVault } from "@/hooks/use-check-vault";
 import { useRebuild } from "@/hooks/use-rebuild";
 import { useRestart } from "@/hooks/use-restart";
 import { useSelectionCommands } from "@/hooks/use-selection-commands";
+import { useSourceCommands } from "@/hooks/use-source-commands";
 import { useViewAssets } from "@/hooks/use-view-assets";
 
 /**
@@ -25,6 +27,10 @@ import { useViewAssets } from "@/hooks/use-view-assets";
 export function useCommands(): CommandGroup[] {
   const navigate = useNavigate();
   const collections = useCollections();
+  const sources = useSources();
+  const sourceCommands = useSourceCommands();
+  const { sourceId } = useParams({ strict: false });
+  const openSource = sources.find(({ id }) => id === sourceId);
   const { view } = useViewAssets();
   const { focused } = useEditTargets();
   const selected = useSelectionCommands();
@@ -32,7 +38,7 @@ export function useCommands(): CommandGroup[] {
   const keyed = useKeyCommands();
   const deleted = useDeletedCommands();
   const filters = useFilters();
-  const { importFolder, newCollection } = useLibraryCommands();
+  const { importFolder, addSource, newCollection } = useLibraryCommands();
   const rebuild = useRebuild();
   const checkVault = useCheckVault();
   const closeVault = useCloseVault();
@@ -63,8 +69,18 @@ export function useCommands(): CommandGroup[] {
     enabled: view !== null && filters.active,
   };
 
+  const openSourceCommands = openSource && sourceCommands(openSource);
+
   const library: Command[] = [
+    ...(openSourceCommands
+      ? [
+          { ...openSourceCommands.reveal, label: "Show source in Finder" },
+          { ...openSourceCommands.remove, label: `Remove source ${openSource.name}` },
+        ]
+      : []),
     importFolder,
+    addSource,
+    ...sources.map((source) => ({ ...sourceCommands(source).sync, label: `Sync ${source.name}` })),
     newCollection,
     { label: "Check vault for changes", run: () => void checkVault() },
     { label: "Rebuild index", shortcut: SHORTCUTS.rebuildIndex, run: () => void rebuild() },
@@ -80,6 +96,7 @@ export function useCommands(): CommandGroup[] {
     { label: "Go to All photos", run: () => void navigate({ to: "/photos" }) },
     { label: "Go to Favourites", run: () => void navigate({ to: "/favourites" }) },
     { label: "Open Suggestions", run: () => void navigate({ to: "/suggestions" }) },
+    ...sources.map((source) => sourceCommands(source).goTo),
     ...collections.map(goToCollection),
     { label: "Go to Recently Deleted", run: () => void navigate({ to: "/deleted" }) },
     { label: "Go to Kit", run: () => void navigate({ to: "/kit" }) },

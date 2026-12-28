@@ -106,8 +106,9 @@ impl Library {
         let root = &self.vault.path;
         let mut files = walk(root)?;
         let fixer = root.join(FIXER_DIR);
-        for dir in [fixer.clone(), fixer.join("rolls"), fixer.join("collections")] {
-            // A vault without rolls or collections has no folder for them.
+        let kinds = ["rolls", "collections", "sources"].map(|kind| fixer.join(kind));
+        for dir in std::iter::once(fixer).chain(kinds) {
+            // A vault without any of a kind has no folder for it.
             files.extend(std::fs::read_dir(dir).into_iter().flatten().flatten().map(|entry| entry.path()));
         }
         files.retain(|file| self.can_have_versions(file));
@@ -213,6 +214,7 @@ impl Library {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::library::ImportOptions;
     use crate::library::test_support::{copy_fixture, new_library};
     use crate::vault::edit::Edit;
     use std::cell::RefCell;
@@ -223,7 +225,9 @@ mod tests {
     /// Two Macs: one vault folder, an index each.
     fn two_macs() -> (tempfile::TempDir, Library, Library) {
         let (tmp, mac_a) = new_library();
-        mac_a.import(&copy_fixture("scans", &tmp.path().join("scans")), false, |_, _| {}).unwrap();
+        mac_a
+            .import(&copy_fixture("scans", &tmp.path().join("scans")), &ImportOptions::default(), |_, _| {})
+            .unwrap();
         let mac_b = Library::open(mac_a.vault().clone(), &tmp.path().join("index-b")).unwrap();
         let seen = RefCell::new(Vec::new());
         assert_eq!(mac_b.sync(|done, total| seen.borrow_mut().push((done, total))).unwrap().changed, 3);

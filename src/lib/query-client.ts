@@ -2,7 +2,7 @@ import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 /** Tauri rejects with the Rust error's message as a plain string. */
-function describe(error: unknown) {
+export function describeError(error: unknown) {
   return error instanceof Error ? error.message : String(error);
 }
 
@@ -17,10 +17,10 @@ export const queryClient = new QueryClient({
   queryCache: new QueryCache({
     onError: (error, query) => {
       // A query with a fallback (a preview falls back to the thumbnail) opts out.
-      if (!query.meta?.quiet) toast.error(describe(error));
+      if (!query.meta?.quiet) toast.error(describeError(error));
     },
   }),
-  mutationCache: new MutationCache({ onError: (error) => toast.error(describe(error)) }),
+  mutationCache: new MutationCache({ onError: (error) => toast.error(describeError(error)) }),
   // Commands run on this Mac, so being offline must never hold one back.
   defaultOptions: {
     queries: {
