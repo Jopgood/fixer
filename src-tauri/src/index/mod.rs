@@ -270,7 +270,7 @@ fn asset(row: &Row, cache: &Cache) -> rusqlite::Result<Asset> {
         original_filename: row.get("original_filename")?,
         thumb: cache.thumb(&hash).map(|path| path.to_string_lossy().into_owned()),
         favorite: row.get("favorite")?,
-        captured_at: row.get("captured_at")?,
+        captured_at: from_file("captured_at")?,
         camera: from_file("camera")?,
         lens: from_file("lens")?,
         width: row.get("width")?,

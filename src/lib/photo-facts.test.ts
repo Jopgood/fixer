@@ -44,16 +44,11 @@ describe("sharedFact", () => {
     expect(sharedFact([scan, other], "camera")).toMatchObject({ value: "Nikon FM2", mixed: false });
   });
 
-  it("never offers a scan's own date", () => {
+  it("offers the file's date, and going back to it only where there is one", () => {
     const capturedAt = "2026-12-02T10:00:00";
     const photo = makeAsset({ capturedAt, shotDate: capturedAt, dateSource: "exif" });
     expect(sharedFact([photo], "shotDate").fallback).toBe(capturedAt);
-    const film = makeAsset({
-      capturedAt,
-      stock: "Kodak Portra 400",
-      setShotDate: "2026-08",
-      dateSource: "set",
-    });
+    const film = makeAsset({ setShotDate: "2026-08", dateSource: "set" });
     expect(sharedFact([film], "shotDate")).toMatchObject({ value: "2026-08", overridesFile: false });
   });
 });

@@ -3,15 +3,10 @@ import type { Asset } from "@/lib/api/assets";
 /** What a file can say for itself and a person can say better. A file never knows its film stock. */
 export type PhotoFact = "shotDate" | "camera" | "lens" | "stock";
 
-/** Empty for a scan: its file says when it was scanned, not shot. */
-function fileDate({ stock, dateSource, capturedAt }: Asset): string {
-  return stock || dateSource === "unknown" ? "" : (capturedAt ?? "");
-}
-
 function sources(asset: Asset, fact: PhotoFact): { set: string; file: string } {
   switch (fact) {
     case "shotDate":
-      return { set: asset.setShotDate ?? "", file: fileDate(asset) };
+      return { set: asset.setShotDate ?? "", file: asset.capturedAt ?? "" };
     case "camera":
       return { set: asset.setCamera ?? "", file: asset.camera ?? "" };
     case "lens":

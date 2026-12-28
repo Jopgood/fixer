@@ -19,10 +19,14 @@ impl Library {
                     continue;
                 }
             };
-            {
+            let added = {
                 let _editing = self.lock_edits();
                 // As old as the roll, so it never replaces one renamed on another Mac.
-                collection::add_as_of(root, &roll.collection(), roll::changed(root, &id))?;
+                collection::add_as_of(root, &roll.collection(), roll::changed(root, &id))
+            };
+            if let Err(e) = added {
+                eprintln!("roll {id}: {e}");
+                continue;
             }
             for photo in photos.iter().map(|path| root.join(path)) {
                 let left = self.update_sidecar_as_of(&photo, |sidecar| {
@@ -149,6 +153,20 @@ mod tests {
 
         write_roll(&library);
         assert_eq!(library.sync(|_, _| {}).unwrap().changed, 3);
+        assert!(library.assets().unwrap().iter().all(|a| a.collections == [ID]));
+    }
+
+    #[test]
+    fn a_roll_that_cannot_be_saved_does_not_stop_the_sync() {
+        let (_tmp, library, _) = older_vault();
+        write_roll(&library);
+        let collections = library.vault().path.join(FIXER_DIR).join("collections");
+        fs::write(&collections, "in the way").unwrap();
+        assert_eq!(library.sync(|_, _| {}).unwrap(), SyncReport { changed: 3, merged: 0 });
+        assert!(library.assets().unwrap().iter().all(|a| a.collections.is_empty()));
+
+        fs::remove_file(&collections).unwrap();
+        library.sync(|_, _| {}).unwrap();
         assert!(library.assets().unwrap().iter().all(|a| a.collections == [ID]));
     }
 

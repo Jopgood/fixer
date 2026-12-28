@@ -100,12 +100,12 @@ mod tests {
         let ids: Vec<i64> = library.assets().unwrap().iter().map(|a| a.id).collect();
         let edit = |edit: Edit| library.edit_assets(&ids, &edit).unwrap().remove(0);
 
-        let scan = edit(Edit::Rating(1));
-        assert_eq!(scan.date_source, DateSource::Exif);
-        assert!(scan.camera.is_some());
+        let file = edit(Edit::Rating(1));
+        assert_eq!(file.date_source, DateSource::Exif);
+        assert!(file.camera.is_some() && file.captured_at.is_some());
         let scan = edit(Edit::Stock(" Kodak Portra 400 ".into()));
         assert_eq!(scan.stock.as_deref(), Some("Kodak Portra 400"));
-        assert_eq!(scan.camera, None, "nor is the scanner its camera");
+        assert_eq!((scan.camera, scan.captured_at), (None, None), "the file's facts are the scanner's");
         assert_eq!(
             (scan.shot_date, scan.date_source),
             (None, DateSource::Unknown),
@@ -121,6 +121,6 @@ mod tests {
         assert_eq!(edit(Edit::Camera(" FM2 ".into())).set_camera.as_deref(), Some("FM2"));
         assert_eq!(edit(Edit::Camera("".into())).set_camera, None);
         edit(Edit::ShotDate("".into()));
-        assert_eq!(edit(Edit::Stock("".into())).shot_date, scan.captured_at, "back to the file's");
+        assert_eq!(edit(Edit::Stock("".into())).shot_date, file.captured_at, "back to the file's");
     }
 }
