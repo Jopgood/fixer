@@ -1,6 +1,6 @@
 //! What has been brought into the vault and what has left it for good: one file for each
-//! import in `.fixer/imports/` and for each deletion in `.fixer/deleted/`. Written once and
-//! never changed, so two Macs can't disagree about one.
+//! import in `.fixer/imports/`, and in `.fixer/deleted/` one or more for each deletion, with
+//! the same `deleted_at`. Written once and never changed, so two Macs can't disagree about one.
 
 use crate::error::Result;
 use crate::vault::{FIXER_DIR, files};

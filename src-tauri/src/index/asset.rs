@@ -29,7 +29,6 @@ impl IndexRow {
 pub struct DeletedRow {
     pub id: i64,
     pub path: String,
-    pub hash: String,
     pub deleted_at: String,
 }
 

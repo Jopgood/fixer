@@ -12,6 +12,9 @@ use crate::vault::sidecar;
 use crate::vault::{relative_path, versions};
 use serde::Serialize;
 
+/// Photos trashed between writing records, so that quitting part-way leaves few without one.
+const RECORD_EVERY: usize = 20;
+
 #[derive(Serialize, Debug, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct DeleteReport {
@@ -40,7 +43,7 @@ impl Library {
     /// Trash what has been in Recently Deleted longer than the setting allows. `busy` is held.
     pub(super) fn clear_recently_deleted(&self) -> Result<usize> {
         let Some(days) = self.recently_deleted().clear_after_days else { return Ok(0) };
-        let cutoff = dates::days_ago(days.get());
+        let Some(cutoff) = dates::days_ago(days.get()) else { return Ok(0) };
         let mut old = Vec::new();
         for photo in self.index.deleted()? {
             // A version iCloud kept may say it was restored.
@@ -59,6 +62,14 @@ impl Library {
 
     fn trash(&self, ids: &[i64]) -> Result<DeleteReport> {
         let mut report = DeleteReport::default();
+        let deleted_at = dates::timestamp();
+        for batch in ids.chunks(RECORD_EVERY) {
+            self.trash_batch(batch, &deleted_at, &mut report)?;
+        }
+        Ok(report)
+    }
+
+    fn trash_batch(&self, ids: &[i64], deleted_at: &str, report: &mut DeleteReport) -> Result<()> {
         let mut photos = Vec::new();
         let mut gone = Vec::new();
         for &id in ids {
@@ -86,16 +97,16 @@ impl Library {
                 Err(e) => report.failed.push(format!("{}: {e}", photo.display())),
             }
         }
-        report.deleted = photos.len();
+        report.deleted += photos.len();
         if !photos.is_empty() {
             // The photos have gone whether or not this can be written.
-            let deletion = Deletion { deleted_at: dates::timestamp(), photos };
+            let deletion = Deletion { deleted_at: deleted_at.to_string(), photos };
             if let Err(e) = history::add_deletion(&self.vault.path, &deletion) {
                 eprintln!("recording a deletion: {e}");
             }
             self.index.remove(&gone)?;
         }
-        Ok(report)
+        Ok(())
     }
 }
 
@@ -169,15 +180,34 @@ mod tests {
     }
 
     #[test]
+    fn a_long_deletion_is_recorded_as_it_goes() {
+        let (tmp, library) = new_library();
+        let source = tmp.path().join("many");
+        fs::create_dir(&source).unwrap();
+        for i in 0..=RECORD_EVERY {
+            fs::write(source.join(format!("{i}.jpg")), format!("photo {i}")).unwrap();
+        }
+        library.import(&source, false, |_, _| {}).unwrap();
+        let ids: Vec<i64> = library.assets().unwrap().iter().map(|a| a.id).collect();
+        library.edit_assets(&ids, &Edit::Deleted(true)).unwrap();
+
+        assert_eq!(library.delete_for_good(&ids).unwrap().deleted, RECORD_EVERY + 1);
+        let vault = &library.vault().path;
+        assert_eq!(fs::read_dir(vault.join(".fixer/deleted")).unwrap().count(), 2);
+        assert_eq!(history::deleted_hashes(vault).unwrap().len(), RECORD_EVERY + 1);
+        assert!(library.assets().unwrap().is_empty());
+    }
+
+    #[test]
     fn clears_only_what_is_older_than_the_setting() {
         let (_tmp, library, ids) = with_photos();
         let assets = library.edit_assets(&ids[..2], &Edit::Deleted(true)).unwrap();
         let old = library.vault().path.join(&assets[0].path);
-        library.update_sidecar(&old, |s| s.deleted_at = dates::days_ago(31)).unwrap();
+        library.update_sidecar(&old, |s| s.deleted_at = dates::days_ago(31).unwrap()).unwrap();
 
         library.sync(|_, _| {}).unwrap();
         assert!(old.exists(), "off until someone turns it on");
-        for (days, left) in [(90, ids.len()), (30, ids.len() - 1)] {
+        for (days, left) in [(u32::MAX, ids.len()), (90, ids.len()), (30, ids.len() - 1)] {
             library
                 .save_recently_deleted(&RecentlyDeleted { clear_after_days: NonZeroU32::new(days) })
                 .unwrap();

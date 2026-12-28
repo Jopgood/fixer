@@ -4,6 +4,7 @@ import { useEditAssets } from "@/lib/api/assets";
 import { pluralize } from "@/lib/format";
 import { neighbour } from "@/lib/neighbour";
 import { reported } from "@/lib/query-client";
+import { closeWithVault } from "@/lib/vault-toasts";
 import { selectionStore } from "@/stores/selection-store";
 
 import { useSelectedPhotos } from "@/hooks/use-selected-photos";
@@ -35,9 +36,11 @@ export function useMovePhotos() {
       focusNeighbour();
       setDeleted(ids, true)
         .then(() =>
-          toast(`Moved ${pluralize(ids.length, "photo")} to Recently Deleted`, {
-            action: { label: "Undo", onClick: () => void setDeleted(ids, false).catch(reported) },
-          }),
+          closeWithVault(
+            toast(`Moved ${pluralize(ids.length, "photo")} to Recently Deleted`, {
+              action: { label: "Undo", onClick: () => void setDeleted(ids, false).catch(reported) },
+            }),
+          ),
         )
         .catch(reported);
     },

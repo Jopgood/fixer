@@ -5,6 +5,7 @@ import { pluralize } from "@/lib/format";
 import { isToastShowing, showProgressToast } from "@/lib/progress-toast";
 import { reported } from "@/lib/query-client";
 import { pickFolder } from "@/lib/tauri";
+import { closeWithVault } from "@/lib/vault-toasts";
 import { activityStore } from "@/stores/activity-store";
 
 const IMPORT_TOAST = "import";
@@ -48,14 +49,16 @@ export function useImportPhotos() {
       });
       const show =
         report.imported || report.restored ? toast.success : report.failed.length ? toast.error : toast;
-      show(`Imported ${pluralize(report.imported, "photo")}`, {
-        description: skipped(report),
-        closeButton: true,
-        ...(report.deleted && {
-          action: { label: "Bring back", onClick: () => void run(source, true) },
-          duration: OFFER_MS,
+      closeWithVault(
+        show(`Imported ${pluralize(report.imported, "photo")}`, {
+          description: skipped(report),
+          closeButton: true,
+          ...(report.deleted && {
+            action: { label: "Bring back", onClick: () => void run(source, true) },
+            duration: OFFER_MS,
+          }),
         }),
-      });
+      );
     } catch {
       reported();
     } finally {

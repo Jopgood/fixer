@@ -13,7 +13,7 @@ use crate::vault::history;
 use crate::vault::sidecar::{self, Sidecar};
 use crate::vault::{relative_path, walk};
 use serde::Serialize;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -110,12 +110,6 @@ impl Library {
         progress: impl Fn(usize),
     ) -> Result<Vec<NewPhoto>> {
         let deleted_for_good = history::deleted_hashes(&self.vault.path)?;
-        let recently_deleted = self
-            .index
-            .deleted()?
-            .into_iter()
-            .map(|photo| (photo.hash, photo.path))
-            .collect::<HashMap<_, _>>();
         let mut seen = HashSet::new();
         let mut new = Vec::new();
         for (i, file) in photos.into_iter().enumerate() {
@@ -127,11 +121,13 @@ impl Library {
                     continue;
                 }
             };
-            if self.index.has_hash(&hash)? || !seen.insert(hash.clone()) {
+            // Asked for each photo, since one can be deleted while the rest are being hashed.
+            let held = self.index.find_hash(&hash)?;
+            if matches!(held, Some((_, false))) || !seen.insert(hash.clone()) {
                 report.duplicates += 1;
                 continue;
             }
-            let restorable = recently_deleted.get(&hash);
+            let restorable = held.map(|(path, _)| path);
             if !bring_back && (restorable.is_some() || deleted_for_good.contains(&hash)) {
                 report.deleted += 1;
                 continue;
@@ -284,6 +280,22 @@ mod tests {
         let assets = library.assets().unwrap();
         assert!(assets.len() == ids.len() && assets.iter().all(|a| a.deleted_at.is_none()));
         assert_eq!(assets.iter().find(|a| a.id == ids[0]).unwrap().rating, 4);
+    }
+
+    #[test]
+    fn a_photo_deleted_while_an_import_reads_is_not_copied_again() {
+        let (tmp, library) = new_library();
+        let source = copy_fixture("scans", &tmp.path().join("scans"));
+        library.import(&source, false, |_, _| {}).unwrap();
+        let ids: Vec<i64> = library.assets().unwrap().iter().map(|a| a.id).collect();
+
+        let delete_all = |done, _| {
+            if done == 1 {
+                library.edit_assets(&ids, &Edit::Deleted(true)).unwrap();
+            }
+        };
+        let again = library.import(&source, false, delete_all).unwrap();
+        assert_eq!((again.imported, again.deleted), (0, ids.len()));
     }
 
     #[test]

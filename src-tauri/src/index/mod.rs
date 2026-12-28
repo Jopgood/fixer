@@ -140,25 +140,27 @@ impl Index {
         Ok(paths)
     }
 
-    /// Whether a photo with this content is in the library, Recently Deleted aside.
-    pub fn has_hash(&self, hash: &str) -> Result<bool> {
+    /// The path of a photo with this content and whether it's in Recently Deleted. One that
+    /// isn't comes first.
+    pub fn find_hash(&self, hash: &str) -> Result<Option<(String, bool)>> {
         let found = self
             .conn()
-            .query_row("SELECT 1 FROM assets WHERE hash = ?1 AND deleted_at IS NULL LIMIT 1", [hash], |_| {
-                Ok(())
-            })
+            .query_row(
+                "SELECT path, deleted_at IS NOT NULL AS deleted FROM assets WHERE hash = ?1
+                 ORDER BY deleted LIMIT 1",
+                [hash],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
             .optional()?;
-        Ok(found.is_some())
+        Ok(found)
     }
 
     pub fn deleted(&self) -> Result<Vec<DeletedRow>> {
         let conn = self.conn();
         let mut stmt =
-            conn.prepare("SELECT id, path, hash, deleted_at FROM assets WHERE deleted_at IS NOT NULL")?;
+            conn.prepare("SELECT id, path, deleted_at FROM assets WHERE deleted_at IS NOT NULL")?;
         let rows = stmt
-            .query_map([], |r| {
-                Ok(DeletedRow { id: r.get(0)?, path: r.get(1)?, hash: r.get(2)?, deleted_at: r.get(3)? })
-            })?
+            .query_map([], |r| Ok(DeletedRow { id: r.get(0)?, path: r.get(1)?, deleted_at: r.get(2)? }))?
             .collect::<rusqlite::Result<_>>()?;
         Ok(rows)
     }
@@ -345,7 +347,10 @@ mod tests {
         assert_eq!((assets[0].rating, assets[0].title.as_deref()), (4, Some("Lobby")));
         assert_eq!(assets[0].camera, None);
         assert_eq!(index.path_of(assets[1].id).unwrap(), "b.jpg");
-        assert!(index.has_hash("blake3:aa").unwrap() && !index.has_hash("blake3:cc").unwrap());
+        assert!(
+            index.find_hash("blake3:aa").unwrap().is_some()
+                && index.find_hash("blake3:cc").unwrap().is_none()
+        );
 
         assert_eq!(index.unembedded().unwrap().len(), 2);
         index.set_embedding("blake3:aa", &[0.5, -1.0]).unwrap();

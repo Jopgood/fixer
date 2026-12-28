@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import { TrashConfirmDialog } from "@/components/browser/trash-confirm-dialog";
 import { OptionSelect } from "@/components/option-select";
+import { useLastValue } from "@/hooks/use-last-value";
 import { useDeletedAssets } from "@/lib/api/assets";
 import { useSyncVault } from "@/lib/api/library";
 import { useRecentlyDeleted, useSaveRecentlyDeleted } from "@/lib/api/recently-deleted";
@@ -18,6 +19,7 @@ export function ClearOutSelect() {
   const save = useSaveRecentlyDeleted();
   const sync = useSyncVault();
   const [asking, setAsking] = useState<{ days: number; count: number } | null>(null);
+  const shown = useLastValue(asking);
 
   const periods = [...new Set([...PERIODS, ...(clearAfterDays ? [clearAfterDays] : [])])];
 
@@ -49,8 +51,8 @@ export function ClearOutSelect() {
       />
       <TrashConfirmDialog
         open={asking !== null}
-        title={`Clear out ${pluralize(asking?.count ?? 0, "photo")} now?`}
-        description={`Photos deleted more than ${asking?.days} days ago move to the Mac's Trash, now and from here on.`}
+        title={`Clear out ${pluralize(shown?.count ?? 0, "photo")} now?`}
+        description={`Photos deleted more than ${shown?.days} days ago move to the Mac's Trash, now and from here on.`}
         action="Clear out"
         onConfirm={() => asking && void clearNow(asking.days)}
         onClose={() => setAsking(null)}

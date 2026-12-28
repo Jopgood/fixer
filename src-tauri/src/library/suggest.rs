@@ -87,10 +87,11 @@ impl Library {
         Ok(frames)
     }
 
-    /// The vault's most-used tags, most used first.
+    /// The vault's most-used tags, most used first, Recently Deleted aside.
     fn tag_vocabulary(&self) -> Result<Vec<String>> {
         let mut counts = HashMap::<String, usize>::new();
-        for tag in self.assets()?.into_iter().flat_map(|asset| asset.tags) {
+        let kept = self.assets()?.into_iter().filter(|asset| asset.deleted_at.is_none());
+        for tag in kept.flat_map(|asset| asset.tags) {
             *counts.entry(tag).or_default() += 1;
         }
         let mut tags: Vec<_> = counts.into_iter().collect();
@@ -259,5 +260,7 @@ mod tests {
         library.edit_assets(&ids, &Edit::AddTags(vec!["film".into()])).unwrap();
         library.edit_assets(&ids[..1], &Edit::AddTags(vec!["dusk".into()])).unwrap();
         assert_eq!(library.tag_vocabulary().unwrap(), ["film", "dusk"]);
+        library.edit_assets(&ids[..1], &Edit::Deleted(true)).unwrap();
+        assert_eq!(library.tag_vocabulary().unwrap(), ["film"]);
     }
 }
