@@ -1,13 +1,12 @@
-//! Dates as people know them: `2026`, `2026-08` or `2026-08-14`, and for a single frame
+//! Dates as people know them: `2026`, `2026-08` or `2026-08-14`, and for a single photo
 //! optionally a time. Stored as written, so the precision isn't invented.
 
 use crate::error::{Error, Result};
-use crate::vault::roll::Roll;
 use crate::vault::sidecar::Sidecar;
 use rusqlite::types::{FromSql, FromSqlError, FromSqlResult, ValueRef};
 use serde::Serialize;
 
-/// A roll's or collection's date: `YYYY`, `YYYY-MM`, `YYYY-MM-DD`, or empty for unknown.
+/// A collection's date: `YYYY`, `YYYY-MM`, `YYYY-MM-DD`, or empty for unknown.
 pub fn check_partial(date: &str) -> Result<()> {
     if is_valid(date, false) {
         Ok(())
@@ -16,7 +15,7 @@ pub fn check_partial(date: &str) -> Result<()> {
     }
 }
 
-/// A frame's date, which may also have a time: `YYYY-MM-DDTHH:MM`.
+/// A photo's date, which may also have a time: `YYYY-MM-DDTHH:MM`.
 pub fn check_with_time(date: &str) -> Result<()> {
     if is_valid(date, true) {
         Ok(())
@@ -52,9 +51,8 @@ pub fn today() -> String {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum DateSource {
-    Frame,
-    Roll,
-    /// The camera's EXIF date (digital photos only).
+    /// By a person, in the sidecar.
+    Set,
     Exif,
     Unknown,
 }
@@ -62,8 +60,7 @@ pub enum DateSource {
 impl DateSource {
     pub fn as_str(self) -> &'static str {
         match self {
-            DateSource::Frame => "frame",
-            DateSource::Roll => "roll",
+            DateSource::Set => "set",
             DateSource::Exif => "exif",
             DateSource::Unknown => "unknown",
         }
@@ -73,8 +70,7 @@ impl DateSource {
 impl FromSql for DateSource {
     fn column_result(value: ValueRef<'_>) -> FromSqlResult<Self> {
         match value.as_str()? {
-            "frame" => Ok(DateSource::Frame),
-            "roll" => Ok(DateSource::Roll),
+            "set" => Ok(DateSource::Set),
             "exif" => Ok(DateSource::Exif),
             "unknown" => Ok(DateSource::Unknown),
             _ => Err(FromSqlError::InvalidType),
@@ -82,17 +78,13 @@ impl FromSql for DateSource {
     }
 }
 
-/// A photo's effective shot date, and where it came from. A scanner stamps the scan
-/// date in EXIF, so frames on a roll never take their date from EXIF.
-pub fn shot_date(sidecar: &Sidecar, roll: Option<&Roll>, exif: Option<&str>) -> (Option<String>, DateSource) {
+/// A photo's effective shot date, and where it came from.
+pub fn shot_date(sidecar: &Sidecar, exif: Option<&str>) -> (Option<String>, DateSource) {
     if !sidecar.shot_date.is_empty() {
-        return (Some(sidecar.shot_date.clone()), DateSource::Frame);
+        return (Some(sidecar.shot_date.clone()), DateSource::Set);
     }
-    if !sidecar.roll_id.is_empty() {
-        return match roll.filter(|r| !r.shot_from.is_empty()) {
-            Some(r) => (Some(r.shot_from.clone()), DateSource::Roll),
-            None => (None, DateSource::Unknown),
-        };
+    if sidecar.on_film() {
+        return (None, DateSource::Unknown);
     }
     match exif {
         Some(date) => (Some(date.to_string()), DateSource::Exif),
@@ -118,18 +110,16 @@ mod tests {
 
     #[test]
     fn shot_date_sources() {
-        let roll = Roll { shot_from: "2026-08".into(), ..Default::default() };
         let digital = Sidecar::default();
-        let frame = Sidecar { roll_id: "r".into(), ..Default::default() };
+        let film = Sidecar { stock: "Kodak Portra 400".into(), ..Default::default() };
+        let from_a_roll = Sidecar { roll_id: "r".into(), ..Default::default() };
         let exif = Some("2026-12-02T10:00:00");
 
-        assert_eq!(shot_date(&digital, None, exif), (exif.map(Into::into), DateSource::Exif));
-        assert_eq!(shot_date(&digital, None, None), (None, DateSource::Unknown));
-        // On a roll, the scan's EXIF date is ignored.
-        assert_eq!(shot_date(&frame, Some(&roll), exif), (Some("2026-08".into()), DateSource::Roll));
-        assert_eq!(shot_date(&frame, Some(&Roll::default()), exif), (None, DateSource::Unknown));
-        // A date set on the frame wins.
-        let set = Sidecar { shot_date: "2026-08-14".into(), ..frame };
-        assert_eq!(shot_date(&set, Some(&roll), exif), (Some("2026-08-14".into()), DateSource::Frame));
+        assert_eq!(shot_date(&digital, exif), (exif.map(Into::into), DateSource::Exif));
+        assert_eq!(shot_date(&digital, None), (None, DateSource::Unknown));
+        assert_eq!(shot_date(&film, exif), (None, DateSource::Unknown));
+        assert_eq!(shot_date(&from_a_roll, exif), (None, DateSource::Unknown));
+        let set = Sidecar { shot_date: "2026-08-14".into(), ..film };
+        assert_eq!(shot_date(&set, exif), (Some("2026-08-14".into()), DateSource::Set));
     }
 }

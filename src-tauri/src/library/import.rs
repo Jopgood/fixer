@@ -18,8 +18,6 @@ use std::path::{Path, PathBuf};
 #[derive(Serialize, Debug, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct ImportReport {
-    /// Vault-relative folder the photos went into; `None` if nothing was new.
-    pub folder: Option<String>,
     pub imported: usize,
     pub duplicates: usize,
     /// Skipped: Fixer doesn't catalogue video yet.
@@ -62,7 +60,6 @@ impl Library {
         }
 
         let dir = new_folder(&vault, &source, &new);
-        report.folder = Some(relative_path(&vault, &dir));
         let imported_at = dates::timestamp();
         let already = total - new.len();
         for (i, photo) in new.into_iter().enumerate() {
@@ -128,8 +125,8 @@ impl Library {
         };
         sidecar::write(&dest, &sidecar)?;
         self.cache.ensure_thumb(&dest, &sidecar.hash);
-        let stamp = self.stamp(&dest, "");
-        self.index.upsert(&IndexRow::new(relative_path(vault, &dest), sidecar, photo.info, None, stamp))
+        let stamp = self.stamp(&dest);
+        self.index.upsert(&IndexRow::new(relative_path(vault, &dest), sidecar, photo.info, stamp))
     }
 }
 
@@ -197,9 +194,10 @@ mod tests {
             "{report:?}"
         );
         assert!(report.failed.is_empty());
-        let folder_name = report.folder.unwrap();
+        let folder_name = library.assets().unwrap()[0].path.rsplit_once('/').unwrap().0.to_owned();
+        let folder_name = folder_name.trim_end_matches("/roll");
         assert!(folder_name.ends_with(" Press night"), "{folder_name}");
-        let folder = library.vault().path.join(&folder_name);
+        let folder = library.vault().path.join(folder_name);
         for name in ["b.jpg", "roll/c.jpg"] {
             let copy = folder.join(name);
             assert_eq!(fs::read(&copy).unwrap(), fs::read(source.join(name)).unwrap());
@@ -214,7 +212,7 @@ mod tests {
 
         // Importing the same folder again brings nothing in and makes no new folder.
         let again = library.import(&source, |_, _| {}).unwrap();
-        assert_eq!((again.imported, again.duplicates, again.folder), (0, 4, None));
+        assert_eq!((again.imported, again.duplicates), (0, 4));
         assert!(!library.vault().path.join(format!("{folder_name} 2")).exists());
     }
 
@@ -224,10 +222,10 @@ mod tests {
     fn reads_exif_and_makes_thumbnails() {
         let (tmp, library) = new_library();
         let source = copy_fixture("source", &tmp.path().join("Press night"));
-        let report = library.import(&source, |_, _| {}).unwrap();
+        library.import(&source, |_, _| {}).unwrap();
         // The earliest capture date in the batch (b.jpg, 18 Oct) names the folder.
-        assert_eq!(report.folder.as_deref(), Some("2026/2026-10-18 Press night"));
         let assets = library.assets().unwrap();
+        assert!(assets.iter().all(|a| a.path.starts_with("2026/2026-10-18 Press night/")));
         assert!(assets.iter().all(|a| a.thumb.is_some()));
         let b = assets.iter().find(|a| a.original_filename == "b.jpg").unwrap();
         assert_eq!(b.camera.as_deref(), Some("Canon EOS R6"));

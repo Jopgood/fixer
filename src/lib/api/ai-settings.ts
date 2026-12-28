@@ -12,7 +12,7 @@ type AiSettings = {
 
 export type AiProvider = "anthropic" | "bedrock";
 
-export type AiModel = { id: string; label: string; perRoll: number };
+export type AiModel = { id: string; label: string; perHundred: number };
 
 type AiInfo = AiSettings & { hasKey: boolean; models: AiModel[] };
 

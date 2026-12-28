@@ -1,6 +1,8 @@
 //! The edits a person makes to photos from the grid or the detail panel. Each one
 //! changes the sidecar; the index follows.
 
+use crate::dates;
+use crate::error::Result;
 use crate::tags;
 use crate::vault::sidecar::Sidecar;
 use serde::Deserialize;
@@ -15,12 +17,26 @@ pub enum Edit {
     Title(String),
     /// `dc:description`.
     Caption(String),
+    /// These four go back to what the file says when empty.
+    Stock(String),
+    Camera(String),
+    Lens(String),
+    ShotDate(String),
     /// Replaces the photo's `Places|…` tags with this place; empty clears them.
     Place(String),
     AddTags(Vec<String>),
     RemoveTags(Vec<String>),
     AddToCollection(String),
     RemoveFromCollection(String),
+}
+
+impl Edit {
+    pub fn check(&self) -> Result<()> {
+        match self {
+            Edit::ShotDate(date) => dates::check_with_time(date),
+            _ => Ok(()),
+        }
+    }
 }
 
 impl Sidecar {
@@ -30,6 +46,10 @@ impl Sidecar {
             Edit::Favorite(favorite) => self.favorite = *favorite,
             Edit::Title(title) => self.title = title.trim().into(),
             Edit::Caption(caption) => self.caption = caption.trim().into(),
+            Edit::Stock(stock) => self.stock = stock.trim().into(),
+            Edit::Camera(camera) => self.camera = camera.trim().into(),
+            Edit::Lens(lens) => self.lens = lens.trim().into(),
+            Edit::ShotDate(date) => self.shot_date = date.clone(),
             Edit::Place(place) => {
                 self.tags.retain(|tag| !tags::is_place(tag));
                 let place = tags::normalise(place);
@@ -70,6 +90,7 @@ mod tests {
             edit(r#"{"kind":"removeFromCollection","value":"c1"}"#),
             Edit::RemoveFromCollection(_)
         ));
+        assert!(matches!(edit(r#"{"kind":"shotDate","value":"2026"}"#), Edit::ShotDate(d) if d == "2026"));
     }
 
     #[test]

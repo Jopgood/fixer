@@ -1,28 +1,25 @@
 import type { ReactNode } from "react";
 
-import { DigitalDetail } from "@/components/detail/digital-detail";
-import { FrameDetail } from "@/components/detail/frame-detail";
 import { KitDatalists } from "@/components/detail/kit-datalists";
 import { ManyDetail } from "@/components/detail/many-detail";
+import { PhotoDetail } from "@/components/detail/photo-detail";
 import { Sidebar, SidebarContent } from "@/components/ui/sidebar";
 import { useEditTargets } from "@/hooks/use-edit-targets";
 
 /**
- * The right-hand panel: the selection if there is one (several photos, a
- * film frame, or a digital photo), otherwise `idle`, the roll or collection
- * being viewed.
+ * The right-hand panel: the selected photo or photos, otherwise `idle`, the
+ * collection being viewed.
  */
 export function DetailPanel({ idle }: { idle?: ReactNode }) {
   const { focused, many, targets } = useEditTargets();
 
   const content = many ? (
-    <ManyDetail assets={targets} />
-  ) : focused?.rollId ? (
-    <FrameDetail key={focused.id} asset={focused} />
+    // Text left in a field by one selection must not carry over to the next.
+    <ManyDetail key={targets.map((asset) => asset.id).join()} assets={targets} />
   ) : focused ? (
-    <DigitalDetail key={focused.id} asset={focused} />
+    <PhotoDetail key={focused.id} asset={focused} />
   ) : (
-    (idle ?? <p className="text-[11px] text-muted-foreground">Select a photo or a roll.</p>)
+    (idle ?? <p className="text-[11px] text-muted-foreground">Select a photo.</p>)
   );
 
   return (

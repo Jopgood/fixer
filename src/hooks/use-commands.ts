@@ -1,21 +1,19 @@
 import { useNavigate } from "@tanstack/react-router";
 
 import { useCollections } from "@/lib/api/collections";
-import { useRolls } from "@/lib/api/rolls";
 import type { Command, CommandGroup } from "@/lib/commands";
 import { SHORTCUTS } from "@/lib/shortcuts";
 
 import { useFilters } from "@/hooks/use-filters";
 import { useCloseVault } from "@/hooks/use-close-vault";
 import { useEditTargets } from "@/hooks/use-edit-targets";
-import { useGoToCommands } from "@/hooks/use-go-to-commands";
+import { useGoToCollection } from "@/hooks/use-go-to-collection";
 import { useKeyCommands } from "@/hooks/use-key-commands";
 import { useLibraryCommands } from "@/hooks/use-library-commands";
 import { useCheckForUpdates } from "@/hooks/use-check-for-updates";
 import { useCheckVault } from "@/hooks/use-check-vault";
 import { useRebuild } from "@/hooks/use-rebuild";
 import { useRestart } from "@/hooks/use-restart";
-import { useRollCommands } from "@/hooks/use-roll-commands";
 import { useSelectionCommands } from "@/hooks/use-selection-commands";
 import { useViewAssets } from "@/hooks/use-view-assets";
 
@@ -25,13 +23,11 @@ import { useViewAssets } from "@/hooks/use-view-assets";
  */
 export function useCommands(): CommandGroup[] {
   const navigate = useNavigate();
-  const rolls = useRolls();
   const collections = useCollections();
   const { view } = useViewAssets();
   const { focused } = useEditTargets();
   const selected = useSelectionCommands();
-  const rollCommands = useRollCommands();
-  const goToView = useGoToCommands();
+  const goToCollection = useGoToCollection();
   const keyed = useKeyCommands();
   const filters = useFilters();
   const { importFolder, newCollection } = useLibraryCommands();
@@ -40,8 +36,6 @@ export function useCommands(): CommandGroup[] {
   const closeVault = useCloseVault();
   const checkForUpdates = useCheckForUpdates();
   const { canRestart, restart } = useRestart();
-
-  const openRoll = view?.kind === "roll" ? rolls.find((roll) => roll.id === view.rollId) : undefined;
 
   const selection: Command[] = focused
     ? [
@@ -58,11 +52,7 @@ export function useCommands(): CommandGroup[] {
       ]
     : [];
 
-  const ai: Command[] = [
-    ...(openRoll ? [rollCommands(openRoll).suggest] : []),
-    selected.suggest,
-    selected.suggestAgain,
-  ];
+  const ai: Command[] = [selected.suggest, selected.suggestAgain];
 
   const clearFilters: Command = {
     label: "Clear filters",
@@ -86,10 +76,8 @@ export function useCommands(): CommandGroup[] {
   const goTo: Command[] = [
     { label: "Go to All photos", run: () => void navigate({ to: "/photos" }) },
     { label: "Go to Favourites", run: () => void navigate({ to: "/favourites" }) },
-    { label: "Go to Digital", run: () => void navigate({ to: "/digital" }) },
     { label: "Open Suggestions", run: () => void navigate({ to: "/suggestions" }) },
-    ...rolls.map(goToView.roll),
-    ...collections.map(goToView.collection),
+    ...collections.map(goToCollection),
     { label: "Go to Kit", run: () => void navigate({ to: "/kit" }) },
     { label: "Settings", run: () => void navigate({ to: "/settings" }) },
   ];

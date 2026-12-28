@@ -55,8 +55,8 @@ src-tauri/src/
 ├── lib.rs              app setup and the command list (`handler()`), nothing else
 ├── commands/           #[tauri::command] wrappers, one file per area: parse args, call Library, return
 │   └── contract_tests  every command called by name with the page's JSON (mock runtime)
-├── library/            `Library` = Vault + Index + Cache: the operations (import, edits, rolls, suggest)
-├── vault/              the files that are the truth: vault, sidecar, edits, suggestions, rolls, collections, kit
+├── library/            `Library` = Vault + Index + Cache: the operations (import, edits, sync, suggest)
+├── vault/              the files that are the truth: vault, sidecar, edits, suggestions, collections, kit
 ├── index/              the rebuildable SQLite index, asset rows and the thumbnail/preview cache
 ├── media/              file kinds and EXIF; ImageIO on macOS (`imageio.rs`), a stand-in elsewhere
 ├── ai/                 settings, models and prices, Keychain, request, client, answer parsing
@@ -81,7 +81,7 @@ src-tauri/src/
 
 ## Rules that must not be broken
 
-1. **Never rename or move a user's photo after import.** The original filename is kept forever. Renaming in Fixer changes a _display name_ stored in metadata only. Shoot and roll folders are named once at import and never renamed.
+1. **Never rename or move a user's photo after import.** The original filename is kept forever. Renaming in Fixer changes a _display name_ stored in metadata only. Import folders are named once at import and never renamed.
 2. **Never delete anything** unless the user explicitly asks. Rejects are hidden, not deleted.
 3. **Sidecars are the source of truth.** Each photo's metadata (tags, rating, favourite, display name, collection membership) lives in a standard XMP sidecar beside it (`DSC_4812.ARW.xmp`). The SQLite database is an index built from sidecars and must be rebuildable from the vault alone.
 4. **The index lives outside the vault**, per Mac (e.g. `~/Library/Application Support/Fixer/<vault-id>/`). Never write the database or thumbnails into the vault, which may be synced by iCloud Drive.
@@ -111,8 +111,8 @@ Fixer Vault/
 ## Build order
 
 1. **Skeleton:** Tauri app, create/open a vault, import a folder (copy, hash, EXIF, thumbnails), virtualised grid, sidecar written on every edit.
-2. **Rolls and metadata:** rolls the user makes from imported folders (nothing auto-detected), roll panel, film stock / camera / lens lists, inheritance to frames, shot-date handling. Digital photos use EXIF.
-3. **Tagging workflow:** first a design pass that brings the existing screens (sidebar, roll header, grid, detail panel) in line with `docs/design/`, then build the viewer with keyboard shortcuts, favourites, star ratings, tags, collections, filter bar, Present mode (Cmd+P).
+2. **Metadata:** one set of fields for every photo, film stock / camera / lens lists, shot-date handling. Camera, lens and date come from EXIF; a photo with a film stock is a scan, so its EXIF is the scanner's and is ignored.
+3. **Tagging workflow:** first a design pass that brings the existing screens (sidebar, header, grid, detail panel) in line with `docs/design/`, then build the viewer with keyboard shortcuts, favourites, star ratings, tags, collections, filter bar, Present mode (Cmd+P).
 4. **AI suggestions:** Claude vision tagging per batch + suggestions review.
 5. **Local search:** embeddings, plain-language search, similar frames.
 6. **Multi-device:** watch the vault for external changes (iCloud Drive), reindex, handle iCloud conflict copies.
@@ -127,7 +127,7 @@ Follow the mockups in `docs/design/`. Linear-like: dense but calm, small type, i
 - Background `#0B0B0C`, panels `#121214`, borders `#1F1F22` / `#26262A`
 - Text `#F2F2F3`, secondary `#8A8A8F`
 - Accent **Moss `#A3B86C`** — primary buttons (with `#0B0B0C` text), favourites, ratings, selection, AI suggestion outlines. Use it sparingly; photos are the colour.
-- Type: Inter for UI (13px body, 12px labels, bold headings), JetBrains Mono for filenames, roll numbers and EXIF. Final typefaces undecided; direction is a bold, heavy sans.
+- Type: Inter for UI (13px body, 12px labels, bold headings), JetBrains Mono for filenames and EXIF. Final typefaces undecided; direction is a bold, heavy sans.
 - Keyboard-first: every action has a shortcut and is in a Cmd+K command menu
 - Motion only with a purpose (import progress, AI suggestions arriving); honour macOS Reduce Motion
 

@@ -14,12 +14,10 @@ import { Route as VaultRouteImport } from './routes/_vault'
 import { Route as VaultBrowseRouteImport } from './routes/_vault/_browse'
 import { Route as VaultKitRouteImport } from './routes/_vault/kit'
 import { Route as VaultSettingsRouteImport } from './routes/_vault/settings'
-import { Route as VaultBrowseDigitalRouteImport } from './routes/_vault/_browse/digital'
 import { Route as VaultBrowseFavouritesRouteImport } from './routes/_vault/_browse/favourites'
 import { Route as VaultBrowsePhotosRouteImport } from './routes/_vault/_browse/photos'
 import { Route as VaultBrowseSuggestionsRouteImport } from './routes/_vault/_browse/suggestions'
 import { Route as VaultBrowseCollectionsCollectionIdRouteImport } from './routes/_vault/_browse/collections.$collectionId'
-import { Route as VaultBrowseRollsRollIdRouteImport } from './routes/_vault/_browse/rolls.$rollId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -44,11 +42,6 @@ const VaultSettingsRoute = VaultSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => VaultRoute,
 } as any)
-const VaultBrowseDigitalRoute = VaultBrowseDigitalRouteImport.update({
-  id: '/digital',
-  path: '/digital',
-  getParentRoute: () => VaultBrowseRoute,
-} as any)
 const VaultBrowseFavouritesRoute = VaultBrowseFavouritesRouteImport.update({
   id: '/favourites',
   path: '/favourites',
@@ -70,33 +63,24 @@ const VaultBrowseCollectionsCollectionIdRoute =
     path: '/collections/$collectionId',
     getParentRoute: () => VaultBrowseRoute,
   } as any)
-const VaultBrowseRollsRollIdRoute = VaultBrowseRollsRollIdRouteImport.update({
-  id: '/rolls/$rollId',
-  path: '/rolls/$rollId',
-  getParentRoute: () => VaultBrowseRoute,
-} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/kit': typeof VaultKitRoute
   '/settings': typeof VaultSettingsRoute
-  '/digital': typeof VaultBrowseDigitalRoute
   '/favourites': typeof VaultBrowseFavouritesRoute
   '/photos': typeof VaultBrowsePhotosRoute
   '/suggestions': typeof VaultBrowseSuggestionsRoute
   '/collections/$collectionId': typeof VaultBrowseCollectionsCollectionIdRoute
-  '/rolls/$rollId': typeof VaultBrowseRollsRollIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/kit': typeof VaultKitRoute
   '/settings': typeof VaultSettingsRoute
-  '/digital': typeof VaultBrowseDigitalRoute
   '/favourites': typeof VaultBrowseFavouritesRoute
   '/photos': typeof VaultBrowsePhotosRoute
   '/suggestions': typeof VaultBrowseSuggestionsRoute
   '/collections/$collectionId': typeof VaultBrowseCollectionsCollectionIdRoute
-  '/rolls/$rollId': typeof VaultBrowseRollsRollIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -105,12 +89,10 @@ export interface FileRoutesById {
   '/_vault/_browse': typeof VaultBrowseRouteWithChildren
   '/_vault/kit': typeof VaultKitRoute
   '/_vault/settings': typeof VaultSettingsRoute
-  '/_vault/_browse/digital': typeof VaultBrowseDigitalRoute
   '/_vault/_browse/favourites': typeof VaultBrowseFavouritesRoute
   '/_vault/_browse/photos': typeof VaultBrowsePhotosRoute
   '/_vault/_browse/suggestions': typeof VaultBrowseSuggestionsRoute
   '/_vault/_browse/collections/$collectionId': typeof VaultBrowseCollectionsCollectionIdRoute
-  '/_vault/_browse/rolls/$rollId': typeof VaultBrowseRollsRollIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -118,23 +100,19 @@ export interface FileRouteTypes {
     | '/'
     | '/kit'
     | '/settings'
-    | '/digital'
     | '/favourites'
     | '/photos'
     | '/suggestions'
     | '/collections/$collectionId'
-    | '/rolls/$rollId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/kit'
     | '/settings'
-    | '/digital'
     | '/favourites'
     | '/photos'
     | '/suggestions'
     | '/collections/$collectionId'
-    | '/rolls/$rollId'
   id:
     | '__root__'
     | '/'
@@ -142,12 +120,10 @@ export interface FileRouteTypes {
     | '/_vault/_browse'
     | '/_vault/kit'
     | '/_vault/settings'
-    | '/_vault/_browse/digital'
     | '/_vault/_browse/favourites'
     | '/_vault/_browse/photos'
     | '/_vault/_browse/suggestions'
     | '/_vault/_browse/collections/$collectionId'
-    | '/_vault/_browse/rolls/$rollId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -192,13 +168,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VaultSettingsRouteImport
       parentRoute: typeof VaultRoute
     }
-    '/_vault/_browse/digital': {
-      id: '/_vault/_browse/digital'
-      path: '/digital'
-      fullPath: '/digital'
-      preLoaderRoute: typeof VaultBrowseDigitalRouteImport
-      parentRoute: typeof VaultBrowseRoute
-    }
     '/_vault/_browse/favourites': {
       id: '/_vault/_browse/favourites'
       path: '/favourites'
@@ -227,33 +196,22 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VaultBrowseCollectionsCollectionIdRouteImport
       parentRoute: typeof VaultBrowseRoute
     }
-    '/_vault/_browse/rolls/$rollId': {
-      id: '/_vault/_browse/rolls/$rollId'
-      path: '/rolls/$rollId'
-      fullPath: '/rolls/$rollId'
-      preLoaderRoute: typeof VaultBrowseRollsRollIdRouteImport
-      parentRoute: typeof VaultBrowseRoute
-    }
   }
 }
 
 interface VaultBrowseRouteChildren {
-  VaultBrowseDigitalRoute: typeof VaultBrowseDigitalRoute
   VaultBrowseFavouritesRoute: typeof VaultBrowseFavouritesRoute
   VaultBrowsePhotosRoute: typeof VaultBrowsePhotosRoute
   VaultBrowseSuggestionsRoute: typeof VaultBrowseSuggestionsRoute
   VaultBrowseCollectionsCollectionIdRoute: typeof VaultBrowseCollectionsCollectionIdRoute
-  VaultBrowseRollsRollIdRoute: typeof VaultBrowseRollsRollIdRoute
 }
 
 const VaultBrowseRouteChildren: VaultBrowseRouteChildren = {
-  VaultBrowseDigitalRoute: VaultBrowseDigitalRoute,
   VaultBrowseFavouritesRoute: VaultBrowseFavouritesRoute,
   VaultBrowsePhotosRoute: VaultBrowsePhotosRoute,
   VaultBrowseSuggestionsRoute: VaultBrowseSuggestionsRoute,
   VaultBrowseCollectionsCollectionIdRoute:
     VaultBrowseCollectionsCollectionIdRoute,
-  VaultBrowseRollsRollIdRoute: VaultBrowseRollsRollIdRoute,
 }
 
 const VaultBrowseRouteWithChildren = VaultBrowseRoute._addFileChildren(

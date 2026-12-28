@@ -14,28 +14,26 @@ import {
   withEdited,
   type Condition,
   type FilterProperty,
-  type RollsById,
 } from "@/lib/filters";
-import { makeAsset, makeRoll } from "@/test/fixtures";
+import { makeAsset } from "@/test/fixtures";
 
-const roll = makeRoll({ id: "r1", stock: "Kodak Portra 400", camera: "Nikon FM2", lens: "50mm" });
-const rolls: RollsById = new Map([[roll.id, roll]]);
+const film = { stock: "Kodak Portra 400", camera: "Nikon FM2", lens: "50mm" };
 
-const frame = makeAsset({
+const portra = makeAsset({
   id: 1,
-  rollId: "r1",
+  ...film,
   shotDate: "2026-08",
   tags: ["dusk", "Places|US|Boston"],
   rating: 4,
 });
-const override = makeAsset({ id: 2, rollId: "r1", setCamera: "Leica M6", shotDate: "2026-09-02" });
-const digital = makeAsset({ id: 3, camera: "Sony A7 IV", shotDate: "2025-12-31", collections: ["c1"] });
-const all = [frame, override, digital];
+const override = makeAsset({ id: 2, ...film, setCamera: "Leica M6", shotDate: "2026-09-02" });
+const sony = makeAsset({ id: 3, camera: "Sony A7 IV", shotDate: "2025-12-31", collections: ["c1"] });
+const all = [portra, override, sony];
 const names = new Map([["c1", "Prints"]]);
 
 const ids = (assets: { id: number }[]) => assets.map((asset) => asset.id);
 const matching = (property: FilterProperty, values: string[], not?: boolean) =>
-  ids(applyFilter(all, [{ property, values, not }], rolls));
+  ids(applyFilter(all, [{ property, values, not }]));
 
 describe("onlyValue", () => {
   const rating = { property: "rating", values: ["4"] } as const satisfies Condition;
@@ -51,10 +49,10 @@ describe("onlyValue", () => {
 
 describe("applyFilter", () => {
   it("lets everything through when empty", () => {
-    expect(ids(applyFilter(all, [], rolls))).toEqual([1, 2, 3]);
+    expect(ids(applyFilter(all, []))).toEqual([1, 2, 3]);
   });
 
-  it("takes stock, camera and lens from the roll unless the frame says otherwise", () => {
+  it("takes the camera a person set over the one in the file", () => {
     expect(matching("stock", ["Kodak Portra 400"])).toEqual([1, 2]);
     expect(matching("camera", ["Nikon FM2"])).toEqual([1]);
     expect(matching("camera", ["Leica M6"])).toEqual([2]);
@@ -67,19 +65,18 @@ describe("applyFilter", () => {
     expect(matching("place", ["Places|US"], true)).toEqual([2, 3]);
   });
 
-  it("matches parent places, collections, rolls and a minimum rating", () => {
+  it("matches parent places, collections and a minimum rating", () => {
     expect(matching("place", ["Places|US"])).toEqual([1]);
     expect(matching("collection", ["c1"])).toEqual([3]);
-    expect(matching("roll", ["r1"])).toEqual([1, 2]);
     expect(matching("rating", ["3"])).toEqual([1]);
   });
 
   it("needs every condition to match", () => {
     const filter: Condition[] = [
-      { property: "roll", values: ["r1"] },
+      { property: "stock", values: ["Kodak Portra 400"] },
       { property: "date", values: ["2026-09"] },
     ];
-    expect(ids(applyFilter(all, filter, rolls))).toEqual([2]);
+    expect(ids(applyFilter(all, filter))).toEqual([2]);
   });
 
   it("compares partial dates by the precision each side has", () => {
@@ -93,7 +90,7 @@ describe("applyFilter", () => {
 
   it("leaves out photos with no date once a date is set", () => {
     const undated = makeAsset({ id: 4 });
-    expect(applyFilter([undated], [{ property: "date", values: ["from:2020"] }], rolls)).toEqual([]);
+    expect(applyFilter([undated], [{ property: "date", values: ["from:2020"] }])).toEqual([]);
   });
 });
 
@@ -142,43 +139,38 @@ describe("toggleValue", () => {
 
 describe("filterOptions", () => {
   it("offers what the photos have, newest month first", () => {
-    expect(filterOptions(all, all, [], "date", rolls, names)).toEqual([
+    expect(filterOptions(all, all, [], "date", names)).toEqual([
       { value: "2026-09", label: "Sep 2026", count: 1 },
       { value: "2026-08", label: "Aug 2026", count: 1 },
       { value: "2025-12", label: "Dec 2025", count: 1 },
     ]);
-    expect(filterOptions(all, all, [], "place", rolls, names).map((o) => o.value)).toEqual([
+    expect(filterOptions(all, all, [], "place", names).map((o) => o.value)).toEqual([
       "Places|US",
       "Places|US|Boston",
     ]);
-    expect(filterOptions(all, all, [], "rating", rolls, names).map((o) => o.value)).toEqual([
-      "4",
-      "3",
-      "2",
-      "1",
-    ]);
+    expect(filterOptions(all, all, [], "rating", names).map((o) => o.value)).toEqual(["4", "3", "2", "1"]);
   });
 
   it("counts alongside the other filters, not its own", () => {
     const filter: Condition[] = [
-      { property: "roll", values: ["r1"] },
+      { property: "stock", values: ["Kodak Portra 400"] },
       { property: "camera", values: ["Leica M6"] },
     ];
-    expect(filterOptions(all, all, filter, "camera", rolls, names)).toEqual([
+    expect(filterOptions(all, all, filter, "camera", names)).toEqual([
       { value: "Leica M6", label: "Leica M6", count: 1 },
       { value: "Nikon FM2", label: "Nikon FM2", count: 1 },
       { value: "Sony A7 IV", label: "Sony A7 IV", count: 0 },
     ]);
   });
 
-  it("sorts collections and rolls by name, whatever their ids and case", () => {
+  it("sorts collections by name, whatever their ids and case", () => {
     const photos = [makeAsset({ id: 5, collections: ["aa", "mm", "zz"] }), makeAsset({ id: 6 })];
     const called = new Map([
       ["aa", "Zulu"],
       ["mm", "beach"],
       ["zz", "Alpha"],
     ]);
-    const options = filterOptions(photos, photos, [], "collection", rolls, called);
+    const options = filterOptions(photos, photos, [], "collection", called);
     expect(options.map((o) => o.label)).toEqual(["Alpha", "beach", "Zulu"]);
   });
 
@@ -186,7 +178,7 @@ describe("filterOptions", () => {
     const dated = ["2026", "2026-08-01", "2026-09-01", "2025-01-01"].map((shotDate, id) =>
       makeAsset({ id, shotDate }),
     );
-    const options = filterOptions(dated, dated, [], "date", rolls, names);
+    const options = filterOptions(dated, dated, [], "date", names);
     expect(options.map((o) => [o.value, o.count])).toEqual([
       ["2026-09", 1],
       ["2026-08", 1],
@@ -196,28 +188,22 @@ describe("filterOptions", () => {
   });
 
   it("leaves out a value every photo shares", () => {
-    expect(filterOptions([frame, override], [frame, override], [], "stock", rolls, names)).toEqual([]);
+    expect(filterOptions([portra, override], [portra, override], [], "stock", names)).toEqual([]);
   });
 });
 
 describe("offeredProperties", () => {
   it("offers only what tells the photos apart", () => {
-    expect(offeredProperties([frame, override], [], rolls)).toEqual([
-      "tag",
-      "place",
-      "rating",
-      "date",
-      "camera",
-    ]);
+    expect(offeredProperties([portra, override], [])).toEqual(["tag", "place", "rating", "date", "camera"]);
   });
 
   it("ignores the order of tags", () => {
     const photos = [makeAsset({ id: 5, tags: ["a", "b"] }), makeAsset({ id: 6, tags: ["b", "a"] })];
-    expect(offeredProperties(photos, [], rolls)).toEqual([]);
+    expect(offeredProperties(photos, [])).toEqual([]);
   });
 
   it("keeps a property that is already filtering", () => {
-    expect(offeredProperties([frame], [{ property: "stock", values: ["x"] }], rolls)).toEqual(["stock"]);
+    expect(offeredProperties([portra], [{ property: "stock", values: ["x"] }])).toEqual(["stock"]);
   });
 });
 
@@ -243,17 +229,20 @@ describe("labels", () => {
   });
 
   it("reads a typed date as either end of a range", () => {
-    expect(typedDateOptions("2026-08", all, [], rolls, names)).toEqual([
+    expect(typedDateOptions("2026-08", all, [], names)).toEqual([
       { value: "from:2026-08", label: "From Aug 2026", count: 2 },
       { value: "to:2026-08", label: "Until Aug 2026", count: 2 },
     ]);
-    expect(typedDateOptions("2026-13", all, [], rolls, names)).toEqual([]);
-    expect(typedDateOptions("aug", all, [], rolls, names)).toEqual([]);
+    expect(typedDateOptions("2026-13", all, [], names)).toEqual([]);
+    expect(typedDateOptions("aug", all, [], names)).toEqual([]);
   });
 });
 
 describe("in the URL", () => {
   it("drops a filter it can't read instead of failing", () => {
     expect(browseSearchSchema.parse({ filter: { stock: "Portra" } }).filter).toBeUndefined();
+    expect(
+      browseSearchSchema.parse({ filter: [{ property: "unknown", values: ["x"] }] }).filter,
+    ).toBeUndefined();
   });
 });

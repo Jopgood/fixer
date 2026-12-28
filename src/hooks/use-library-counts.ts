@@ -8,14 +8,12 @@ export function useLibraryCounts() {
   return useMemo(() => {
     const byCollection = new Map<string, number>();
     let favourites = 0;
-    let digital = 0;
     let waiting = 0;
     for (const asset of assets) {
       if (asset.favorite) favourites += 1;
-      if (!asset.rollId) digital += 1;
       if (asset.suggestions.length) waiting += 1;
       for (const id of asset.collections) byCollection.set(id, (byCollection.get(id) ?? 0) + 1);
     }
-    return { all: assets.length, favourites, digital, waiting, byCollection };
+    return { all: assets.length, favourites, waiting, byCollection };
   }, [assets]);
 }

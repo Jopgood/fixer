@@ -1,7 +1,6 @@
 use super::on_library;
 use crate::error::Result;
 use crate::index::Asset;
-use crate::library::FrameOverrides;
 use crate::state::AppState;
 use crate::vault::edit::Edit;
 use crate::vault::suggestion::Pick;
@@ -22,16 +21,4 @@ pub async fn review_suggestions(
 ) -> Result<Vec<Asset>> {
     let pick = Pick { kind: kind.map(Into::into), value };
     on_library(&state, move |library| library.review_suggestions(&ids, accept, &pick)).await
-}
-
-#[tauri::command]
-pub async fn update_frame(
-    state: State<'_, AppState>,
-    id: i64,
-    shot_date: String,
-    camera: String,
-    lens: String,
-) -> Result<()> {
-    let frame = FrameOverrides { shot_date, camera, lens };
-    on_library(&state, move |library| library.update_frame(id, frame)).await
 }

@@ -10,7 +10,7 @@ type ActivityState = {
   progress: Progress | null;
   /** A sync is reading photos that are new or changed. */
   readingPhotos: boolean;
-  /** Frames whose AI answer just came back. */
+  /** Photos whose AI answer just came back. */
   arrivingIds: ReadonlySet<number>;
 };
 

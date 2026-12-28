@@ -5,9 +5,8 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
-import { cn } from "@/lib/utils";
 
-export type Crumbs = { section: string; page: string; mono?: boolean };
+export type Crumbs = { section: string; page: string };
 
 /** Where you are. Doubles as the window's drag handle. */
 export function BrowserTopbar({ crumbs }: { crumbs: Crumbs }) {
@@ -18,9 +17,7 @@ export function BrowserTopbar({ crumbs }: { crumbs: Crumbs }) {
           <BreadcrumbItem className="shrink-0">{crumbs.section}</BreadcrumbItem>
           <BreadcrumbSeparator className="shrink-0" />
           <BreadcrumbItem className="min-w-0">
-            <BreadcrumbPage className={cn("truncate", crumbs.mono && "font-mono text-xs")}>
-              {crumbs.page}
-            </BreadcrumbPage>
+            <BreadcrumbPage className="truncate">{crumbs.page}</BreadcrumbPage>
           </BreadcrumbItem>
         </BreadcrumbList>
       </Breadcrumb>

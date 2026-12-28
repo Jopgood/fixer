@@ -1,6 +1,6 @@
 import { toast } from "sonner";
 
-import { useImportFolder, useMakeRoll, type ImportReport, type Progress } from "@/lib/api/library";
+import { useImportFolder, type ImportReport, type Progress } from "@/lib/api/library";
 import { pluralize } from "@/lib/format";
 import { isToastShowing, showProgressToast } from "@/lib/progress-toast";
 import { reported } from "@/lib/query-client";
@@ -29,20 +29,9 @@ function showProgress(progress: Progress) {
   });
 }
 
-/**
- * Pick a folder and copy it into the vault, with progress across the top and in a toast.
- * Film scans arrive as plain photos; the result offers to make the whole
- * import one roll, because Fixer never guesses rolls from folders.
- */
+/** Pick a folder and copy it into the vault, with progress across the top and in a toast. */
 export function useImportPhotos() {
   const importFolder = useImportFolder();
-  const makeRollFrom = useMakeRoll();
-
-  const makeRoll = (folder: string) =>
-    makeRollFrom
-      .mutateAsync(folder)
-      .then(() => toast.success("Made a roll. Fill in the film stock to finish it."))
-      .catch(reported);
 
   return async () => {
     const source = await pickFolder("Choose a folder of photos to import").catch(() => null);
@@ -53,14 +42,10 @@ export function useImportPhotos() {
         source,
         onProgress: showProgress,
       });
-      const folder = report.folder;
-      const into = folder ? ` into ${folder.split("/").pop()}` : "";
       const show = report.imported ? toast.success : report.failed.length ? toast.error : toast;
-      show(`Imported ${pluralize(report.imported, "photo")}${into}`, {
+      show(`Imported ${pluralize(report.imported, "photo")}`, {
         description: skipped(report),
-        duration: folder ? Infinity : undefined,
         closeButton: true,
-        action: folder ? { label: "Make a roll", onClick: () => void makeRoll(folder) } : undefined,
       });
     } catch {
       reported();

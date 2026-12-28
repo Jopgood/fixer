@@ -18,7 +18,7 @@ function Suggestions() {
       empty={{
         Icon: SparklesIcon,
         title: "Nothing waiting",
-        description: "Suggest tags for a roll from ⌘K.",
+        description: "Select photos and suggest tags from ⌘K.",
       }}
     />
   );

@@ -8,7 +8,7 @@ import { pluralize } from "@/lib/format";
 import { uiStore, useUi } from "@/stores/ui-store";
 
 /**
- * Nothing goes to Claude until the person has seen how many frames, to which
+ * Nothing goes to Claude until the person has seen how many photos, to which
  * model, and roughly what it costs, and said yes. If AI is off or has no key,
  * this says so and offers the settings instead.
  */
@@ -38,7 +38,7 @@ export function SuggestConfirmDialog() {
       return {
         confirm: false,
         title: "Already suggested",
-        text: "These frames already have suggestions.",
+        text: "These photos already have suggestions.",
         action: "Ask again",
         run: () => void ask(request.ids, true),
       };
@@ -46,8 +46,8 @@ export function SuggestConfirmDialog() {
     const dollars = estimate.dollars < 0.01 ? "0.01" : estimate.dollars.toFixed(2);
     return {
       confirm: true,
-      title: `Send ${pluralize(estimate.frames, "frame")} to ${estimate.model}?`,
-      text: `A 1024-pixel copy of each, without metadata, plus the roll's film stock and collection names. About $${dollars} on your API key. Suggestions wait for you to accept them.`,
+      title: `Send ${pluralize(estimate.frames, "photo")} to ${estimate.model}?`,
+      text: `A 1024-pixel copy of each, without metadata, plus its film stock and collection names. About $${dollars} on your API key. Suggestions wait for you to accept them.`,
       action: "Send",
       run: () => void send(request.ids, request.again),
     };

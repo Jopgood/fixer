@@ -4,7 +4,7 @@ import { queryOptions, useMutation, useQueryClient, useSuspenseQuery } from "@ta
 export type Stock = { maker: string; name: string; kind: string; iso: number };
 export type Gear = { maker: string; model: string; nickname: string };
 
-/** Film stocks, cameras and lenses offered when filling in a roll (`.fixer/kit.json`). */
+/** Film stocks, cameras and lenses offered when filling in a photo (`.fixer/kit.json`). */
 export type Kit = { stocks: Stock[]; cameras: Gear[]; lenses: Gear[] };
 
 export const kitQueryOptions = queryOptions({

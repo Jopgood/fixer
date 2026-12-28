@@ -2,9 +2,6 @@ import { useFormatForDisplay } from "@tanstack/react-hotkeys";
 import { Link } from "@tanstack/react-router";
 import { useSelector } from "@tanstack/react-store";
 import {
-  CameraIcon,
-  CircleDashedIcon,
-  DiscIcon,
   FolderIcon,
   HeartIcon,
   ImagesIcon,
@@ -19,7 +16,6 @@ import { SidebarSortableMenu } from "@/components/app/sidebar-sortable-menu";
 import { CollectionMenu } from "@/components/menu/collection-menu";
 import { CommandContextMenu } from "@/components/menu/command-context-menu";
 import { MenuCommands } from "@/components/menu/menu-commands";
-import { RollMenu } from "@/components/menu/roll-menu";
 import { Button } from "@/components/ui/button";
 import { ButtonTooltip } from "@/components/ui/button-tooltip";
 import { Kbd } from "@/components/ui/kbd";
@@ -45,7 +41,6 @@ import { vaultStore } from "@/stores/vault-store";
 const VIEW_LINKS = {
   all: { to: "/photos", Icon: ImagesIcon, iconClass: undefined },
   favourites: { to: "/favourites", Icon: HeartIcon, iconClass: undefined },
-  digital: { to: "/digital", Icon: CameraIcon, iconClass: undefined },
   suggestions: { to: "/suggestions", Icon: SparkleIcon, iconClass: "text-primary!" },
 } as const;
 
@@ -62,9 +57,9 @@ const resetOrder = ({ reordered, reset }: { reordered: boolean; reset: () => voi
 
 export function AppSidebar() {
   const vault = useSelector(vaultStore, (s) => s.vault);
-  const { views, rolls, collections } = useSidebarSections();
+  const { views, collections } = useSidebarSections();
   const counts = useLibraryCounts();
-  const { importFolder, newCollection } = useLibraryCommands();
+  const { newCollection } = useLibraryCommands();
   const formatForDisplay = useFormatForDisplay();
   const viewCounts = { ...counts, suggestions: counts.waiting };
 
@@ -109,34 +104,6 @@ export function AppSidebar() {
                   </SidebarNavItem>
                 );
               }}
-            </SidebarSortableMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
-
-        <SidebarGroup>
-          <CommandContextMenu content={<MenuCommands sections={[[importFolder], [resetOrder(rolls)]]} />}>
-            <SidebarGroupLabel className="h-7 font-normal text-muted-foreground">Rolls</SidebarGroupLabel>
-          </CommandContextMenu>
-          <SidebarGroupContent>
-            {rolls.items.length === 0 && (
-              <p className="px-2.5 text-[11px] text-muted-foreground">
-                Import film scans, then choose Make a roll.
-              </p>
-            )}
-            <SidebarSortableMenu items={rolls.items} onMove={rolls.move}>
-              {(roll, dragged) => (
-                <SidebarNavItem
-                  key={roll.id}
-                  count={roll.count}
-                  dragged={dragged}
-                  menu={<RollMenu roll={roll} />}
-                >
-                  <Link to="/rolls/$rollId" params={{ rollId: roll.id }}>
-                    {roll.stock ? <DiscIcon /> : <CircleDashedIcon aria-label="Draft: no film stock yet" />}
-                    <span className="font-mono text-xs">{roll.name}</span>
-                  </Link>
-                </SidebarNavItem>
-              )}
             </SidebarSortableMenu>
           </SidebarGroupContent>
         </SidebarGroup>

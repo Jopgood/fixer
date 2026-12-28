@@ -5,11 +5,13 @@ import { DatePicker } from "@/components/date-picker";
 import { FieldRow } from "@/components/field-row";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
+import { useFocusRequest } from "@/hooks/use-focus-request";
 import { isBefore, readDate, stepDate } from "@/lib/dates";
-import { INLINE_CONTROL } from "@/lib/field-styles";
+import { FALLBACK_TEXT, INLINE_CONTROL } from "@/lib/field-styles";
 import { focusWithoutCaret } from "@/lib/focus";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import type { FocusTarget } from "@/stores/ui-store";
 
 /**
  * A date to type or pick, as precise as the person knows it. Leaving the
@@ -21,11 +23,11 @@ export function DateField({
   value,
   onSave,
   hint,
-  placeholder = "Aug 2026",
+  placeholder = "e.g. Aug 2026",
+  fallback = "",
   allowTime = false,
-  inherited,
+  focusTarget,
   notBefore = "",
-  near = notBefore,
 }: {
   label: string;
   value: string;
@@ -33,13 +35,12 @@ export function DateField({
   onSave: (date: string) => Promise<unknown>;
   hint?: ReactNode;
   placeholder?: string;
+  /** The date that applies while this one is empty, shown in its place. */
+  fallback?: string;
   allowTime?: boolean;
-  /** The date that applies while this one is empty, as shown to the person. */
-  inherited?: string;
+  focusTarget?: FocusTarget;
   /** The start of the range this date ends. */
   notBefore?: string;
-  /** Where the picker opens and missing years come from while this date is empty. */
-  near?: string;
 }) {
   const [saved, setSaved] = useState(value);
   const [open, setOpen] = useState(false);
@@ -47,6 +48,7 @@ export function DateField({
   const [draft, setDraft] = useState<string | null>(null);
   const [refused, setRefused] = useState<{ text: string; error: string } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  useFocusRequest(focusTarget, inputRef);
   const contentRef = useRef<HTMLDivElement>(null);
   const latestValue = useRef(value);
   const leaving = useRef(false);
@@ -58,8 +60,10 @@ export function DateField({
     setRefused(null);
   }, [value]);
 
+  /** Where the picker opens and missing years come from. */
+  const near = saved || fallback || notBefore;
   const shown = refused?.text ?? formatDateTime(saved);
-  const reading = readDate(draft ?? shown, { allowTime, near: saved || near });
+  const reading = readDate(draft ?? shown, { allowTime, near });
 
   const close = () => {
     setOpen(false);
@@ -69,7 +73,7 @@ export function DateField({
   const finish = (text: string | null) => {
     close();
     if (text === null || text === shown) return;
-    const typed = readDate(text, { allowTime, near: saved || near });
+    const typed = readDate(text, { allowTime, near });
     if (typed.date === null) {
       setRefused({ text, error: typed.error });
       return;
@@ -131,8 +135,8 @@ export function DateField({
               autoComplete="off"
               spellCheck={false}
               value={draft ?? shown}
-              placeholder={inherited ?? placeholder}
-              className={cn(INLINE_CONTROL, "pr-7 text-ellipsis")}
+              placeholder={formatDateTime(fallback) || placeholder}
+              className={cn(INLINE_CONTROL, "pr-7 text-ellipsis", fallback && FALLBACK_TEXT)}
               onMouseDown={focusWithoutCaret}
               onFocus={(e) => {
                 setOpen(true);
@@ -189,9 +193,8 @@ export function DateField({
         >
           <DatePicker
             reading={reading}
-            near={saved || near}
+            near={near}
             allowTime={allowTime}
-            inherits={!!inherited}
             onPick={pick}
             onType={edit}
             onClear={() => {

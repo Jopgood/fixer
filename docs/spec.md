@@ -4,16 +4,16 @@ Exported from the living spec on 16 Dec 2026: https://claude.ai/artifact/W2vz5AN
 
 ## Overview
 
-Fixer is a Mac app for cataloguing film and digital photography: a local library that records what file names and dates cannot, such as roll, film stock, camera, when a frame was actually shot, trip, people and tags. It runs fully standalone, and syncing between devices is an option you switch on, not a requirement.
+Fixer is a Mac app for cataloguing film and digital photography: a local library that records what file names and dates cannot, such as film stock, camera, when a frame was actually shot, trip, people and tags. It runs fully standalone, and syncing between devices is an option you switch on, not a requirement.
 
 The problem it solves: scan files carry the lab’s scan date and a meaningless name (`00022673/…jpg`), so organising them takes a human pass. The app makes that pass fast, keeps the result in one place, and uses AI to suggest tags that a person confirms.
 
-Film and digital share one model: tagging and classification work the same, and only the source of the facts differs. For film, the roll supplies stock, camera and dates; for digital, EXIF supplies camera, lens and capture time, and a shoot (for example a theatre production’s marketing session) is a collection.
+Film and digital share one model and one set of fields. For digital, EXIF supplies camera, lens and capture time. A film scan’s EXIF describes the scanner, so the person sets its film stock, camera, lens and date, usually on the whole import at once. A film stock is what makes a photo film. A shoot (for example a theatre production’s marketing session) or a roll is a collection.
 
 **Goals**
 
-- Treat the roll as the main unit: set stock, camera and dates once, apply to every frame
-- Tag a roll of 36 frames in a few minutes using the keyboard
+- Set stock, camera, lens and dates once and apply them to many photos
+- Tag an import of 36 frames in a few minutes using the keyboard
 - Find any frame by structured filters or a plain-language search
 - Keep the catalogue usable without the app: metadata also written to standard XMP sidecars
 
@@ -35,13 +35,12 @@ Film and digital share one model: tagging and classification work the same, and 
 
 ## Data model
 
-Each photo’s sidecar holds its metadata, indexed in a local SQLite database that can always be rebuilt from the vault, and the model is built around rolls of frames. Digital photos are frames with no roll, their camera, lens and shot date read from EXIF.
+Each photo’s sidecar holds its metadata, indexed in a local SQLite database that can always be rebuilt from the vault. Every photo has the same fields, and only the filled ones show.
 
 | Entity | Key fields | Notes |
 | --- | --- | --- |
 | Asset | id, content hash, path, original filename, display name, format, width, height, raw EXIF | One original file. Hash (BLAKE3) re-links moved files |
-| Roll | film stock, camera, lens, rated ISO, push/pull, shot from/to, lab, developed, scanned, notes | Set once, inherited by every frame |
-| Frame | asset, roll, frame number, shot date, date source | Shot date can be exact, estimated from the roll, or unknown |
+| Photo details | film stock, camera, lens, shot date, date source | From EXIF unless a person set them; a photo with a film stock ignores EXIF for all of them |
 | Film stock | maker, name, format (35mm, 120), type (colour negative, B&W, slide), box ISO | Seeded with common stocks, user-editable |
 | Camera / lens | maker, model, nickname | Your own kit list |
 | Collection | name, kind (shoot, trip, event, project), date range | A frame can sit in several |
@@ -104,7 +103,7 @@ Fixer is a per-photographer tool, and all catalogue logic stays local; sharing i
 
 ## Screens and workflows
 
-The core loop is import a roll, describe the roll once, then go through its frames with the keyboard.
+The core loop is import a folder, describe it once, then go through its photos with the keyboard.
 
 **Inbox**
 
@@ -114,7 +113,7 @@ The core loop is import a roll, describe the roll once, then go through its fram
 **Import**
 
 - Point at a folder; the app hashes, reads EXIF and makes thumbnails in the background
-- No roll detection: after an import the user can choose Make a roll, which makes the whole import one draft roll named after its folder, subfolders included. To make several rolls, import one folder at a time. Fixer never reads a lab's folder names or info files
+- Fixer never reads a lab's folder names or info files. Film stock, camera, lens and dates are set on the photos after the import, many at a time
 - Already-imported files are recognised by hash and skipped
 
 **Splitting a batch into shoots (on hold: not decided yet)**
@@ -124,22 +123,17 @@ The core loop is import a roll, describe the roll once, then go through its fram
 - Proposed shoots show as a timeline the person can merge, split or rename before tagging
 - Phone photos with no reliable EXIF fall back to file dates, marked as estimated
 
-**Roll view**
-
-- Contact sheet of the roll, with a side panel for stock, camera, lens, dates, lab, collection and notes
-- Fields set here apply to every frame; individual frames can override
-
 **Culling and favourites (culling on hold; favourites stay in)**
 
 - Favourite (heart, F) works everywhere, for any photo, outside any workflow
 - Pick and reject (P / X) live in a separate cull flow: a fast full-screen pass, one key per photo, rejects hidden but never deleted
-- Each batch has a first-step mode: describe and tag (default for film rolls, where most frames are kept) or cull first (default for digital shoots)
+- Each batch has a first-step mode: describe and tag (default for film, where most frames are kept) or cull first (default for digital shoots)
 - Bursts of near-identical photos are grouped so the person chooses the best of each group
 - Shortcut presets let each person choose which keys they use (favourites only, picks and rejects, stars, or a mix)
 
 **Present**
 
-- A full-screen, chrome-free show of any collection, shoot, roll or selection, for showing family and friends
+- A full-screen, chrome-free show of any collection, shoot or selection, for showing family and friends
 - Black background, one photo at a time with a slow fade, an optional caption (display name, place, date, film stock) that fades in, and a quiet position indicator
 - Controls appear on mouse move: pause, grid view, AirPlay to an Apple TV, close
 - Respects favourites and rejects: by default shows favourites or picks, never rejects
@@ -148,14 +142,14 @@ The core loop is import a roll, describe the roll once, then go through its fram
 **Grid and loupe**
 
 - Virtualised grid for thousands of thumbnails, with a filter bar
-- Filter bar: quick filters that suit the view (Favourites, Untagged, Film, Digital…), then a filter menu (⇧F) for tag, place, collection, rating, shot date, film stock, camera, lens and roll. Each filter is a chip reading “is”, “is any of” or “is not”, and only values that would narrow the view are offered. Search takes the bar's place on Cmd+F
+- Filter bar: quick filters that suit the view (Favourites, Untagged, Film…), then a filter menu (⇧F) for tag, place, collection, rating, shot date, film stock, camera and lens. Each filter is a chip reading “is”, “is any of” or “is not”, and only values that would narrow the view are offered. Search takes the bar's place on Cmd+F
 - The detail panel on the right can be hidden (Cmd+I, or the button beside the filter button) to give the photos its room. Fixer remembers the choice, and asking to rename or tag a photo brings the panel back
 - Loupe for one frame at a time, with shortcuts: arrows to move, 0–5 to rate, P/X to pick or reject, T to tag, C to add to a collection
 - Multi-select to apply tags or collections to many frames at once
 
 **Suggestions queue**
 
-- AI suggestions for a roll in one list, grouped by tag, with accept all, reject all or per frame
+- AI suggestions for a batch in one list, grouped by tag, with accept all, reject all or per frame
 
 **Search**
 
@@ -179,7 +173,7 @@ The look borrows from WeTransfer, Dropbox, Linear and Inspect: photos are the on
 **Principles**
 
 1. **Photos are the colour.** Neutral warm-grey interface, near-black ink, one accent used only for primary actions and selection. Fixer’s own accent rather than a borrowed one; Moss (#A3B86C), a muted olive green chosen to feel filmic and avoid the orange most AI tools use.
-2. **Two typefaces.** A Swiss grotesk for the interface and a monospace in small uppercase for technical metadata: roll numbers, film stock, EXIF, file names. Font licences to check before release.
+2. **Two typefaces.** A Swiss grotesk for the interface and a monospace in small uppercase for technical metadata: film stock, EXIF, file names. Font licences to check before release.
 3. **Space outside, density inside.** Generous margins around the grid, a tight grid of photos within it.
 4. **Keyboard-first.** Every action has a shortcut and is reachable from the command menu.
 5. **Motion with a job.** Thumbnails fade in as an import runs; AI suggestions arrive with an Inspect-style selection box and typing effect; quick, subtle transitions that honour macOS Reduce Motion.
@@ -191,7 +185,7 @@ AI is off by default and opt-in per library; search and grouping run locally, an
 
 | Feature | Runs | How |
 | --- | --- | --- |
-| Tag and caption suggestions | Cloud (Claude API) | Send a small preview per frame plus the frame’s context (roll stock, collection names, its tags and place); get back tags, a one-line caption and a guessed place. Batched per roll |
+| Tag and caption suggestions | Cloud (Claude API) | Send a small preview per frame plus the frame’s context (film stock, collection names, its tags and place); get back tags, a one-line caption and a guessed place |
 | Trip and scene grouping | Local | Cluster frames by image embedding and shot date to propose collections |
 | Plain-language search | Local | CLIP-style image and text embeddings via ONNX Runtime, stored in sqlite-vec |
 | Similar frames and duplicates | Local | Nearest neighbours on embeddings; catches re-scans of the same negative |
@@ -201,15 +195,15 @@ AI is off by default and opt-in per library; search and grouping run locally, an
 
 - Suggestions land in the queue with their source and confidence; nothing is written as fact until accepted
 - The app shows how many frames a run started in Fixer will send before it starts
-- Film stock, camera and dates come from you and the roll, not from AI guesses
+- Film stock, camera and dates come from you and the file, not from AI guesses
 
 **MCP server (planned, after digital and iPhone imports are checked)**
 
 - Lets a person use Claude, or another AI app that supports MCP, with their vault on their own plan. Fixer never handles that app's sign-in. It sits alongside the API key and Bedrock options
 - Four tools to start: find photos, look at a photo, list existing tags, suggest tags. Suggestions land in the queue; nothing can be applied, renamed, moved or deleted
-- Off by default, with a clear switch, because previews, dates, rolls and tags go to whichever AI app is connected. File names and paths are never sent
+- Off by default, with a clear switch, because previews, dates, collections and tags go to whichever AI app is connected. File names and paths are never sent
 - The AI app chooses photos as it goes, so Fixer shows a running count of photos sent and stops at a limit per session
-- Small images first: a photo is sent at 512px, and the 1024px copy only when the AI app asks for a closer look. Dates, rolls and tags narrow the list before any photo is sent
+- Small images first: a photo is sent at 512px, and the 1024px copy only when the AI app asks for a closer look. Dates, collections and tags narrow the list before any photo is sent
 - Starts with a trial on about 20 photos in a test vault, comparing tag quality and usage at 512px and 1024px
 - Later: send one photo from a burst and suggest the same tags for the rest, once similar frames exists
 
@@ -232,9 +226,9 @@ Everything above the dashed boxes works offline on one machine. Every edit is wr
 The first usable version is milestones 1–3: a standalone catalogue you can tag your existing scans with. AI and sync come after, on top of a change log that exists from day one.
 
 1. **Skeleton.** Tauri app, create or open a library, import a folder, hashing, thumbnails, virtualised grid. Create a vault; every edit written to the photo’s sidecar.
-2. **Rolls and film metadata.** Rolls made by the user from imported folders, roll panel, film stock / camera / lens lists, inheritance to frames, shot-date handling.
+2. **Photo metadata.** One set of fields for film and digital, film stock / camera / lens lists, editing many photos at once, shot-date handling.
 3. **Tagging workflow.** Starts with a design pass: restyle the existing screens to match the mockups. Then loupe with shortcuts, ratings, tags, collections, filter bar, XMP sidecar export.
-4. **AI suggestions.** Claude vision tagging per roll and the suggestions queue.
+4. **AI suggestions.** Claude vision tagging per batch and the suggestions queue.
 5. **Local search.** Embeddings, plain-language search, similar frames and duplicate detection.
 6. **Sync.** Watch the vault for changes made by iCloud Drive or Finder, reindex, handle conflict copies; test a vault shared by two Macs.
 7. **Later.** Share links with proofing, iPhone companion for browsing and quick tagging, duplicate finder and clean-up, shared libraries, faces, map view, an MCP server (see AI assistance), a Fixer sync service in the style of Obsidian Sync.
@@ -243,7 +237,7 @@ The first usable version is milestones 1–3: a standalone catalogue you can tag
 
 | Question | Decision |
 | --- | --- |
-| Film or digital | Both, in one library; film adds rolls, digital uses EXIF and shoots |
+| Film or digital | Both, in one library; one set of fields, with film stock as an optional extra |
 | Library mode | A vault, Obsidian style: imports are copied into a folder the user chooses (local, external drive or iCloud Drive) |
 | Platforms | Mac only to start |
 | iPhone companion | Planned; opens the same vault through iCloud Drive |

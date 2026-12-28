@@ -11,15 +11,13 @@ export function useCurrentView(): View | null {
   const kind = useMatches({
     select: (matches) => matches.findLast((match) => match.staticData.view)?.staticData.view,
   });
-  const { rollId, collectionId } = useParams({ strict: false });
+  const { collectionId } = useParams({ strict: false });
   const { group } = useSearch({ strict: false });
 
   return useMemo((): View | null => {
     switch (kind) {
       case undefined:
         return null;
-      case "roll":
-        return rollId ? { kind, rollId } : null;
       case "collection":
         return collectionId ? { kind, collectionId } : null;
       case "suggestions":
@@ -27,5 +25,5 @@ export function useCurrentView(): View | null {
       default:
         return { kind };
     }
-  }, [kind, rollId, collectionId, group]);
+  }, [kind, collectionId, group]);
 }

@@ -9,9 +9,7 @@ mod smart;
 mod suggest;
 mod sync;
 
-pub use edits::FrameOverrides;
 pub use import::ImportReport;
-pub use rolls::RollWithCount;
 pub use suggest::{SuggestEstimate, SuggestReport, suggest};
 pub use sync::SyncReport;
 
@@ -21,7 +19,6 @@ use crate::index::{Asset, Cache, Index, IndexRow};
 use crate::media;
 use crate::vault::collection::{self, Collection};
 use crate::vault::kit::{self, Kit};
-use crate::vault::roll::{self, Roll};
 use crate::vault::sidebar::{self, SidebarOrder};
 use crate::vault::sidecar::{self, Sidecar};
 use crate::vault::{self, Vault, relative_path};
@@ -137,31 +134,25 @@ impl Library {
         Ok(sidecar)
     }
 
-    /// Bring one photo's index row up to date with its sidecar, file and roll.
+    /// Bring one photo's index row up to date with its sidecar and file.
     fn reindex(&self, photo: &Path) -> Result<()> {
         // Stamped before reading, so a change made during the read is caught next time.
-        let files = self.files_stamp(photo);
+        let stamp = self.stamp(photo);
         let path = relative_path(&self.vault.path, photo);
         let sidecar = sidecar::read_or_new(photo)?;
         self.cache.ensure_thumb(photo, &sidecar.hash);
-        let stamp = format!("{files} {}", roll::stamp(&self.vault.path, &sidecar.roll_id));
-        let roll = roll::load(&self.vault.path, &sidecar.roll_id)?;
         // Reading a file iCloud has offloaded downloads all of it, so an unchanged photo's
         // details come from the index.
         let info = match self.index.indexed(&path)? {
-            Some((old, info)) if old.split(' ').next() == files.split(' ').next() => info,
+            Some((old, info)) if old.split(' ').next() == stamp.split(' ').next() => info,
             _ => media::read(photo).unwrap_or_default(),
         };
-        self.index.upsert(&IndexRow::new(path, sidecar, info, roll.as_ref(), stamp))
+        self.index.upsert(&IndexRow::new(path, sidecar, info, stamp))
     }
 
-    /// What a photo's index row is read from: the photo, its sidecar and its roll. When the
-    /// stamp differs from the one in the index, the row is out of date.
-    fn stamp(&self, photo: &Path, roll_id: &str) -> String {
-        format!("{} {}", self.files_stamp(photo), roll::stamp(&self.vault.path, roll_id))
-    }
-
-    fn files_stamp(&self, photo: &Path) -> String {
+    /// What a photo's index row is read from: the photo and its sidecar. When the stamp
+    /// differs from the one in the index, the row is out of date.
+    fn stamp(&self, photo: &Path) -> String {
         format!("{} {}", vault::stamp(photo), vault::stamp(&sidecar::path_for(photo)))
     }
 
@@ -171,11 +162,6 @@ impl Library {
 
     fn lock_edits(&self) -> MutexGuard<'_, ()> {
         self.editing.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    fn save_roll(&self, roll: &Roll) -> Result<()> {
-        let _editing = self.lock_edits();
-        roll::save(&self.vault.path, roll)
     }
 }
 

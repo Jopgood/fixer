@@ -1,24 +1,15 @@
-//! Changes a person makes to photos: edits from the grid, suggestion reviews, and a
-//! frame's own date, camera and lens.
+//! Changes a person makes to photos: edits, and suggestion reviews.
 
 use super::Library;
-use crate::dates;
 use crate::error::Result;
 use crate::index::Asset;
 use crate::vault::edit::Edit;
 use crate::vault::suggestion::Pick;
 
-/// What a frame on a roll sets for itself. Empty clears one back to the roll's value.
-#[derive(Debug, Default, Clone)]
-pub struct FrameOverrides {
-    pub shot_date: String,
-    pub camera: String,
-    pub lens: String,
-}
-
 impl Library {
     /// Returns the photos as the index now has them, so the page shows what was written.
     pub fn edit_assets(&self, ids: &[i64], edit: &Edit) -> Result<Vec<Asset>> {
+        edit.check()?;
         for &id in ids {
             self.update_sidecar(&self.photo(id)?, |sidecar| sidecar.apply(edit))?;
         }
@@ -37,16 +28,6 @@ impl Library {
             })?;
         }
         self.index.get(ids, &self.cache)
-    }
-
-    pub fn update_frame(&self, id: i64, frame: FrameOverrides) -> Result<()> {
-        dates::check_with_time(&frame.shot_date)?;
-        self.update_sidecar(&self.photo(id)?, |sidecar| {
-            sidecar.shot_date = frame.shot_date;
-            sidecar.camera = frame.camera.trim().into();
-            sidecar.lens = frame.lens.trim().into();
-        })?;
-        Ok(())
     }
 }
 
@@ -108,24 +89,38 @@ mod tests {
         );
     }
 
+    /// ImageIO reads the EXIF, so this only runs on a Mac.
+    #[cfg(target_os = "macos")]
     #[test]
-    fn frame_overrides_are_checked_and_trimmed() {
+    fn film_details_are_set_on_many_photos_and_cleared() {
+        use crate::dates::DateSource;
+
         let (tmp, library) = new_library();
         library.import(&copy_fixture("scans", &tmp.path().join("scans")), |_, _| {}).unwrap();
-        let id = library.assets().unwrap()[0].id;
-        let set = |shot_date: &str| FrameOverrides {
-            shot_date: shot_date.into(),
-            camera: " FM2 ".into(),
-            lens: "".into(),
-        };
+        let ids: Vec<i64> = library.assets().unwrap().iter().map(|a| a.id).collect();
+        let edit = |edit: Edit| library.edit_assets(&ids, &edit).unwrap().remove(0);
 
-        assert!(library.update_frame(id, set("14 August")).is_err());
-        library.update_frame(id, set("2026-08-14T10:30")).unwrap();
-        let asset = library.assets().unwrap().into_iter().find(|a| a.id == id).unwrap();
+        let file = edit(Edit::Rating(1));
+        assert_eq!(file.date_source, DateSource::Exif);
+        assert!(file.camera.is_some() && file.captured_at.is_some());
+        let scan = edit(Edit::Stock(" Kodak Portra 400 ".into()));
+        assert_eq!(scan.stock.as_deref(), Some("Kodak Portra 400"));
+        assert_eq!((scan.camera, scan.captured_at), (None, None), "the file's facts are the scanner's");
         assert_eq!(
-            (asset.set_shot_date.as_deref(), asset.set_camera.as_deref()),
-            (Some("2026-08-14T10:30"), Some("FM2"))
+            (scan.shot_date, scan.date_source),
+            (None, DateSource::Unknown),
+            "a scan's date isn't its shot date"
         );
-        assert_eq!(asset.set_lens, None);
+
+        assert!(library.edit_assets(&ids, &Edit::ShotDate("14 August".into())).is_err());
+        let dated = edit(Edit::ShotDate("2026-08-14T10:30".into()));
+        assert_eq!(
+            (dated.shot_date.as_deref(), dated.date_source),
+            (Some("2026-08-14T10:30"), DateSource::Set)
+        );
+        assert_eq!(edit(Edit::Camera(" FM2 ".into())).set_camera.as_deref(), Some("FM2"));
+        assert_eq!(edit(Edit::Camera("".into())).set_camera, None);
+        edit(Edit::ShotDate("".into()));
+        assert_eq!(edit(Edit::Stock("".into())).shot_date, file.captured_at, "back to the file's");
     }
 }

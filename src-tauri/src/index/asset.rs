@@ -2,13 +2,12 @@
 
 use crate::dates::{self, DateSource};
 use crate::media::Info;
-use crate::vault::roll::Roll;
 use crate::vault::sidecar::Sidecar;
 use crate::vault::suggestion::Suggestion;
 use serde::Serialize;
 
 /// What goes into the index for one photo: its sidecar, what its file says, and the
-/// shot date worked out from those and its roll.
+/// shot date worked out from those.
 pub struct IndexRow {
     /// Relative to the vault.
     pub path: String,
@@ -20,8 +19,8 @@ pub struct IndexRow {
 }
 
 impl IndexRow {
-    pub fn new(path: String, sidecar: Sidecar, info: Info, roll: Option<&Roll>, stamp: String) -> IndexRow {
-        let (shot_date, date_source) = dates::shot_date(&sidecar, roll, info.captured_at.as_deref());
+    pub fn new(path: String, sidecar: Sidecar, info: Info, stamp: String) -> IndexRow {
+        let (shot_date, date_source) = dates::shot_date(&sidecar, info.captured_at.as_deref());
         IndexRow { path, sidecar, info, shot_date, date_source, stamp }
     }
 }
@@ -42,12 +41,11 @@ pub struct Asset {
     pub lens: Option<String>,
     pub width: Option<i64>,
     pub height: Option<i64>,
-    pub roll_id: Option<String>,
-    pub frame_no: Option<i64>,
+    pub stock: Option<String>,
     /// The effective shot date, and where it came from.
     pub shot_date: Option<String>,
     pub date_source: DateSource,
-    /// What this frame overrides; `None` means it inherits.
+    /// What a person set; `None` means what the file says.
     pub set_shot_date: Option<String>,
     pub set_camera: Option<String>,
     pub set_lens: Option<String>,
@@ -78,8 +76,7 @@ mod tests {
             lens: None,
             width: None,
             height: None,
-            roll_id: None,
-            frame_no: None,
+            stock: None,
             shot_date: None,
             date_source: DateSource::Exif,
             set_shot_date: None,
@@ -106,8 +103,7 @@ mod tests {
             "lens",
             "width",
             "height",
-            "rollId",
-            "frameNo",
+            "stock",
             "shotDate",
             "dateSource",
             "setShotDate",

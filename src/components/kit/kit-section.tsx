@@ -51,7 +51,7 @@ export function KitSection({
                 </TableCell>
               ))}
               <TableCell className="p-0.5 px-1">
-                {/* Rolls that named it keep their text. */}
+                {/* Photos that name it keep their text. */}
                 <ButtonTooltip label="Remove">
                   <Button
                     variant="ghost"

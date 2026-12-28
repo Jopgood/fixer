@@ -1,13 +1,11 @@
 import { useLibraryCounts } from "@/hooks/use-library-counts";
 import { useCollections } from "@/lib/api/collections";
-import { useRolls } from "@/lib/api/rolls";
 import { useChangeSidebarOrder, useSavedSidebarOrder } from "@/lib/api/sidebar";
 import { arrange, moveItem, type SidebarSection } from "@/lib/sidebar-order";
 
 const VIEWS = [
   { id: "all", name: "All photos" },
   { id: "favourites", name: "Favourites" },
-  { id: "digital", name: "Digital" },
   { id: "suggestions", name: "Suggestions" },
 ] as const;
 
@@ -15,7 +13,6 @@ const VIEWS = [
 export function useSidebarSections() {
   const saved = useSavedSidebarOrder();
   const change = useChangeSidebarOrder();
-  const rolls = useRolls();
   const collections = useCollections();
   const { waiting } = useLibraryCounts();
 
@@ -46,7 +43,6 @@ export function useSidebarSections() {
 
   return {
     views: section("views", [...VIEWS], (view) => view.id !== "suggestions" || waiting > 0),
-    rolls: section("rolls", rolls),
     collections: section("collections", collections),
   };
 }

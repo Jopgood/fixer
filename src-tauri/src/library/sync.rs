@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 
 #[derive(Serialize, Clone, Debug, Default, PartialEq)]
 pub struct SyncReport {
-    /// Photos read again or dropped, and roll or collection copies settled.
+    /// Photos read again or dropped, taken off a roll, and collection copies settled.
     pub changed: usize,
     /// Photos whose sidecar had a conflict copy merged in.
     pub merged: usize,
@@ -20,8 +20,9 @@ pub struct SyncReport {
 
 impl Library {
     /// Merge conflict copies, read again each photo whose file or sidecar changed since it
-    /// was indexed, and drop rows whose photo is gone. `progress(done, total)` counts the
-    /// photos read, from 0: the first can take a while when iCloud has to download it.
+    /// was indexed, drop rows whose photo is gone, and convert the rolls of an older vault.
+    /// `progress(done, total)` counts the photos read, from 0: the first can take a while
+    /// when iCloud has to download it.
     pub fn sync(&self, progress: impl Fn(usize, usize)) -> Result<SyncReport> {
         let _busy = self.lock();
         let root = &self.vault.path;
@@ -35,7 +36,7 @@ impl Library {
         let mut stale = Vec::new();
         for photo in files.iter().filter(|file| media::kind(file) == Kind::Photo) {
             let indexed = gone.remove(&relative_path(root, photo));
-            if indexed.is_none_or(|(stamp, roll_id)| stamp != self.stamp(photo, &roll_id)) {
+            if indexed.is_none_or(|stamp| stamp != self.stamp(photo)) {
                 stale.push(photo);
             }
         }
@@ -52,7 +53,8 @@ impl Library {
             progress(done + 1, stale.len());
         }
         let merged = self.merge_sidecar_copies(&files)?;
-        Ok(SyncReport { changed: stale.len() + gone.len() + settled, merged })
+        let converted = self.convert_rolls()?;
+        Ok(SyncReport { changed: stale.len() + gone.len() + settled + converted, merged })
     }
 
     /// Read every photo again. Returns how many there are.
@@ -200,7 +202,7 @@ impl Library {
                     .indexed(&relative_path(&self.vault.path, &photo))
                     .ok()
                     .flatten()
-                    .is_some_and(|(stamp, _)| stamp.starts_with(&format!("{} ", self.files_stamp(&photo))))
+                    .is_some_and(|(stamp, _)| stamp == self.stamp(&photo))
         })
     }
 }

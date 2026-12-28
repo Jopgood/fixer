@@ -3,15 +3,15 @@ import { describe, expect, it } from "vitest";
 import { applyQuickFilter, QUICK_FILTER_IDS, usefulQuickFilters } from "@/lib/quick-filters";
 import { makeAsset, makeSuggestion } from "@/test/fixtures";
 
-const film = makeAsset({ id: 1, rollId: "r1", tags: ["dusk"], rating: 4 });
+const film = makeAsset({ id: 1, stock: "Kodak Portra 400", tags: ["dusk"], rating: 4 });
 const favourite = makeAsset({
   id: 2,
-  rollId: "r1",
+  stock: "Kodak Portra 400",
   favorite: true,
   suggestions: [makeSuggestion("tag", "x")],
 });
-const digital = makeAsset({ id: 3, tags: ["Places|Boston"] });
-const all = [film, favourite, digital];
+const place = makeAsset({ id: 3, tags: ["Places|Boston"] });
+const all = [film, favourite, place];
 const ids = (assets: { id: number }[]) => assets.map((asset) => asset.id);
 
 describe("applyQuickFilter", () => {
@@ -23,9 +23,8 @@ describe("applyQuickFilter", () => {
     expect(ids(applyQuickFilter(all, "untagged"))).toEqual([2, 3]);
   });
 
-  it("splits film and digital", () => {
+  it("counts a photo with a film stock as film", () => {
     expect(ids(applyQuickFilter(all, "film"))).toEqual([1, 2]);
-    expect(ids(applyQuickFilter(all, "digital"))).toEqual([3]);
   });
 });
 
@@ -35,7 +34,6 @@ describe("usefulQuickFilters", () => {
       "favourites",
       "untagged",
       "film",
-      "digital",
       "top-rated",
       "tags",
     ]);

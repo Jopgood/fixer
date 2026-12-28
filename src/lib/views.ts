@@ -1,9 +1,8 @@
 import type { Asset, Suggestion } from "@/lib/api/assets";
 
 export type View =
-  | { kind: "all" | "favourites" | "digital" }
+  | { kind: "all" | "favourites" }
   | { kind: "suggestions"; group: string | null }
-  | { kind: "roll"; rollId: string }
   | { kind: "collection"; collectionId: string };
 
 declare module "@tanstack/react-router" {
@@ -18,7 +17,8 @@ function suggestionKey(s: { kind: string; value: string }) {
   return `${s.kind}:${s.value}`;
 }
 
-const byFrame = (a: Asset, b: Asset) => (a.frameNo ?? 0) - (b.frameNo ?? 0);
+/** An import is one folder. */
+const folderOf = (asset: Asset) => asset.path.slice(0, asset.path.lastIndexOf("/"));
 
 /** The photos a view shows, in order, before any filters. */
 export function selectViewAssets(assets: Asset[], view: View): Asset[] {
@@ -27,10 +27,6 @@ export function selectViewAssets(assets: Asset[], view: View): Asset[] {
       return assets;
     case "favourites":
       return assets.filter((asset) => asset.favorite);
-    case "digital":
-      return assets.filter((asset) => !asset.rollId);
-    case "roll":
-      return assets.filter((asset) => asset.rollId === view.rollId).sort(byFrame);
     case "collection":
       return assets.filter((asset) => asset.collections.includes(view.collectionId));
     case "suggestions":
@@ -40,7 +36,7 @@ export function selectViewAssets(assets: Asset[], view: View): Asset[] {
             asset.suggestions.length > 0 &&
             (!view.group || asset.suggestions.some((s) => suggestionKey(s) === view.group)),
         )
-        .sort((a, b) => (a.rollId ?? "").localeCompare(b.rollId ?? "") || byFrame(a, b));
+        .sort((a, b) => folderOf(a).localeCompare(folderOf(b)));
   }
 }
 
@@ -52,8 +48,8 @@ export type SuggestionGroup = {
 };
 
 /**
- * The Suggestions queue: each suggested tag or place with the frames waiting
- * on it, biggest first. Captions are per frame, so they don't group.
+ * The Suggestions queue: each suggested tag or place with the photos waiting
+ * on it, biggest first. Captions are per photo, so they don't group.
  */
 export function suggestionGroups(assets: Asset[]): SuggestionGroup[] {
   const groups = new Map<string, SuggestionGroup>();

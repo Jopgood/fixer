@@ -29,7 +29,7 @@ export function useKeyCommands() {
 
   const photo = {
     favourite: {
-      label: actions.allFavourite ? "Remove from favourites" : "Add to favourites",
+      label: actions.allFavourite ? "Remove from favourites" : "Favourite",
       shortcut: SHORTCUTS.favourite,
       run: actions.toggleFavourite,
       enabled: selected,

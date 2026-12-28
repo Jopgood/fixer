@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { invalidateRolls, type Roll } from "@/lib/api/rolls";
+import { assetsQueryOptions } from "@/lib/api/assets";
 import { reloadVault } from "@/lib/api/vault";
 import { withEvents } from "@/lib/tauri";
 
@@ -10,7 +10,7 @@ export type Progress = { done: number; total: number };
 /** The key long-running library work shares, so the app can tell when any of it is running. */
 const LIBRARY_WORK = ["library"];
 
-/** An import, rebuild or roll-making is running: other library work waits. */
+/** An import or rebuild is running: other library work waits. */
 export function useLibraryBusy(): boolean {
   return useIsMutating({ mutationKey: LIBRARY_WORK }) > 0;
 }
@@ -23,8 +23,6 @@ export function useIsImporting(): boolean {
 
 /** What an import did (mirrors `ImportReport` in Rust). */
 export type ImportReport = {
-  /** The folder it copied into, offered as a roll afterwards. */
-  folder: string | null;
   imported: number;
   duplicates: number;
   videos: number;
@@ -39,7 +37,7 @@ export function useImportFolder() {
     mutationKey: IMPORT,
     mutationFn: ({ source, onProgress }: { source: string; onProgress: (p: Progress) => void }) =>
       withEvents("import-progress", onProgress, () => invoke<ImportReport>("import_folder", { source })),
-    onSuccess: () => invalidateRolls(queryClient),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: assetsQueryOptions.queryKey }),
   });
 }
 
@@ -69,14 +67,4 @@ export function useSyncVault() {
 
 export function useIsSyncing(): boolean {
   return useIsMutating({ mutationKey: SYNC }) > 0;
-}
-
-export function useMakeRoll() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationKey: [...LIBRARY_WORK, "make-roll"],
-    mutationFn: (folder: string) => invoke<Roll>("make_roll", { folder }),
-    onSuccess: () => invalidateRolls(queryClient),
-  });
 }

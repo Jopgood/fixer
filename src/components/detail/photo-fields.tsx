@@ -2,7 +2,6 @@ import { AutosaveField } from "@/components/autosave-field";
 import { FieldRow } from "@/components/field-row";
 import { PhotoCollectionMenu } from "@/components/menu/photo-collection-menu";
 import { RemovableBadge } from "@/components/removable-badge";
-import { SuggestionsCard } from "@/components/detail/suggestions-card";
 import { TagEditor } from "@/components/detail/tag-editor";
 import { Rating } from "@/components/ui/rating";
 import { useSelectionActions } from "@/hooks/use-selection-actions";
@@ -11,11 +10,15 @@ import { useCollections } from "@/lib/api/collections";
 import { isPlace, placeOf } from "@/lib/tags";
 
 /**
- * Name, caption, place, stars, tags and collections: the same for film and digital.
- * Edits go to the whole selection. With several photos (`many`), `asset`
- * holds only what they share, and the per-photo fields are left out.
+ * Stars, tags, place and collections. Edits go to the whole selection; with
+ * several photos, pass only what they share.
  */
-export function PhotoFields({ asset, many = false }: { asset: Asset; many?: boolean }) {
+export function PhotoFields({
+  rating,
+  tags,
+  collections: inCollections,
+  showPlace = true,
+}: Pick<Asset, "rating" | "tags" | "collections"> & { showPlace?: boolean }) {
   const { edit } = useSelectionActions();
   const collections = useCollections();
   const collectionName = (id: string) => collections.find((c) => c.id === id)?.name ?? "Unknown";
@@ -23,51 +26,34 @@ export function PhotoFields({ asset, many = false }: { asset: Asset; many?: bool
 
   return (
     <>
-      {!many && (
-        <>
-          <SuggestionsCard asset={asset} />
-          <AutosaveField
-            label="Name"
-            grow
-            value={asset.title ?? ""}
-            placeholder={asset.originalFilename}
-            focusTarget="title"
-            onSave={(value) => edit({ kind: "title", value })}
-          />
-          <AutosaveField
-            label="Caption"
-            value={asset.caption ?? ""}
-            placeholder="What's in the frame"
-            multiline
-            onSave={(value) => edit({ kind: "caption", value })}
-          />
-        </>
-      )}
-      <AutosaveField
-        label="Place"
-        grow
-        value={placeOf(asset.tags)}
-        placeholder="Where it was taken"
-        onSave={(value) => edit({ kind: "place", value })}
-      />
       <FieldRow label="Rating">
         <Rating
           aria-label="Rating"
-          value={asset.rating}
+          value={rating}
           onValueChange={(value) => edit({ kind: "rating", value })}
         />
       </FieldRow>
       <FieldRow label="Tags">
         <TagEditor
-          tags={asset.tags.filter((tag) => !isPlace(tag))}
+          tags={tags.filter((tag) => !isPlace(tag))}
           onAdd={(tag) => edit({ kind: "addTags", value: [tag] })}
           onRemove={(tag) => edit({ kind: "removeTags", value: [tag] })}
         />
       </FieldRow>
-      {asset.collections.length > 0 && (
+      {showPlace && (
+        <AutosaveField
+          label="Place"
+          grow
+          value={placeOf(tags)}
+          placeholder="Where it was taken"
+          focusTarget="place"
+          onSave={(value) => edit({ kind: "place", value })}
+        />
+      )}
+      {inCollections.length > 0 && (
         <FieldRow label="Collections">
           <div className="flex flex-wrap gap-1.5">
-            {asset.collections.map((id) => (
+            {inCollections.map((id) => (
               <RemovableBadge
                 key={id}
                 removeLabel="Remove from collection"

@@ -35,7 +35,7 @@ function SettingsPage() {
 
       <h1 className="mt-6 text-xl font-bold">AI suggestions</h1>
       <Note>
-        Claude can suggest tags, a caption and a place for each frame. You accept or reject every suggestion;
+        Claude can suggest tags, a caption and a place for each photo. You accept or reject every suggestion;
         nothing is written as fact until you do. These settings are for this vault on this Mac only.
       </Note>
       <Label className="font-normal">
@@ -96,8 +96,8 @@ function SettingsPage() {
 
       <Heading>What is sent</Heading>
       <ul className="m-0 list-disc pl-4.5 text-[11px] leading-[1.7] text-muted-foreground">
-        <li>A 1024-pixel copy of each frame you choose, with all metadata removed (no GPS, no EXIF)</li>
-        <li>The roll's film stock, the names of the frame's collections, and the frame's tags and place</li>
+        <li>A 1024-pixel copy of each photo you choose, with all metadata removed (no GPS, no EXIF)</li>
+        <li>The photo's film stock, the names of its collections, and its tags and place</li>
         <li>Never your original files, file or folder names, or anything about you</li>
       </ul>
       <Label className="font-normal">

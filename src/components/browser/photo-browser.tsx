@@ -23,18 +23,14 @@ import { uiStore, useUi } from "@/stores/ui-store";
 
 type PhotoBrowserProps = {
   crumbs: Crumbs;
-  /** The crumb's page unless given. */
-  title?: ReactNode;
   titleMenu?: ReactNode;
-  /** Under the title: a roll's chips, the suggestion groups. */
+  /** Under the title: a collection's chips, the suggestion groups. */
   header?: ReactNode;
   /** The one-click filters to offer here; those that wouldn't narrow the view are left out. */
   quickFilters: readonly QuickFilterId[];
-  /** Label tiles by frame number (a roll). */
-  frameNumbers?: boolean;
   /** What to say when the view itself holds nothing. */
   empty?: GridEmptyProps;
-  /** The detail panel while nothing is selected: the roll or collection itself. */
+  /** The detail panel while nothing is selected: the collection itself. */
   idlePanel?: ReactNode;
 };
 
@@ -45,11 +41,9 @@ type PhotoBrowserProps = {
  */
 export function PhotoBrowser({
   crumbs,
-  title = crumbs.page,
   titleMenu,
   header,
   quickFilters,
-  frameNumbers = false,
   empty,
   idlePanel,
 }: PhotoBrowserProps) {
@@ -60,7 +54,9 @@ export function PhotoBrowser({
   const loupe = useUi((s) => s.loupe);
   const { open: detailOpen, setOpen: setDetailOpen } = useDetailPanel();
   const pathname = useLocation({ select: (location) => location.pathname });
-  const heading = <h1 className="self-start text-xl font-semibold tracking-tight wrap-anywhere">{title}</h1>;
+  const heading = (
+    <h1 className="self-start text-xl font-semibold tracking-tight wrap-anywhere">{crumbs.page}</h1>
+  );
   const showLoupe = loupe && focused !== null;
 
   // Its photo was filtered away; left on, the next click would open large.
@@ -100,7 +96,6 @@ export function PhotoBrowser({
               </header>
             }
             empty={empty}
-            frameNumbers={frameNumbers}
             hidden={showLoupe}
             scrollResetKey={`${pathname}:${quick ?? ""}`}
           />
