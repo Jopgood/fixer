@@ -40,7 +40,7 @@ export function ImportPicker({ scan }: { scan: FolderScan }) {
   const sinceLast: DateRange | null = lastImport ? { from: lastImport.slice(0, 16), to: "" } : null;
   const [range, setRange] = useState(sinceLast ?? EVERYTHING);
   const [changed, setChanged] = useState<ReadonlySet<string>>(new Set());
-  const [keeping, setKeeping] = useState<Keeping>({ keep: false, automatic: false });
+  const [keeping, setKeeping] = useState<Keeping>({ keep: false, name: "", automatic: false });
 
   const inRange = useMemo(
     () => photos.filter((photo) => isInRange(photo.takenAt, range.from, range.to)),
@@ -75,7 +75,7 @@ export function ImportPicker({ scan }: { scan: FolderScan }) {
     }
     const source = await saveSource.mutateAsync({
       id: "",
-      name,
+      name: keeping.name.trim() || name,
       path,
       from: range.from,
       to: "",

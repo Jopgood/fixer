@@ -4,6 +4,7 @@ import { useSaveSource, useSources } from "@/lib/api/sources";
 import { fileName } from "@/lib/folder-photos";
 import { reported } from "@/lib/query-client";
 import { pickFolder } from "@/lib/tauri";
+import { uiStore } from "@/stores/ui-store";
 
 /** Pick a folder, keep it as a source and open its page. Nothing is read until it's synced. */
 export function useAddSource() {
@@ -20,6 +21,8 @@ export function useAddSource() {
       (await saveSource
         .mutateAsync({ id: "", name: fileName(path), path, from: "", to: "", automatic: false, leftOut: [] })
         .catch(reported));
-    if (added) await navigate({ to: "/sources/$sourceId", params: { sourceId: added.id } });
+    if (!added) return;
+    if (!known) uiStore.actions.nameSource();
+    await navigate({ to: "/sources/$sourceId", params: { sourceId: added.id } });
   };
 }

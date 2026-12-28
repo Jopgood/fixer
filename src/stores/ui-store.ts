@@ -6,7 +6,7 @@ import type { EditedCondition } from "@/lib/filters";
 import { FIT, zoomBy, type Zoom } from "@/lib/zoom";
 
 /** Fields a shortcut or command can send the cursor to. */
-export type FocusTarget = "title" | "tag" | "collection-name" | "search" | DetailField;
+export type FocusTarget = "title" | "tag" | "collection-name" | "source-name" | "search" | DetailField;
 
 type UiState = {
   /** The focused photo is shown large in place of the grid. */
@@ -77,8 +77,9 @@ export const uiStore = createStore(initialUi, ({ setState }) => ({
   askToDeleteForGood: (ids: number[]) => setState((s) => ({ ...s, deleteForGoodRequest: ids })),
   dismissDeleteForGood: () => setState((s) => ({ ...s, deleteForGoodRequest: null })),
   /** For the detail panel's fields, so it opens the panel. */
-  requestFocus: (target: Exclude<FocusTarget, "search">) =>
+  requestFocus: (target: Exclude<FocusTarget, "search" | "source-name">) =>
     setState((s) => ({ ...s, focusRequest: target, detailOpen: true })),
+  nameSource: () => setState((s) => ({ ...s, focusRequest: "source-name" })),
   openSearch: () =>
     setState((s) => ({ ...s, searchOpen: true, filterMenuOpen: false, focusRequest: "search" })),
   closeSearch: () => setState((s) => ({ ...s, searchOpen: false })),

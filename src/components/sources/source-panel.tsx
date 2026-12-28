@@ -28,6 +28,7 @@ export function SourcePanel({ source, syncs }: { source: SourceState; syncs: Sou
       <div className="flex flex-col gap-2">
         <AutosaveField
           label="Name"
+          focusTarget="source-name"
           value={source.name}
           onSave={(name) => void save({ name }).catch(() => {})}
         />
