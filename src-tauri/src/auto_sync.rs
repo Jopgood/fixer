@@ -133,8 +133,9 @@ fn look<R: Runtime>(
         match synced {
             Ok(report) => {
                 watched.failures = 0;
-                // Stopped by the person, so it waits for the next change.
-                if report.unsettled > 0 && !report.stopped {
+                // One the person stopped waits for the next change, unless it was another
+                // import they stopped while this waited its turn.
+                if report.never_began || (report.unsettled > 0 && !report.stopped) {
                     set_changed(&watched.changed, Instant::now());
                 }
                 if report.did_something() && is_open() {

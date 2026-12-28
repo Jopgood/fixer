@@ -419,6 +419,29 @@ mod tests {
     }
 
     #[test]
+    fn a_sync_stopped_while_it_waited_says_it_never_began() {
+        let (_tmp, library, card) = new_card();
+        let id = keep(&library, Source { name: "Card".into(), path: card.clone(), ..Default::default() });
+        let other = copy_fixture("source", &card.with_file_name("OTHER"));
+        let waited = std::thread::scope(|scope| {
+            let waiting = std::cell::OnceCell::new();
+            let progress = |_, _| {
+                waiting.get_or_init(|| {
+                    let waiting = scope.spawn(|| sync(&library, &id));
+                    std::thread::sleep(std::time::Duration::from_millis(300));
+                    library.locks.stop_import.request();
+                    waiting
+                });
+            };
+            let running = library.import(&other, &ImportOptions::default(), progress).unwrap();
+            assert!(running.stopped && !running.never_began);
+            waiting.into_inner().unwrap().join().unwrap()
+        });
+        assert!(waited.stopped && waited.never_began);
+        assert_eq!(sync(&library, &id).imported, 3);
+    }
+
+    #[test]
     fn a_stopped_scan_keeps_what_it_read() {
         let (_tmp, library, card) = new_card();
         let file = card.join("00.jpg");

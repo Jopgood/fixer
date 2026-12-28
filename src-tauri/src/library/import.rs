@@ -61,6 +61,9 @@ pub struct ImportReport {
     pub failed: Vec<String>,
     /// Asked to stop before it had finished. What it had copied by then stays.
     pub stopped: bool,
+    /// Stopped while it waited for another import, so it never began.
+    #[serde(skip)]
+    pub never_began: bool,
     /// Skipped by `settled_only`.
     #[serde(skip)]
     pub unsettled: usize,
@@ -90,6 +93,9 @@ impl Library {
     ) -> Result<ImportReport> {
         let stopping = self.locks.stop_import.requested();
         let _busy = self.lock();
+        if stopping() {
+            return Ok(ImportReport { stopped: true, never_began: true, ..Default::default() });
+        }
         let vault = self.vault.path.canonicalize()?;
         let folder = self.outside_vault(folder)?;
         let source = options.source_id.as_ref().map(|id| source::load(&vault, id)).transpose()?;
