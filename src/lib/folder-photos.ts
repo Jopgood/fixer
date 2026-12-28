@@ -1,4 +1,4 @@
-import type { FolderPhoto, Source } from "@/lib/api/sources";
+import type { FolderPhoto, LeftOut, Source } from "@/lib/api/sources";
 import { formatMonth, formatWeekday } from "@/lib/format";
 
 /** Both ends are included whole. A photo with no date is only in a range with no ends (`in_range` in Rust). */
@@ -68,6 +68,20 @@ export function leftOutOf(photos: FolderPhoto[], chosen: FolderPhoto[], from: st
   return photos
     .filter((photo) => photo.status === "new" && !taken.has(photo) && isInRange(photo.takenAt, from, ""))
     .map(({ path, takenAt }) => ({ path, takenAt }));
+}
+
+const isSamePhoto = (a: LeftOut, b: LeftOut) => a.path === b.path && a.takenAt === b.takenAt;
+
+/** The photos a source leaves out, as `changed` for `isChosen`. */
+export function unticked(photos: FolderPhoto[], leftOut: LeftOut[]): ReadonlySet<string> {
+  const times = new Map(leftOut.map(({ path, takenAt }) => [path, takenAt]));
+  return new Set(photos.filter(({ path, takenAt }) => times.get(path) === takenAt).map(({ path }) => path));
+}
+
+/** What a source leaves out after ticking or unticking `photos` together. */
+export function leaveOut(leftOut: LeftOut[], photos: FolderPhoto[], chosen: boolean): LeftOut[] {
+  const others = leftOut.filter((left) => !photos.some((photo) => isSamePhoto(left, photo)));
+  return chosen ? others : [...others, ...photos.map(({ path, takenAt }) => ({ path, takenAt }))];
 }
 
 export const fileName = (path: string) => path.slice(path.lastIndexOf("/") + 1);

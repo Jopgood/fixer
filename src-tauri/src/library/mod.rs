@@ -14,7 +14,7 @@ mod sync;
 
 pub use deleted::DeleteReport;
 pub use import::{ImportOptions, ImportReport, SETTLES_IN};
-pub use sources::{FolderScan, SourceState, Sync};
+pub use sources::{FolderScan, SourcePreview, SourceState, Sync};
 pub use suggest::{SuggestEstimate, SuggestReport, suggest};
 pub use sync::SyncReport;
 

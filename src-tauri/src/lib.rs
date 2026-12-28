@@ -84,6 +84,7 @@ fn handler<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + Sync
         commands::kit::get_kit,
         commands::kit::save_kit,
         commands::sources::scan_folder,
+        commands::sources::preview_source,
         commands::sources::stop_scan,
         commands::sources::folder_thumb,
         commands::sources::list_sources,

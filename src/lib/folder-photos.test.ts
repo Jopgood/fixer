@@ -8,7 +8,9 @@ import {
   isCard,
   isChosen,
   isInRange,
+  leaveOut,
   leftOutOf,
+  unticked,
 } from "@/lib/folder-photos";
 
 const photo = (path: string, takenAt: string | null, status: FolderPhoto["status"] = "new"): FolderPhoto => ({
@@ -94,4 +96,17 @@ it("tells a card from a folder", () => {
   expect(isCard("/Volumes/EOS_DIGITAL")).toBe(true);
   expect(isCard("/Volumes/Backup/Photos")).toBe(false);
   expect(isCard("/Users/me/Pictures")).toBe(false);
+});
+
+it("a source remembers what was unticked until it's ticked again", () => {
+  const photo = (path: string, takenAt: string | null) => ({ path, takenAt, status: "new" as const });
+  const [a, b] = [photo("a.jpg", "2026-05-01T10:00:00"), photo("b.jpg", null)];
+  const left = leaveOut(leaveOut([], [a], false), [a, b], false);
+  expect(left).toEqual([
+    { path: "a.jpg", takenAt: a.takenAt },
+    { path: "b.jpg", takenAt: null },
+  ]);
+  // A camera can use a name again for another photo.
+  expect([...unticked([photo("a.jpg", "2027-01-01T10:00:00"), b], left)]).toEqual(["b.jpg"]);
+  expect(leaveOut(left, [b], true)).toEqual([{ path: "a.jpg", takenAt: a.takenAt }]);
 });

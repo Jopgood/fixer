@@ -2,6 +2,7 @@
 //! vault.
 
 use super::{ImportOptions, ImportReport, Library};
+use crate::dates;
 use crate::error::{Error, Result};
 use crate::index::{ByNameAndTime, SourceFile};
 use crate::media::{self, Kind};
@@ -9,6 +10,7 @@ use crate::vault::history;
 use crate::vault::source::{self, Source};
 use crate::vault::{self, relative_path, walk_while};
 use serde::Serialize;
+use std::cmp::Reverse;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{MutexGuard, PoisonError};
@@ -39,6 +41,13 @@ pub struct FolderScan {
     pub videos: usize,
     /// When the newest photo in the last import from here was taken.
     pub last_import: Option<String>,
+}
+
+#[derive(Serialize)]
+pub struct SourcePreview {
+    pub photos: Vec<FolderPhoto>,
+    /// There are others after these.
+    pub more: bool,
 }
 
 #[derive(Serialize)]
@@ -75,13 +84,62 @@ impl Library {
                 Kind::Other => {}
             }
         }
+        let mut photos = Vec::with_capacity(files.len());
+        self.look_through(&folder, &files, stopping, progress, |photo| {
+            photos.push(photo);
+            true
+        })?;
+        let imports = history::imports::<serde::de::IgnoredAny>(&self.vault.path)?;
+        let last_import = imports.into_iter().filter(|i| i.source == folder).filter_map(|i| i.latest).max();
+        let name = folder.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        Ok(FolderScan { path: folder, name, photos, videos, last_import })
+    }
+
+    /// The first `count` photos a sync could bring in, looking at the newest files first and no
+    /// further than it has to. The ones left out are among them.
+    pub fn preview_source(
+        &self,
+        id: &str,
+        count: usize,
+        progress: impl Fn(usize, usize),
+    ) -> Result<SourcePreview> {
+        let stopping = self.locks.stop_scan.requested();
+        let source = self.connected_source(id)?;
+        let mut files = walk_while(&source.path, || !stopping())?;
+        files.retain(|file| media::kind(file) == Kind::Photo);
+        files.sort_by_cached_key(|file| Reverse(vault::modified(file)));
+        let mut photos = Vec::new();
+        self.look_through(&source.path, &files, stopping, progress, |photo| {
+            if photo.status == PhotoStatus::New
+                && dates::in_range(photo.taken_at.as_deref(), &source.from, &source.to)
+            {
+                photos.push(photo);
+            }
+            photos.len() <= count
+        })?;
+        let more = photos.len() > count;
+        photos.truncate(count);
+        Ok(SourcePreview { photos, more })
+    }
+
+    /// Gives `found` each of `files` until it returns false.
+    fn look_through(
+        &self,
+        folder: &Path,
+        files: &[PathBuf],
+        stopping: impl Fn() -> bool,
+        progress: impl Fn(usize, usize),
+        mut found: impl FnMut(FolderPhoto) -> bool,
+    ) -> Result<()> {
         let deleted_for_good = history::deleted_hashes(&self.vault.path)?;
         let in_vault = self.index.by_name_and_time()?;
-        let total = files.len();
-        let mut photos = Vec::with_capacity(total);
+        let (mut done, mut go_on) = (0, true);
         for batch in files.chunks(SAVE_EVERY) {
             let mut read = Vec::with_capacity(batch.len());
-            for file in batch.iter().take_while(|_| !stopping()) {
+            for file in batch {
+                if !go_on || stopping() {
+                    break;
+                }
                 let known = self.read_source_file(file)?;
                 let status = match &known.hash {
                     Some(hash) => match self.index.find_hash(hash)? {
@@ -92,26 +150,27 @@ impl Library {
                     },
                     None => self.looks_like(file, &known, &in_vault),
                 };
-                photos.push(FolderPhoto {
-                    path: relative_path(&folder, file),
+                go_on = found(FolderPhoto {
+                    path: relative_path(folder, file),
                     taken_at: known.captured_at.clone(),
                     status,
                 });
                 read.push((file.to_string_lossy().into_owned(), known));
-                progress(photos.len(), total);
+                done += 1;
+                progress(done, files.len());
             }
             self.index.save_source_files(&read)?;
+            if stopping() {
+                return Err(Error::Stopped);
+            }
+            if !go_on {
+                break;
+            }
         }
-        if stopping() {
-            return Err(Error::Stopped);
-        }
-        let imports = history::imports::<serde::de::IgnoredAny>(&self.vault.path)?;
-        let last_import = imports.into_iter().filter(|i| i.source == folder).filter_map(|i| i.latest).max();
-        let name = folder.file_name().unwrap_or_default().to_string_lossy().into_owned();
-        Ok(FolderScan { path: folder, name, photos, videos, last_import })
+        Ok(())
     }
 
-    /// Stop reading folders for `scan_folder`.
+    /// Stop reading folders for `scan_folder` and `preview_source`.
     pub fn stop_scan(&self) {
         self.locks.stop_scan.request();
     }
@@ -163,11 +222,16 @@ impl Library {
         options: ImportOptions,
         progress: impl Fn(usize, usize),
     ) -> Result<ImportReport> {
+        let source = self.connected_source(id)?;
+        self.import(&source.path, &ImportOptions { source_id: Some(source.id), ..options }, progress)
+    }
+
+    fn connected_source(&self, id: &str) -> Result<Source> {
         let source = source::load(&self.vault.path, id)?;
         if !source.path.is_dir() {
             return Err(Error::invalid(format!("“{}” isn't connected.", source.name)));
         }
-        self.import(&source.path, &ImportOptions { source_id: Some(source.id), ..options }, progress)
+        Ok(source)
     }
 
     fn source_state(&self, source: Source) -> SourceState {
@@ -331,6 +395,37 @@ mod tests {
         };
         let report = library.import(&card, &options, |_, _| {}).unwrap();
         assert_eq!((report.imported, report.restored, report.deleted), (1, 0, 1));
+    }
+
+    #[test]
+    fn a_preview_shows_the_newest_a_sync_could_bring_in_and_copies_nothing() {
+        let (_tmp, library, card) = new_card();
+        let now = std::time::SystemTime::now();
+        for (name, time, age) in
+            [("01.jpg", TIMES[0], 300), ("02.jpg", TIMES[1], 200), ("03.jpg", TIMES[2], 100)]
+        {
+            let file = fs::File::options().append(true).open(card.join(name)).unwrap();
+            file.set_modified(now - std::time::Duration::from_secs(age)).unwrap();
+            taken(&library, &card.join(name), time);
+        }
+        let source = Source { name: "Card".into(), path: card, ..Default::default() };
+        let id = keep(&library, source.clone());
+        let looked_at = std::cell::Cell::new(0);
+        let preview = |count| {
+            let preview = library.preview_source(&id, count, |done, _| looked_at.set(done)).unwrap();
+            (preview.photos.into_iter().map(|photo| photo.path).collect::<Vec<_>>(), preview.more)
+        };
+        assert_eq!(preview(1), (vec!["03.jpg".into()], true));
+        assert_eq!(looked_at.get(), 2);
+        assert_eq!(preview(3), (vec!["03.jpg".into(), "02.jpg".into(), "01.jpg".into()], false));
+        assert!(paths(&library).is_empty() && library.syncs(&id).unwrap().is_empty());
+
+        // Left out photos stay, to be put back. Ones outside its dates don't show.
+        let left_out = vec![LeftOut { path: "02.jpg".into(), taken_at: Some(TIMES[1].into()) }];
+        keep(&library, Source { id: id.clone(), from: "2026-12-26".into(), left_out, ..source });
+        assert_eq!(preview(3), (vec!["03.jpg".into(), "02.jpg".into()], false));
+        assert_eq!(sync(&library, &id).imported, 1);
+        assert_eq!(preview(3), (vec!["02.jpg".into()], false));
     }
 
     #[test]
