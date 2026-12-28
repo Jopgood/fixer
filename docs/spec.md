@@ -255,5 +255,6 @@ Also decided (16 Dec):
 
 - [ ] A domain for Fixer, only if it is released publicly (fixer.io is taken; fixer.photos or getfixer.app are options)
 - [ ] Brand details: the two typefaces (accent decided: Moss #A3B86C)
+- [ ] The app's own look on shadcn: Fixer should not feel like a shadcn copy, but should make full use of its tools. Compare the newer style presets (Nova and Mira first) with the current New York, and consider our own component registry
 - [ ] How culling should work: pick and reject flow, burst grouping, first-step modes
 - [ ] How SD card and phone imports are split into shoots
