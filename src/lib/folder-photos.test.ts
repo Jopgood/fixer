@@ -8,7 +8,9 @@ import {
   isCard,
   isChosen,
   isInRange,
+  leaveOut,
   leftOutOf,
+  unticked,
 } from "@/lib/folder-photos";
 
 const photo = (path: string, takenAt: string | null, status: FolderPhoto["status"] = "new"): FolderPhoto => ({
@@ -94,4 +96,25 @@ it("tells a card from a folder", () => {
   expect(isCard("/Volumes/EOS_DIGITAL")).toBe(true);
   expect(isCard("/Volumes/Backup/Photos")).toBe(false);
   expect(isCard("/Users/me/Pictures")).toBe(false);
+});
+
+it("a source remembers what was unticked until it's ticked again", () => {
+  const photo = (path: string, takenAt: string | null) => ({ path, takenAt, status: "new" as const });
+  const [a, b] = [photo("a.jpg", "2026-05-01T10:00:00"), photo("b.jpg", null)];
+  const left = leaveOut(leaveOut([], [a], false), [a, b], false);
+  expect(left).toEqual([
+    { path: "a.jpg", takenAt: a.takenAt },
+    { path: "b.jpg", takenAt: null },
+  ]);
+  // A camera can use a name again for another photo.
+  const again = photo("a.jpg", "2027-01-01T10:00:00");
+  expect([...unticked([again, b], left)]).toEqual(["b.jpg"]);
+  const both = leaveOut(left, [again], false);
+  expect([...unticked([a], both)]).toEqual(["a.jpg"]);
+  expect([...unticked([again], both)]).toEqual(["a.jpg"]);
+  expect(leaveOut(left, [b], true)).toEqual([{ path: "a.jpg", takenAt: a.takenAt }]);
+  // It couldn't be read when it was unticked.
+  const readNow = photo("b.jpg", "2026-05-02T10:00:00");
+  expect([...unticked([readNow], left)]).toEqual(["b.jpg"]);
+  expect(leaveOut(left, [readNow], true)).toEqual([{ path: "a.jpg", takenAt: a.takenAt }]);
 });

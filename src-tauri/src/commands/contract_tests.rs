@@ -220,6 +220,8 @@ fn every_command_answers_the_page() {
         set(&["id", "name", "path", "from", "to", "automatic", "leftOut", "connected", "syncing"])
     );
     assert_eq!(page.ok("list_sources", json!({})), json!([source]));
+    let preview = page.ok("preview_source", json!({ "id": source["id"], "count": 1 }));
+    assert_eq!((preview["photos"].as_array().unwrap().len(), &preview["more"]), (1, &json!(true)));
     let report = page.ok("sync_source", json!({ "id": source["id"], "bringBack": false }));
     assert_eq!(report["imported"], 2);
     let syncs = page.ok("list_syncs", json!({ "id": source["id"] }));

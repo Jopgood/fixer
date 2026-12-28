@@ -12,6 +12,7 @@ export function PhotoDay({
   folder,
   changed,
   columns,
+  rows = 2,
   onToggle,
   onChoose,
 }: {
@@ -19,6 +20,8 @@ export function PhotoDay({
   folder: string;
   changed: ReadonlySet<string>;
   columns: number;
+  /** How many show before the rest are behind a tile. */
+  rows?: number;
   onToggle: (photo: FolderPhoto) => void;
   onChoose: (photos: FolderPhoto[], chosen: boolean) => void;
 }) {
@@ -45,7 +48,7 @@ export function PhotoDay({
             : `${chosen.toLocaleString()} of ${pluralize(photos.length, "photo")}`}
         </span>
       </div>
-      <ThumbRows items={photos} columns={columns} rows={2}>
+      <ThumbRows items={photos} columns={columns} rows={rows}>
         {(photo) => (
           <FolderPhotoTile
             key={photo.path}

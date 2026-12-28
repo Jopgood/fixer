@@ -1,11 +1,13 @@
 use super::library::{IMPORT_PROGRESS, emit_progress};
 use super::on_library;
 use crate::error::Result;
-use crate::library::{FolderScan, ImportOptions, ImportReport, SourceState, Sync};
+use crate::library::{FolderScan, ImportOptions, ImportReport, SourcePreview, SourceState, Sync};
 use crate::state::AppState;
 use crate::vault::source::Source;
 use std::path::Path;
 use tauri::{AppHandle, Runtime, State};
+
+const SCAN_PROGRESS: &str = "scan-progress";
 
 #[tauri::command]
 pub async fn scan_folder<R: Runtime>(
@@ -14,9 +16,20 @@ pub async fn scan_folder<R: Runtime>(
     path: String,
 ) -> Result<FolderScan> {
     on_library(&state, move |library| {
-        library.scan_folder(Path::new(&path), emit_progress(app, "scan-progress"))
+        library.scan_folder(Path::new(&path), emit_progress(app, SCAN_PROGRESS))
     })
     .await
+}
+
+#[tauri::command]
+pub async fn preview_source<R: Runtime>(
+    app: AppHandle<R>,
+    state: State<'_, AppState>,
+    id: String,
+    count: usize,
+) -> Result<SourcePreview> {
+    on_library(&state, move |library| library.preview_source(&id, count, emit_progress(app, SCAN_PROGRESS)))
+        .await
 }
 
 /// Not async, so it takes effect before a scan the page asks for next.

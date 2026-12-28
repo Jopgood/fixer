@@ -227,7 +227,8 @@ impl Library {
                     report.undated += usize::from(captured_at.is_none());
                     continue;
                 }
-                if left_out.contains(&LeftOut { path: relative.clone(), taken_at: captured_at.clone() }) {
+                let is_left_out = |taken_at| left_out.contains(&LeftOut { path: relative.clone(), taken_at });
+                if is_left_out(captured_at.clone()) || is_left_out(None) {
                     continue;
                 }
             }

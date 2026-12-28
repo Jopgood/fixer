@@ -120,6 +120,7 @@ The core loop is import a folder, describe it once, then go through its photos w
 **Sources**
 
 - A source is a folder or card kept in the sidebar, so the next import only brings in what’s new. An import can be kept as one under its options
+- Its photos can be looked through before a sync, newest first and a page at a time, and any of them left out. Nothing is copied until it syncs
 - It syncs when asked, or automatically when it’s connected and when something in it changes. A sync only adds: emptying the folder never removes anything from the vault
 - Each sync goes into folders by the day the photos were taken
 - Photos deleted in Fixer stay out of a sync. They can be included for one sync, or picked from a list of what was deleted before: ones in Recently Deleted come back with their tags and rating, ones deleted for good are copied again as new

@@ -9,7 +9,7 @@ import {
 } from "@tanstack/react-query";
 
 import { assetsQueryOptions } from "@/lib/api/assets";
-import { FOLDER_SCAN, SYNCS, sourcesQueryOptions } from "@/lib/api/sources";
+import { FOLDER_SCAN, SYNCS, sourcesQueryOptions, useSourcesSaved } from "@/lib/api/sources";
 import { reloadVault } from "@/lib/api/vault";
 import { withEvents } from "@/lib/tauri";
 
@@ -81,6 +81,18 @@ export type ImportReport = {
   stopped: boolean;
 };
 
+const STOPPED_EARLY: ImportReport = {
+  imported: 0,
+  duplicates: 0,
+  deleted: 0,
+  restored: 0,
+  undated: 0,
+  videos: 0,
+  other: 0,
+  failed: [],
+  stopped: true,
+};
+
 /** What to bring in from a folder (mirrors `ImportOptions` in Rust). Paths are relative to it. */
 export type ImportOptions = {
   sourceId?: string;
@@ -114,11 +126,19 @@ export function useImportFolder() {
 
 export function useSyncSource() {
   const queryClient = useQueryClient();
+  const sourcesSaved = useSourcesSaved();
 
   return useMutation({
     mutationKey: IMPORT,
-    mutationFn: ({ onProgress, ...args }: OnProgress & { id: string; bringBack: boolean }) =>
-      withEvents("import-progress", onProgress, () => invoke<ImportReport>("sync_source", args)),
+    mutationFn: async ({ onProgress, ...args }: OnProgress & { id: string; bringBack: boolean }) => {
+      const asked = Date.now();
+      // The sync reads the source's rules from disk.
+      await sourcesSaved();
+      // Rust can't stop a sync it hasn't been given yet.
+      const stops = queryClient.getMutationCache().findAll({ mutationKey: STOP_IMPORT });
+      if (stops.some(({ state }) => state.submittedAt >= asked)) return STOPPED_EARLY;
+      return withEvents("import-progress", onProgress, () => invoke<ImportReport>("sync_source", args));
+    },
     onSuccess: () => reloadImported(queryClient),
   });
 }

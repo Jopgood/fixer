@@ -1,19 +1,18 @@
 import { useQuery } from "@tanstack/react-query";
-import { ImageDownIcon } from "lucide-react";
 import { useMemo, useRef } from "react";
 
 import { BrowserTopbar } from "@/components/browser/browser-topbar";
 import { AddedPhotos } from "@/components/sources/added-photos";
 import { ConnectedDot } from "@/components/sources/connected-dot";
 import { LastSync } from "@/components/sources/last-sync";
+import { SourcePreview } from "@/components/sources/source-preview";
 import { SourcePanel } from "@/components/sources/source-panel";
 import { SyncProgress } from "@/components/sources/sync-progress";
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { useElementSize } from "@/hooks/use-element-size";
 import { useAssets, type Asset } from "@/lib/api/assets";
 import { useSyncingSourceId } from "@/lib/api/library";
 import { syncsQueryOptions, type SourceState } from "@/lib/api/sources";
-import { isCard, placeNoun } from "@/lib/folder-photos";
+import { isCard } from "@/lib/folder-photos";
 import { thumbColumns } from "@/lib/grid";
 
 /** One source: what it has brought in, and its rules. */
@@ -53,19 +52,12 @@ export function SourceScreen({ source }: { source: SourceState }) {
           <div ref={listRef} className="flex min-h-full flex-col gap-6.5">
             {syncing && <SyncProgress />}
             {latest && <LastSync sync={latest} source={source} />}
-            {syncs && !latest && !syncing && (
-              <Empty>
-                <EmptyHeader>
-                  <EmptyMedia variant="icon">
-                    <ImageDownIcon />
-                  </EmptyMedia>
-                  <EmptyTitle>Nothing from here yet</EmptyTitle>
-                  <EmptyDescription>
-                    A sync copies this {placeNoun(source.path)}’s new photos into your vault. If you only want
-                    some, set the dates first.
-                  </EmptyDescription>
-                </EmptyHeader>
-              </Empty>
+            {size && syncs && !syncing && (
+              <SourcePreview
+                source={source}
+                hasSynced={latest !== undefined}
+                columns={thumbColumns(size.width)}
+              />
             )}
             {size &&
               byImport.map(([at, brought]) => (

@@ -1,9 +1,18 @@
 import { invoke } from "@tauri-apps/api/core";
-import { queryOptions, useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  useSuspenseQuery,
+} from "@tanstack/react-query";
 import { useState } from "react";
 
 import type { ImportReport, Progress } from "@/lib/api/library";
 import { withEvents } from "@/lib/tauri";
+
+export type LeftOut = { path: string; takenAt: string | null };
 
 /** A folder or card Fixer goes back to for new photos, stored in `.fixer/sources` (mirrors `Source`). */
 export type Source = {
@@ -17,7 +26,7 @@ export type Source = {
   /** Sync whenever it's connected and has something new, not only when asked. */
   automatic: boolean;
   /** Photos a sync leaves alone. */
-  leftOut: { path: string; takenAt: string | null }[];
+  leftOut: LeftOut[];
 };
 
 export type SourceState = Source & {
@@ -46,6 +55,12 @@ export type FolderScan = {
   lastImport: string | null;
 };
 
+export type SourcePreview = {
+  photos: FolderPhoto[];
+  /** There are others after these. */
+  more: boolean;
+};
+
 export const sourcesQueryOptions = queryOptions({
   queryKey: ["sources"],
   queryFn: () => invoke<SourceState[]>("list_sources"),
@@ -65,23 +80,47 @@ export const syncsQueryOptions = (id: string) =>
     queryFn: () => invoke<SourceSync[]>("list_syncs", { id }),
   });
 
+/** Read a folder, stopping when `signal` says nobody is waiting for it any more. */
+function readFolder<T>(
+  signal: AbortSignal,
+  onProgress: (progress: Progress | null) => void,
+  read: () => Promise<T>,
+) {
+  signal.addEventListener("abort", () => void invoke("stop_scan").catch(() => {}), { once: true });
+  onProgress(null);
+  return withEvents("scan-progress", onProgress, () => {
+    signal.throwIfAborted();
+    return read();
+  });
+}
+
 /** What's in a folder now: read again each time a screen opens on it, until it's left. */
 export function useFolderScan(path: string, enabled = true) {
   const [progress, setProgress] = useState<Progress | null>(null);
   const scan = useQuery({
     queryKey: [...FOLDER_SCAN, path],
-    queryFn: ({ signal }) => {
-      signal.addEventListener("abort", () => void invoke("stop_scan").catch(() => {}), { once: true });
-      return withEvents("scan-progress", setProgress, () => {
-        signal.throwIfAborted();
-        return invoke<FolderScan>("scan_folder", { path });
-      });
-    },
+    queryFn: ({ signal }) =>
+      readFolder(signal, setProgress, () => invoke<FolderScan>("scan_folder", { path })),
     enabled,
     gcTime: 0,
     meta: { quiet: true },
   });
   return { ...scan, progress };
+}
+
+/** The first `count` photos a sync could bring in; none are read while it's 0. */
+export function useSourcePreview({ id, from, to }: Source, count: number) {
+  const [progress, setProgress] = useState<Progress | null>(null);
+  const preview = useQuery({
+    queryKey: [...FOLDER_SCAN, id, from, to, count],
+    queryFn: ({ signal }) =>
+      readFolder(signal, setProgress, () => invoke<SourcePreview>("preview_source", { id, count })),
+    enabled: count > 0,
+    placeholderData: count > 0 ? keepPreviousData : undefined,
+    gcTime: 0,
+    meta: { quiet: true },
+  });
+  return { ...preview, progress };
 }
 
 export const folderThumbQueryOptions = (path: string) =>
@@ -93,12 +132,20 @@ export const folderThumbQueryOptions = (path: string) =>
     meta: { quiet: true },
   });
 
+/** Changes to sources are saved one at a time, in order. */
+const SAVE_SOURCE = { id: "save-source" };
+
+/** Resolves once every change to a source made so far is saved, or has failed. */
+export function useSourcesSaved() {
+  return useMutation({ scope: SAVE_SOURCE, mutationFn: () => Promise.resolve() }).mutateAsync;
+}
+
 /** Create (empty id) or update a source. Resolves to the saved one. */
 export function useSaveSource() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    scope: { id: "save-source" },
+    scope: SAVE_SOURCE,
     mutationFn: (source: Source) => invoke<SourceState>("save_source", { source }),
     onSuccess: () => queryClient.invalidateQueries(sourcesQueryOptions),
   });
@@ -110,11 +157,13 @@ export function useUpdateSource(id: string) {
   const { queryKey } = sourcesQueryOptions;
 
   return useMutation({
-    scope: { id: "save-source" },
-    mutationFn: (change: Partial<Source>) => {
+    scope: SAVE_SOURCE,
+    mutationFn: (change: Partial<Source> | ((saved: Source) => Partial<Source>)) => {
       const saved = queryClient.getQueryData(queryKey)?.find((source) => source.id === id);
       if (!saved) throw new Error("That source was removed.");
-      return invoke<SourceState>("save_source", { source: { ...saved, ...change } });
+      return invoke<SourceState>("save_source", {
+        source: { ...saved, ...(typeof change === "function" ? change(saved) : change) },
+      });
     },
     onSuccess: (saved) => {
       queryClient.setQueryData(queryKey, (old) => old?.map((source) => (source.id === id ? saved : source)));
@@ -128,7 +177,7 @@ export function useRemoveSource() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    scope: { id: "save-source" },
+    scope: SAVE_SOURCE,
     mutationFn: (id: string) => invoke<void>("remove_source", { id }),
     onSuccess: () => queryClient.invalidateQueries(sourcesQueryOptions),
   });
