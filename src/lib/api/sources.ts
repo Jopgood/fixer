@@ -132,12 +132,20 @@ export const folderThumbQueryOptions = (path: string) =>
     meta: { quiet: true },
   });
 
+/** Changes to sources are saved one at a time, in order. */
+const SAVE_SOURCE = { id: "save-source" };
+
+/** Resolves once every change to a source made so far is saved, or has failed. */
+export function useSourcesSaved() {
+  return useMutation({ scope: SAVE_SOURCE, mutationFn: () => Promise.resolve() }).mutateAsync;
+}
+
 /** Create (empty id) or update a source. Resolves to the saved one. */
 export function useSaveSource() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    scope: { id: "save-source" },
+    scope: SAVE_SOURCE,
     mutationFn: (source: Source) => invoke<SourceState>("save_source", { source }),
     onSuccess: () => queryClient.invalidateQueries(sourcesQueryOptions),
   });
@@ -149,7 +157,7 @@ export function useUpdateSource(id: string) {
   const { queryKey } = sourcesQueryOptions;
 
   return useMutation({
-    scope: { id: "save-source" },
+    scope: SAVE_SOURCE,
     mutationFn: (change: Partial<Source> | ((saved: Source) => Partial<Source>)) => {
       const saved = queryClient.getQueryData(queryKey)?.find((source) => source.id === id);
       if (!saved) throw new Error("That source was removed.");
@@ -169,7 +177,7 @@ export function useRemoveSource() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    scope: { id: "save-source" },
+    scope: SAVE_SOURCE,
     mutationFn: (id: string) => invoke<void>("remove_source", { id }),
     onSuccess: () => queryClient.invalidateQueries(sourcesQueryOptions),
   });

@@ -23,7 +23,8 @@ pub struct Source {
     pub left_out: Vec<LeftOut>,
 }
 
-/// Cameras use the same filenames again, so the time tells a new photo from this one.
+/// Cameras use the same filenames again, so the time tells a new photo from this one. Without a
+/// time it's whatever has the path: a file that couldn't be read then may be readable later.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, Hash)]
 #[serde(rename_all = "camelCase")]
 pub struct LeftOut {

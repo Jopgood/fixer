@@ -70,17 +70,24 @@ export function leftOutOf(photos: FolderPhoto[], chosen: FolderPhoto[], from: st
     .map(({ path, takenAt }) => ({ path, takenAt }));
 }
 
-const isSamePhoto = (a: LeftOut, b: LeftOut) => a.path === b.path && a.takenAt === b.takenAt;
+const leftOutKey = ({ path, takenAt }: LeftOut) => JSON.stringify([path, takenAt]);
+
+/** What would leave `photo` out: see `LeftOut` in Rust. */
+const leavingOut = ({ path, takenAt }: FolderPhoto) =>
+  [takenAt, null].map((time) => leftOutKey({ path, takenAt: time }));
 
 /** The photos a source leaves out, as `changed` for `isChosen`. */
 export function unticked(photos: FolderPhoto[], leftOut: LeftOut[]): ReadonlySet<string> {
-  const times = new Map(leftOut.map(({ path, takenAt }) => [path, takenAt]));
-  return new Set(photos.filter(({ path, takenAt }) => times.get(path) === takenAt).map(({ path }) => path));
+  const left = new Set(leftOut.map(leftOutKey));
+  return new Set(
+    photos.filter((photo) => leavingOut(photo).some((key) => left.has(key))).map(({ path }) => path),
+  );
 }
 
 /** What a source leaves out after ticking or unticking `photos` together. */
 export function leaveOut(leftOut: LeftOut[], photos: FolderPhoto[], chosen: boolean): LeftOut[] {
-  const others = leftOut.filter((left) => !photos.some((photo) => isSamePhoto(left, photo)));
+  const changing = new Set(photos.flatMap(leavingOut));
+  const others = leftOut.filter((left) => !changing.has(leftOutKey(left)));
   return chosen ? others : [...others, ...photos.map(({ path, takenAt }) => ({ path, takenAt }))];
 }
 

@@ -364,6 +364,15 @@ mod tests {
     }
 
     #[test]
+    fn a_photo_left_out_before_it_could_be_read_stays_out() {
+        let (_tmp, library, card) = new_card();
+        let left_out = vec![LeftOut { path: "02.jpg".into(), taken_at: None }];
+        let id = keep(&library, Source { name: "Card".into(), path: card, left_out, ..Default::default() });
+        assert_eq!(sync(&library, &id).imported, 2);
+        assert!(!paths(&library).iter().any(|path| path.ends_with("02.jpg")));
+    }
+
+    #[test]
     fn a_scan_knows_what_the_vault_has_and_had() {
         let (_tmp, library, card) = new_card();
         let scan = || library.scan_folder(&card, |_, _| {}).unwrap();
