@@ -15,7 +15,7 @@ export function DetailPanelTrigger() {
         aria-expanded={open}
         variant="outline"
         size="icon-sm"
-        className="size-6 rounded-full bg-transparent text-muted-foreground aria-expanded:bg-accent aria-expanded:text-foreground"
+        className="size-6 rounded-full bg-transparent text-muted-foreground aria-expanded:bg-accent aria-expanded:text-foreground dark:bg-transparent dark:aria-expanded:bg-accent"
       >
         <SquareMenuIcon className="size-3.5" />
       </SidebarTrigger>

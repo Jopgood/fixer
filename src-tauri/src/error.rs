@@ -9,6 +9,9 @@ pub enum Error {
     /// Something the person can put right: a bad date, an empty name, the wrong folder.
     #[error("{0}")]
     Invalid(String),
+    /// Asked to stop, by whoever is waiting for the result.
+    #[error("Stopped.")]
+    Stopped,
     #[error("No vault is open.")]
     NoVault,
     /// ImageIO or the Keychain, on a machine that isn't a Mac.

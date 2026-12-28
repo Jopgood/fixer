@@ -7,7 +7,7 @@ import { displayName } from "@/lib/format";
 import { SHORTCUTS } from "@/lib/shortcuts";
 import { cn } from "@/lib/utils";
 
-const controlClass = "bg-panel/80";
+const controlClass = "bg-panel/80 dark:bg-panel/80";
 
 /** Present mode's caption and controls, along the bottom; shown while the mouse moves. */
 export function PresentBar({

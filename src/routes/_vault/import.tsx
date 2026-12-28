@@ -1,4 +1,4 @@
-import { createFileRoute, Navigate } from "@tanstack/react-router";
+import { createFileRoute, Navigate, useNavigate } from "@tanstack/react-router";
 import { z } from "zod";
 
 import { BrowserTopbar } from "@/components/browser/browser-topbar";
@@ -9,16 +9,13 @@ import { fileName } from "@/lib/folder-photos";
 import { pluralize } from "@/lib/format";
 
 export const Route = createFileRoute("/_vault/import")({
-  validateSearch: z.object({
-    path: z.string().catch(""),
-    /** Start with "Keep as a source" on. */
-    keep: z.boolean().optional().catch(undefined),
-  }),
+  validateSearch: z.object({ path: z.string().catch("") }),
   component: ImportPage,
 });
 
 function ImportPage() {
-  const { path, keep = false } = Route.useSearch();
+  const { path } = Route.useSearch();
+  const navigate = useNavigate();
   const { data: scan, progress, error } = useFolderScan(path, !!path);
   const folder = scan?.path ?? path;
   const source = useSources().find((source) => source.path === folder);
@@ -31,9 +28,14 @@ function ImportPage() {
         {scan && <span className="text-muted-foreground">{pluralize(scan.photos.length, "photo")}</span>}
       </BrowserTopbar>
       {scan ? (
-        <ImportPicker key={scan.path} scan={scan} keep={keep} />
+        <ImportPicker key={scan.path} scan={scan} />
       ) : (
-        <FolderScanning path={path} progress={progress} error={error} />
+        <FolderScanning
+          path={path}
+          progress={progress}
+          error={error}
+          onCancel={() => void navigate({ to: "/photos" })}
+        />
       )}
     </div>
   );

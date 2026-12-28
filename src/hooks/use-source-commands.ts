@@ -2,7 +2,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 
 import { useImportPhotos } from "@/hooks/use-import-photos";
-import { useLibraryBusy } from "@/lib/api/library";
+import { useIsStoppingImport, useLibraryBusy, useStopImport, useSyncingSourceId } from "@/lib/api/library";
 import { useRemoveSource, useSaveSource, type SourceState } from "@/lib/api/sources";
 import { revealInFinder } from "@/lib/api/vault";
 import type { Command } from "@/lib/commands";
@@ -14,6 +14,9 @@ export function useSourceCommands() {
   const busy = useLibraryBusy();
   const { syncSource } = useImportPhotos();
   const removeSource = useRemoveSource();
+  const syncingId = useSyncingSourceId();
+  const { mutateAsync: stopImport } = useStopImport();
+  const stopping = useIsStoppingImport();
   const saveSource = useSaveSource();
 
   return (source: SourceState) =>
@@ -27,6 +30,11 @@ export function useSourceCommands() {
         run: () => void syncSource(source),
         enabled: source.connected && !busy,
       },
+      stop: {
+        label: "Stop syncing",
+        run: () => void stopImport().catch(reported),
+        enabled: source.id === syncingId && !stopping,
+      },
       reveal: {
         label: "Show in Finder",
         run: () => void revealInFinder(source.path).catch(reported),
@@ -36,8 +44,8 @@ export function useSourceCommands() {
         label: "Remove source",
         run: () =>
           // `mutate`'s own callbacks are dropped once the menu this was picked from closes.
-          void removeSource
-            .mutateAsync(source.id)
+          void (source.id === syncingId ? stopImport() : Promise.resolve())
+            .then(() => removeSource.mutateAsync(source.id))
             .then(() =>
               closeWithVault(
                 toast(`Removed ${source.name}`, {

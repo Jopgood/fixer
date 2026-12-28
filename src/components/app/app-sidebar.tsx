@@ -20,6 +20,7 @@ import { MenuCommands } from "@/components/menu/menu-commands";
 import { SourceMenu } from "@/components/menu/source-menu";
 import { SourceIcon } from "@/components/sources/source-icon";
 import { ConnectedDot } from "@/components/sources/connected-dot";
+import { SyncStatus } from "@/components/sources/sync-status";
 import { Button } from "@/components/ui/button";
 import { ButtonTooltip } from "@/components/ui/button-tooltip";
 import { Kbd } from "@/components/ui/kbd";
@@ -37,6 +38,7 @@ import {
 import { useLibraryCommands } from "@/hooks/use-library-commands";
 import { useLibraryCounts } from "@/hooks/use-library-counts";
 import { useSidebarSections } from "@/hooks/use-sidebar-sections";
+import { useSyncingSourceId } from "@/lib/api/library";
 import { useSources } from "@/lib/api/sources";
 import type { Command } from "@/lib/commands";
 import { SHORTCUTS } from "@/lib/shortcuts";
@@ -66,6 +68,7 @@ export function AppSidebar() {
   const { views, collections } = useSidebarSections();
   const counts = useLibraryCounts();
   const sources = useSources();
+  const syncingId = useSyncingSourceId();
   const { newCollection, addSource } = useLibraryCommands();
   const formatForDisplay = useFormatForDisplay();
   const viewCounts = { ...counts, suggestions: counts.waiting };
@@ -134,7 +137,7 @@ export function AppSidebar() {
                     <span className={cn("flex-1 truncate", !source.connected && "text-muted-foreground")}>
                       {source.name}
                     </span>
-                    {source.connected && <ConnectedDot />}
+                    {source.id === syncingId ? <SyncStatus /> : source.connected && <ConnectedDot />}
                   </Link>
                 </SidebarNavItem>
               ))}

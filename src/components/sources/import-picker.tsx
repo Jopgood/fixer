@@ -28,7 +28,7 @@ import { cn } from "@/lib/utils";
 const EVERYTHING: DateRange = { from: "", to: "" };
 
 /** Choose which of a folder's photos to import, by date and then one by one. */
-export function ImportPicker({ scan, keep }: { scan: FolderScan; keep: boolean }) {
+export function ImportPicker({ scan }: { scan: FolderScan }) {
   const { path, name, photos, videos, lastImport } = scan;
   const navigate = useNavigate();
   const busy = useLibraryBusy();
@@ -40,7 +40,7 @@ export function ImportPicker({ scan, keep }: { scan: FolderScan; keep: boolean }
   const sinceLast: DateRange | null = lastImport ? { from: lastImport.slice(0, 16), to: "" } : null;
   const [range, setRange] = useState(sinceLast ?? EVERYTHING);
   const [changed, setChanged] = useState<ReadonlySet<string>>(new Set());
-  const [keeping, setKeeping] = useState<Keeping>({ keep, automatic: false });
+  const [keeping, setKeeping] = useState<Keeping>({ keep: false, automatic: false });
 
   const inRange = useMemo(
     () => photos.filter((photo) => isInRange(photo.takenAt, range.from, range.to)),
@@ -110,8 +110,8 @@ export function ImportPicker({ scan, keep }: { scan: FolderScan; keep: boolean }
                 aria-pressed={active}
                 onClick={() => setRange(preset.range)}
                 className={cn(
-                  "rounded-full bg-transparent font-normal text-muted-foreground shadow-none",
-                  active && "bg-accent text-foreground",
+                  "rounded-full bg-transparent font-normal text-muted-foreground shadow-none dark:bg-transparent",
+                  active && "bg-accent text-foreground dark:bg-accent",
                 )}
               >
                 {preset.label}
@@ -138,7 +138,6 @@ export function ImportPicker({ scan, keep }: { scan: FolderScan; keep: boolean }
           path={path}
           value={keeping}
           onChange={(change) => setKeeping((old) => ({ ...old, ...change }))}
-          defaultOpen={keep}
         />
       </aside>
 

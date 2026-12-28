@@ -3,7 +3,7 @@ import { useSourceCommands } from "@/hooks/use-source-commands";
 import type { SourceState } from "@/lib/api/sources";
 
 export function SourceMenu({ source }: { source: SourceState }) {
-  const { sync, reveal, remove } = useSourceCommands()(source);
+  const { sync, stop, reveal, remove } = useSourceCommands()(source);
 
-  return <MenuCommands sections={[[sync, reveal], [remove]]} />;
+  return <MenuCommands sections={[[stop.enabled ? stop : sync, reveal], [remove]]} />;
 }

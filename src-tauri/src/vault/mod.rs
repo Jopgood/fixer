@@ -98,9 +98,16 @@ pub fn modified(path: &Path) -> Option<SystemTime> {
 /// Every non-hidden file under `root`, sorted. Hidden entries (`.fixer`, `.DS_Store`,
 /// Fixer's temp files) are skipped; symlinks are not followed.
 pub fn walk(root: &Path) -> Result<Vec<PathBuf>> {
+    walk_while(root, || true)
+}
+
+/// `walk`, giving up with what it has found so far once `go_on` is false.
+pub fn walk_while(root: &Path, go_on: impl Fn() -> bool) -> Result<Vec<PathBuf>> {
     let mut files = Vec::new();
     let mut dirs = vec![root.to_path_buf()];
-    while let Some(dir) = dirs.pop() {
+    while go_on()
+        && let Some(dir) = dirs.pop()
+    {
         for entry in fs::read_dir(&dir)? {
             let entry = entry?;
             // Safe because macOS 14 (the minimum) keeps offloaded iCloud files under their

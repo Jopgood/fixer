@@ -1,6 +1,14 @@
 import { FolderSearchIcon } from "lucide-react";
 
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { Button } from "@/components/ui/button";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
 import { Progress } from "@/components/ui/progress";
 import type { Progress as Counts } from "@/lib/api/library";
 import { placeNoun } from "@/lib/folder-photos";
@@ -11,10 +19,12 @@ export function FolderScanning({
   path,
   progress,
   error,
+  onCancel,
 }: {
   path: string;
   progress: Counts | null;
   error: unknown;
+  onCancel: () => void;
 }) {
   const { done = 0, total = 0 } = progress ?? {};
 
@@ -34,6 +44,11 @@ export function FolderScanning({
         </EmptyDescription>
       </EmptyHeader>
       {!error && <Progress value={total ? (done / total) * 100 : 0} className="h-1 w-48" />}
+      <EmptyContent>
+        <Button variant="outline" size="sm" onClick={onCancel}>
+          {error ? "Go back" : "Cancel"}
+        </Button>
+      </EmptyContent>
     </Empty>
   );
 }

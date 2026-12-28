@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import {
   useIsMutating,
+  useMutationState,
   useMutation,
   useQuery,
   useQueryClient,
@@ -35,6 +36,34 @@ export function useIsImporting(): boolean {
   return useIsMutating({ mutationKey: IMPORT }) > 0;
 }
 
+/** The source being synced, by itself or because someone asked. */
+export function useSyncingSourceId(): string | null {
+  const [asked] = useMutationState({
+    filters: { mutationKey: IMPORT, status: "pending" },
+    select: ({ state }) => {
+      const args = state.variables as { id?: string; options?: ImportOptions } | undefined;
+      return args?.id ?? args?.options?.sourceId;
+    },
+  });
+  const { data: byItself } = useQuery({
+    ...sourcesQueryOptions,
+    enabled: false,
+    select: (sources) => sources.find((source) => source.syncing)?.id,
+  });
+  return asked ?? byItself ?? null;
+}
+
+const STOP_IMPORT = ["stop-import"];
+
+/** Stop the import or source sync that's running. Settles once it has stopped. */
+export function useStopImport() {
+  return useMutation({ mutationKey: STOP_IMPORT, mutationFn: () => invoke<void>("stop_import") });
+}
+
+export function useIsStoppingImport(): boolean {
+  return useIsMutating({ mutationKey: STOP_IMPORT }) > 0;
+}
+
 /** What an import did (mirrors `ImportReport` in Rust). */
 export type ImportReport = {
   imported: number;
@@ -48,6 +77,8 @@ export type ImportReport = {
   videos: number;
   other: number;
   failed: string[];
+  /** Someone stopped it before the end. What it had copied stays. */
+  stopped: boolean;
 };
 
 /** What to bring in from a folder (mirrors `ImportOptions` in Rust). Paths are relative to it. */

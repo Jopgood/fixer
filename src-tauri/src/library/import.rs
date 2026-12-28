@@ -12,7 +12,7 @@ use crate::vault::edit::Edit;
 use crate::vault::history;
 use crate::vault::sidecar::{self, Sidecar};
 use crate::vault::source::{self, LeftOut, Source};
-use crate::vault::{self, relative_path, walk};
+use crate::vault::{self, relative_path, walk_while};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::fs;
@@ -59,6 +59,8 @@ pub struct ImportReport {
     pub other: usize,
     /// `<file>: <reason>` for each photo that couldn't be copied.
     pub failed: Vec<String>,
+    /// Asked to stop before it had finished. What it had copied by then stays.
+    pub stopped: bool,
     /// Skipped by `settled_only`.
     #[serde(skip)]
     pub unsettled: usize,
@@ -86,6 +88,7 @@ impl Library {
         options: &ImportOptions,
         progress: impl Fn(usize, usize),
     ) -> Result<ImportReport> {
+        let stopping = self.locks.stop_import.requested();
         let _busy = self.lock();
         let vault = self.vault.path.canonicalize()?;
         let folder = self.outside_vault(folder)?;
@@ -93,20 +96,26 @@ impl Library {
 
         let mut report = ImportReport::default();
         let mut photos = Vec::new();
-        for file in walk(&folder)? {
+        for file in walk_while(&folder, || !stopping())? {
             match media::kind(&file) {
                 Kind::Photo => photos.push(file),
                 Kind::Video => report.videos += 1,
                 Kind::Other => report.other += 1,
             }
         }
+        if stopping() {
+            return Ok(ImportReport { stopped: true, ..Default::default() });
+        }
         if let Some(chosen) = &options.photos {
             photos.retain(|file| file.strip_prefix(&folder).is_ok_and(|path| chosen.contains(path)));
         }
         let total = photos.len() * 2;
         let imported_at = dates::timestamp();
-        let looked = |done| progress(done, total);
-        let (new, latest) = self.find_new(photos, &folder, source.as_ref(), options, &mut report, looked)?;
+        let go_on = |done| {
+            progress(done, total);
+            !stopping()
+        };
+        let (new, latest) = self.find_new(photos, &folder, source.as_ref(), options, &mut report, go_on)?;
 
         let mut to = match &source {
             Some(source) => Folders::for_source(self, &vault, source)?,
@@ -132,7 +141,10 @@ impl Library {
         };
         let already = total - new.len();
         for (i, photo) in new.into_iter().enumerate() {
-            progress(already + i + 1, total);
+            if import.report.stopped || !go_on(already + i + 1) {
+                import.report.stopped = true;
+                break;
+            }
             let label = photo.path.display().to_string();
             let dir = to.pick(&import.source, &photo);
             let into = relative_path(&vault, &dir);
@@ -148,12 +160,21 @@ impl Library {
                 Err(e) => import.report.failed.push(format!("{label}: {e}")),
             }
         }
-        progress(total, total);
-        import.latest = latest;
-        if source.is_none() || import.report.did_something() {
+        if !import.report.stopped {
+            progress(total, total);
+            import.latest = latest;
+        }
+        if import.report.did_something() || (source.is_none() && !import.report.stopped) {
             save(&import);
         }
         Ok(import.report)
+    }
+
+    /// Stop the import that's running, once it's done with the photo it's on, and wait until
+    /// it has.
+    pub fn stop_import(&self) {
+        self.locks.stop_import.request();
+        drop(self.lock());
     }
 
     /// `folder` with its real path, if photos can be imported from it.
@@ -175,7 +196,7 @@ impl Library {
         source: Option<&Source>,
         options: &ImportOptions,
         report: &mut ImportReport,
-        progress: impl Fn(usize),
+        go_on: impl Fn(usize) -> bool,
     ) -> Result<(Vec<NewPhoto>, Option<String>)> {
         let deleted_for_good = history::deleted_hashes(&self.vault.path)?;
         let rules = source.filter(|_| options.photos.is_none());
@@ -184,7 +205,10 @@ impl Library {
         let mut latest = None;
         let mut new = Vec::new();
         for (i, file) in photos.into_iter().enumerate() {
-            progress(i + 1);
+            if !go_on(i + 1) {
+                report.stopped = true;
+                break;
+            }
             let relative = file.strip_prefix(folder).unwrap_or(&file).to_path_buf();
             if options.settled_only && !has_settled(&file) {
                 report.unsettled += 1;

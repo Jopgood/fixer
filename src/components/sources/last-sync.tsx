@@ -12,6 +12,9 @@ export function LastSync({ sync, source }: { sync: SourceSync; source: SourceSta
     <section aria-label="Last sync" className="flex flex-col gap-3 rounded-lg border bg-card p-4">
       <div>
         <h2 className="text-sm font-semibold">{pluralize(added(sync), "photo")} added</h2>
+        {sync.stopped && (
+          <p className="text-muted-foreground">Stopped before the end. The next sync carries on from here.</p>
+        )}
         {sync.duplicates > 0 && (
           <p className="text-muted-foreground">
             {sync.duplicates.toLocaleString()} {sync.duplicates === 1 ? "was" : "were"} already here.

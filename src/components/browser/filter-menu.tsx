@@ -23,7 +23,7 @@ export function FilterMenu() {
             size="icon-sm"
             aria-label="Filter"
             className={cn(
-              "rounded-full bg-transparent text-muted-foreground aria-expanded:bg-accent",
+              "rounded-full bg-transparent text-muted-foreground aria-expanded:bg-accent dark:bg-transparent dark:aria-expanded:bg-accent",
               filter.length > 0 && "border-primary text-primary hover:text-primary",
             )}
           >

@@ -7,7 +7,7 @@ use crate::index::{ByNameAndTime, SourceFile};
 use crate::media::{self, Kind};
 use crate::vault::history;
 use crate::vault::source::{self, Source};
-use crate::vault::{self, relative_path, walk};
+use crate::vault::{self, relative_path, walk_while};
 use serde::Serialize;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -65,9 +65,10 @@ impl Library {
     /// in the vault when the name, time and size all match, and is new if not: importing it
     /// still checks the hash.
     pub fn scan_folder(&self, folder: &Path, progress: impl Fn(usize, usize)) -> Result<FolderScan> {
+        let stopping = self.locks.stop_scan.requested();
         let folder = self.outside_vault(folder)?;
         let (mut files, mut videos) = (Vec::new(), 0);
-        for file in walk(&folder)? {
+        for file in walk_while(&folder, || !stopping())? {
             match media::kind(&file) {
                 Kind::Photo => files.push(file),
                 Kind::Video => videos += 1,
@@ -80,7 +81,7 @@ impl Library {
         let mut photos = Vec::with_capacity(total);
         for batch in files.chunks(SAVE_EVERY) {
             let mut read = Vec::with_capacity(batch.len());
-            for file in batch {
+            for file in batch.iter().take_while(|_| !stopping()) {
                 let known = self.read_source_file(file)?;
                 let status = match &known.hash {
                     Some(hash) => match self.index.find_hash(hash)? {
@@ -101,10 +102,18 @@ impl Library {
             }
             self.index.save_source_files(&read)?;
         }
+        if stopping() {
+            return Err(Error::Stopped);
+        }
         let imports = history::imports::<serde::de::IgnoredAny>(&self.vault.path)?;
         let last_import = imports.into_iter().filter(|i| i.source == folder).filter_map(|i| i.latest).max();
         let name = folder.file_name().unwrap_or_default().to_string_lossy().into_owned();
         Ok(FolderScan { path: folder, name, photos, videos, last_import })
+    }
+
+    /// Stop reading folders for `scan_folder`.
+    pub fn stop_scan(&self) {
+        self.locks.stop_scan.request();
     }
 
     fn looks_like(&self, file: &Path, read: &SourceFile, in_vault: &ByNameAndTime) -> PhotoStatus {
@@ -377,6 +386,50 @@ mod tests {
         let all =
             ["2026/2026-12-24 Card/01.jpg", "2026/2026-12-26 Card/02.jpg", "2026/2026-12-26 Card/03.jpg"];
         assert_eq!(paths(&library), all);
+    }
+
+    #[test]
+    fn a_stopped_sync_keeps_what_it_copied_and_is_carried_on() {
+        let (_tmp, library, card) = new_card();
+        let id = keep(&library, Source { name: "Card".into(), path: card.clone(), ..Default::default() });
+        let stop_at = |at| {
+            let progress = |done, _| {
+                if done == at {
+                    library.locks.stop_import.request();
+                }
+            };
+            library.sync_source(&id, ImportOptions::default(), progress).unwrap()
+        };
+        // Still looking: nothing is copied, and there's nothing to record.
+        let report = stop_at(2);
+        assert_eq!((report.imported, report.stopped), (0, true));
+        assert!(library.syncs(&id).unwrap().is_empty());
+
+        // As the third is about to be copied.
+        let report = stop_at(6);
+        assert_eq!((report.imported, report.stopped), (2, true));
+        assert_eq!(library.syncs(&id).unwrap()[0].report.imported, 2);
+        assert_eq!(library.scan_folder(&card, |_, _| {}).unwrap().last_import, None);
+
+        let report = sync(&library, &id);
+        assert_eq!((report.imported, report.duplicates, report.stopped), (1, 2, false));
+        let all =
+            ["2026/2026-12-24 Card/01.jpg", "2026/2026-12-26 Card/02.jpg", "2026/2026-12-26 Card/03.jpg"];
+        assert_eq!(paths(&library), all);
+    }
+
+    #[test]
+    fn a_stopped_scan_keeps_what_it_read() {
+        let (_tmp, library, card) = new_card();
+        let file = card.join("00.jpg");
+        fs::copy(fixtures("source/a.jpg"), &file).unwrap();
+        let stopped = library.scan_folder(&card, |done, _| {
+            assert_eq!(done, 1);
+            library.stop_scan();
+        });
+        assert!(matches!(stopped, Err(Error::Stopped)));
+        assert!(library.index.source_file(&file.to_string_lossy(), &vault::stamp(&file)).unwrap().is_some());
+        assert_eq!(library.scan_folder(&card, |_, _| {}).unwrap().photos.len(), 4);
     }
 
     #[test]

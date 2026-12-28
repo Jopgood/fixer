@@ -83,7 +83,17 @@ fn every_command_answers_the_page() {
     let report = page.ok("import_folder", json!({ "source": source, "options": {} }));
     assert_eq!(
         keys(&report),
-        set(&["imported", "duplicates", "deleted", "restored", "undated", "videos", "other", "failed"])
+        set(&[
+            "imported",
+            "duplicates",
+            "deleted",
+            "restored",
+            "undated",
+            "videos",
+            "other",
+            "failed",
+            "stopped"
+        ])
     );
     assert_eq!(report["imported"], 3);
 
@@ -191,6 +201,8 @@ fn every_command_answers_the_page() {
 
     // Sources: a folder is looked through, kept, synced and forgotten again.
     let card = crate::library::test_support::copy_fixture("scans", &tmp.path().join("Card"));
+    page.ok("stop_scan", json!({}));
+    page.ok("stop_import", json!({}));
     let scan = page.ok("scan_folder", json!({ "path": card }));
     assert_eq!(keys(&scan), set(&["path", "name", "photos", "videos", "lastImport"]));
     assert_eq!(keys(&scan["photos"][0]), set(&["path", "takenAt", "status"]));

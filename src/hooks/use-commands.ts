@@ -38,7 +38,7 @@ export function useCommands(): CommandGroup[] {
   const keyed = useKeyCommands();
   const deleted = useDeletedCommands();
   const filters = useFilters();
-  const { importFolder, addSource, newCollection } = useLibraryCommands();
+  const { importFolder, addSource, stopImport, newCollection } = useLibraryCommands();
   const rebuild = useRebuild();
   const checkVault = useCheckVault();
   const closeVault = useCloseVault();
@@ -78,6 +78,7 @@ export function useCommands(): CommandGroup[] {
           { ...openSourceCommands.remove, label: `Remove source ${openSource.name}` },
         ]
       : []),
+    stopImport,
     importFolder,
     addSource,
     ...sources.map((source) => ({ ...sourceCommands(source).sync, label: `Sync ${source.name}` })),

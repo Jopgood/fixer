@@ -20,6 +20,7 @@ export type ProgressToastProps = {
   detail?: string;
   progress?: Progress | null;
   steps?: ProgressStep[];
+  action?: { label: string; onClick: () => void; disabled?: boolean };
 };
 
 /** Shows the toast, or updates it in place if `id` is already showing. */

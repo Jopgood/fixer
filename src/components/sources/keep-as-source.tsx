@@ -12,15 +12,13 @@ export function KeepAsSource({
   path,
   value: { keep, automatic },
   onChange,
-  defaultOpen,
 }: {
   path: string;
   value: Keeping;
   onChange: (change: Partial<Keeping>) => void;
-  defaultOpen: boolean;
 }) {
   return (
-    <Accordion type="single" collapsible defaultValue={defaultOpen ? "options" : undefined}>
+    <Accordion type="single" collapsible>
       <AccordionItem value="options">
         <AccordionTrigger className="py-1 text-xs">Options</AccordionTrigger>
         <AccordionContent className="flex flex-col gap-3 pt-2 pb-1 text-xs">

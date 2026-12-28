@@ -19,6 +19,13 @@ pub async fn scan_folder<R: Runtime>(
     .await
 }
 
+/// Not async, so it takes effect before a scan the page asks for next.
+#[tauri::command]
+pub fn stop_scan(state: State<AppState>) -> Result<()> {
+    state.library()?.stop_scan();
+    Ok(())
+}
+
 #[tauri::command]
 pub async fn folder_thumb(state: State<'_, AppState>, path: String) -> Result<String> {
     on_library(&state, move |library| {

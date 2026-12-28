@@ -39,6 +39,15 @@ pub async fn import_folder<R: Runtime>(
 }
 
 #[tauri::command]
+pub async fn stop_import(state: State<'_, AppState>) -> Result<()> {
+    on_library(&state, |library| {
+        library.stop_import();
+        Ok(())
+    })
+    .await
+}
+
+#[tauri::command]
 pub async fn rebuild_index(state: State<'_, AppState>) -> Result<usize> {
     on_library(&state, |library| library.rebuild()).await
 }

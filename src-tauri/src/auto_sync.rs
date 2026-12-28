@@ -1,6 +1,7 @@
 //! Syncing the sources set to do it by themselves: when one is connected, and when
 //! something in it changes.
 
+use crate::commands::library::emit_progress;
 use crate::error::Result;
 use crate::library::{ImportOptions, ImportReport, Library, SETTLES_IN};
 use crate::state::AppState;
@@ -121,15 +122,19 @@ fn look<R: Runtime>(
         }
         let Source { id, name, path, .. } = &watched.source;
         let options = ImportOptions { settled_only: true, ..Default::default() };
+        let progress = emit_progress(app.clone(), "source-progress");
+        // Clears what the last one left, since finding the photos comes first.
+        progress(0, 0);
         library.set_syncing(Some(id));
         let started = app.emit("sources-changed", ());
-        let synced = library.sync_source(id, options, |_, _| {});
+        let synced = library.sync_source(id, options, progress);
         library.set_syncing(None);
         started.and_then(|()| app.emit("sources-changed", ()))?;
         match synced {
             Ok(report) => {
                 watched.failures = 0;
-                if report.unsettled > 0 {
+                // Stopped by the person, so it waits for the next change.
+                if report.unsettled > 0 && !report.stopped {
                     set_changed(&watched.changed, Instant::now());
                 }
                 if report.did_something() && is_open() {

@@ -8,6 +8,7 @@ mod import;
 mod rolls;
 mod smart;
 mod sources;
+mod stop;
 mod suggest;
 mod sync;
 
@@ -30,6 +31,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::SystemTime;
+use stop::Stop;
 
 pub struct Library {
     vault: Vault,
@@ -51,6 +53,8 @@ struct Locks {
     editing: Mutex<()>,
     /// The id of the source syncing by itself now.
     syncing: Mutex<Option<String>>,
+    stop_import: Stop,
+    stop_scan: Stop,
 }
 
 impl Locks {

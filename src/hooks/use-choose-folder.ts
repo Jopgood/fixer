@@ -6,10 +6,8 @@ import { pickFolder } from "@/lib/tauri";
 export function useChooseFolder() {
   const navigate = useNavigate();
 
-  return async ({ keep }: { keep?: boolean } = {}) => {
-    const path = await pickFolder(
-      keep ? "Choose a card or folder to add" : "Choose a folder of photos to import",
-    ).catch(() => null);
-    if (path) await navigate({ to: "/import", search: { path, keep } });
+  return async () => {
+    const path = await pickFolder("Choose a folder of photos to import").catch(() => null);
+    if (path) await navigate({ to: "/import", search: { path } });
   };
 }

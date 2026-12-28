@@ -1,5 +1,7 @@
 import { useState, type ReactNode } from "react";
 
+import { Button } from "@/components/ui/button";
+
 /** A few rows of thumbnails, then a tile that opens the rest in place. */
 export function ThumbRows<T>({
   items,
@@ -22,13 +24,13 @@ export function ThumbRows<T>({
     <div className="grid gap-2.5" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
       {shown.map(children)}
       {more > 0 && (
-        <button
-          type="button"
+        <Button
+          variant="outline"
           onClick={() => setOpen(true)}
-          className="flex aspect-[3/2] items-center justify-center self-start rounded border text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          className="aspect-[3/2] h-auto self-start font-normal text-muted-foreground"
         >
           {more.toLocaleString()} more
-        </button>
+        </Button>
       )}
     </div>
   );

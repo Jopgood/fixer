@@ -143,7 +143,12 @@ export function DeletedBeforeScreen({
           </footer>
         </>
       ) : (
-        <FolderScanning path={source.path} progress={progress} error={error} />
+        <FolderScanning
+          path={source.path}
+          progress={progress}
+          error={error}
+          onCancel={() => void navigate({ to: "/sources/$sourceId", params: { sourceId: source.id } })}
+        />
       )}
     </div>
   );

@@ -65,13 +65,18 @@ export const syncsQueryOptions = (id: string) =>
     queryFn: () => invoke<SourceSync[]>("list_syncs", { id }),
   });
 
-/** What's in a folder now: read again each time a screen opens on it. */
+/** What's in a folder now: read again each time a screen opens on it, until it's left. */
 export function useFolderScan(path: string, enabled = true) {
   const [progress, setProgress] = useState<Progress | null>(null);
   const scan = useQuery({
     queryKey: [...FOLDER_SCAN, path],
-    queryFn: () =>
-      withEvents("scan-progress", setProgress, () => invoke<FolderScan>("scan_folder", { path })),
+    queryFn: ({ signal }) => {
+      signal.addEventListener("abort", () => void invoke("stop_scan").catch(() => {}), { once: true });
+      return withEvents("scan-progress", setProgress, () => {
+        signal.throwIfAborted();
+        return invoke<FolderScan>("scan_folder", { path });
+      });
+    },
     enabled,
     gcTime: 0,
     meta: { quiet: true },
