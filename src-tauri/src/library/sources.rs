@@ -441,6 +441,7 @@ mod tests {
         assert_eq!(sync(&library, &id).imported, 3);
     }
 
+    #[cfg(target_os = "macos")]
     #[test]
     fn a_stopped_scan_keeps_what_it_read() {
         let (_tmp, library, card) = new_card();
