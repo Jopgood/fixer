@@ -11,6 +11,7 @@
 
 mod ai;
 mod app_settings;
+mod auto_sync;
 mod commands;
 mod content_hash;
 mod dates;
@@ -68,6 +69,7 @@ fn handler<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + Sync
         commands::vault::open_vault,
         commands::library::list_assets,
         commands::library::import_folder,
+        commands::library::stop_import,
         commands::library::rebuild_index,
         commands::library::sync_vault,
         commands::library::preview,
@@ -81,6 +83,14 @@ fn handler<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + Sync
         commands::collections::save_collection,
         commands::kit::get_kit,
         commands::kit::save_kit,
+        commands::sources::scan_folder,
+        commands::sources::stop_scan,
+        commands::sources::folder_thumb,
+        commands::sources::list_sources,
+        commands::sources::save_source,
+        commands::sources::remove_source,
+        commands::sources::sync_source,
+        commands::sources::list_syncs,
         commands::sidebar::get_sidebar_order,
         commands::sidebar::save_sidebar_order,
         commands::sidebar::tap_trackpad,

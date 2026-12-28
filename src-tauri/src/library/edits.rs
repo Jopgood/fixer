@@ -34,6 +34,7 @@ impl Library {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::library::ImportOptions;
     use crate::library::test_support::*;
     use crate::vault::sidecar;
     use crate::vault::suggestion::{Status, Suggestion, SuggestionKind};
@@ -41,7 +42,9 @@ mod tests {
     #[test]
     fn edits_reach_the_sidecar_and_the_index() {
         let (tmp, library) = new_library();
-        library.import(&copy_fixture("scans", &tmp.path().join("scans")), false, |_, _| {}).unwrap();
+        library
+            .import(&copy_fixture("scans", &tmp.path().join("scans")), &ImportOptions::default(), |_, _| {})
+            .unwrap();
         let ids: Vec<i64> = library.assets().unwrap().iter().map(|a| a.id).collect();
 
         library.edit_assets(&ids[..2], &Edit::AddTags(vec!["Places | Boston".into()])).unwrap();
@@ -59,7 +62,9 @@ mod tests {
     #[test]
     fn reviews_only_the_picked_suggestions() {
         let (tmp, library) = new_library();
-        library.import(&copy_fixture("scans", &tmp.path().join("scans")), false, |_, _| {}).unwrap();
+        library
+            .import(&copy_fixture("scans", &tmp.path().join("scans")), &ImportOptions::default(), |_, _| {})
+            .unwrap();
         let id = library.assets().unwrap()[0].id;
         let photo = library.photo(id).unwrap();
         let suggestion = |kind: &str, value: &str| Suggestion {
@@ -96,7 +101,9 @@ mod tests {
         use crate::dates::DateSource;
 
         let (tmp, library) = new_library();
-        library.import(&copy_fixture("scans", &tmp.path().join("scans")), false, |_, _| {}).unwrap();
+        library
+            .import(&copy_fixture("scans", &tmp.path().join("scans")), &ImportOptions::default(), |_, _| {})
+            .unwrap();
         let ids: Vec<i64> = library.assets().unwrap().iter().map(|a| a.id).collect();
         let edit = |edit: Edit| library.edit_assets(&ids, &edit).unwrap().remove(0);
 

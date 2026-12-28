@@ -1,74 +1,88 @@
 import { toast } from "sonner";
 
-import { useImportFolder, type ImportReport, type Progress } from "@/lib/api/library";
-import { pluralize } from "@/lib/format";
+import {
+  useImportFolder,
+  useStopImport,
+  useSyncSource,
+  type ImportOptions,
+  type ImportReport,
+  type Progress,
+} from "@/lib/api/library";
+import type { Source } from "@/lib/api/sources";
+import { added, progressDetail, reportDetail, reportTitle } from "@/lib/import-report";
 import { isToastShowing, showProgressToast } from "@/lib/progress-toast";
 import { reported } from "@/lib/query-client";
-import { pickFolder } from "@/lib/tauri";
-import { closeWithVault } from "@/lib/vault-toasts";
 import { activityStore } from "@/stores/activity-store";
 
 const IMPORT_TOAST = "import";
 
-/** Long enough to read what was skipped and decide. */
-const OFFER_MS = 20_000;
+async function withProgress(
+  start: (onProgress: (progress: Progress) => void) => Promise<ImportReport>,
+  stop: () => Promise<void>,
+  title: string,
+  nothingNew: string,
+) {
+  let latest: Progress | null = null;
+  let stopping = false;
+  const show = () =>
+    showProgressToast(IMPORT_TOAST, {
+      title,
+      detail: progressDetail(latest),
+      progress: latest,
+      action: {
+        label: stopping ? "Stopping…" : "Stop",
+        disabled: stopping,
+        onClick: () => {
+          stopping = true;
+          show();
+          void stop().catch(reported);
+        },
+      },
+    });
 
-function skipped(report: ImportReport) {
-  const parts = [
-    report.duplicates && `${pluralize(report.duplicates, "duplicate")} skipped`,
-    report.restored && `${report.restored.toLocaleString()} restored`,
-    report.deleted && `${report.deleted.toLocaleString()} deleted before, skipped`,
-    report.videos && `${pluralize(report.videos, "video")} skipped`,
-    report.other && `${pluralize(report.other, "other file")} skipped`,
-    report.failed.length && `${report.failed.length.toLocaleString()} failed`,
-  ];
-  return parts.filter(Boolean).join(" · ") || undefined;
+  activityStore.actions.setImportProgress(null);
+  show();
+  try {
+    const report = await start((progress) => {
+      latest = progress;
+      activityStore.actions.setProgress(progress);
+      activityStore.actions.setImportProgress(progress);
+      if (isToastShowing(IMPORT_TOAST)) show();
+    });
+    const showResult = added(report) ? toast.success : report.failed.length ? toast.error : toast;
+    const worthSaying = added(report) || report.failed.length || report.stopped;
+    showResult(worthSaying ? reportTitle(report) : nothingNew, {
+      description: reportDetail(report),
+      closeButton: true,
+    });
+  } catch {
+    reported();
+  } finally {
+    toast.dismiss(IMPORT_TOAST);
+    activityStore.actions.setProgress(null);
+  }
 }
 
-function showProgress(progress: Progress) {
-  activityStore.actions.setProgress(progress);
-  if (!progress.total || !isToastShowing(IMPORT_TOAST)) return;
-  showProgressToast(IMPORT_TOAST, {
-    title: `Importing ${pluralize(progress.total, "photo")}`,
-    detail: `${progress.done.toLocaleString()} of ${progress.total.toLocaleString()}`,
-    progress,
-  });
-}
-
-/** Pick a folder and copy it into the vault, with progress across the top and in a toast. */
+/** Copy photos into the vault, with progress across the top and in a toast. */
 export function useImportPhotos() {
   const importFolder = useImportFolder();
+  const syncSource = useSyncSource();
+  const { mutateAsync: stop } = useStopImport();
 
-  const run = async (source: string, bringBack: boolean) => {
-    showProgressToast(IMPORT_TOAST, { title: "Importing photos", detail: "Getting ready…" });
-    try {
-      const report = await importFolder.mutateAsync({
-        source,
-        bringBack,
-        onProgress: showProgress,
-      });
-      const show =
-        report.imported || report.restored ? toast.success : report.failed.length ? toast.error : toast;
-      closeWithVault(
-        show(`Imported ${pluralize(report.imported, "photo")}`, {
-          description: skipped(report),
-          closeButton: true,
-          ...(report.deleted && {
-            action: { label: "Bring back", onClick: () => void run(source, true) },
-            duration: OFFER_MS,
-          }),
-        }),
-      );
-    } catch {
-      reported();
-    } finally {
-      toast.dismiss(IMPORT_TOAST);
-      activityStore.actions.setProgress(null);
-    }
-  };
-
-  return async () => {
-    const source = await pickFolder("Choose a folder of photos to import").catch(() => null);
-    if (source) await run(source, false);
+  return {
+    importPhotos: (source: string, options: ImportOptions) =>
+      withProgress(
+        (onProgress) => importFolder.mutateAsync({ source, options, onProgress }),
+        stop,
+        "Importing photos",
+        "Nothing new to import",
+      ),
+    syncSource: ({ id, name }: Source, bringBack = false) =>
+      withProgress(
+        (onProgress) => syncSource.mutateAsync({ id, bringBack, onProgress }),
+        stop,
+        `Syncing ${name}`,
+        `Nothing new in ${name}`,
+      ),
   };
 }

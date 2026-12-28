@@ -24,6 +24,19 @@ pub fn check_with_time(date: &str) -> Result<()> {
     }
 }
 
+/// Whether a photo was taken between `from` and `to`, either of which can be empty. Both ends
+/// are included whole: up to `2026-12-26` means until midnight. A photo with no date is only
+/// in a range with no ends.
+pub fn in_range(taken: Option<&str>, from: &str, to: &str) -> bool {
+    if from.is_empty() && to.is_empty() {
+        return true;
+    }
+    taken.is_some_and(|taken| {
+        let until = taken.get(..to.len()).unwrap_or(taken);
+        taken >= from && (to.is_empty() || until <= to)
+    })
+}
+
 fn is_valid(date: &str, with_time: bool) -> bool {
     // Pad to a full timestamp so chrono checks the month and day really exist.
     let full = match date.len() {
@@ -102,6 +115,25 @@ pub fn shot_date(sidecar: &Sidecar, exif: Option<&str>) -> (Option<String>, Date
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ranges_include_both_ends_whole() {
+        let taken = Some("2026-12-26T18:30:41");
+        for (from, to) in [
+            ("", ""),
+            ("2026-12-26", "2026-12-26"),
+            ("2026-12-26T18:30", "2026-12-26T18:30"),
+            ("2026", "2026-12"),
+            ("", "2026-12-26T19:00"),
+            ("2026-12-24T14:20", ""),
+        ] {
+            assert!(in_range(taken, from, to), "{from} to {to}");
+        }
+        for (from, to) in [("2026-12-27", ""), ("2026-12-26T18:31", ""), ("", "2026-12-26T18:29")] {
+            assert!(!in_range(taken, from, to), "{from} to {to}");
+        }
+        assert!(in_range(None, "", "") && !in_range(None, "2026", ""));
+    }
 
     #[test]
     fn partial_dates() {

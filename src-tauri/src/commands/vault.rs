@@ -60,5 +60,6 @@ async fn start<R: Runtime>(
     let vault = library.vault().clone();
     let library = std::sync::Arc::new(library);
     state.set_library(library.clone(), crate::watch::start(app, &library));
+    crate::auto_sync::start(app.clone(), std::sync::Arc::downgrade(&library));
     Ok(vault)
 }

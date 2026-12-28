@@ -13,12 +13,15 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as VaultRouteImport } from './routes/_vault'
 import { Route as VaultBrowseRouteImport } from './routes/_vault/_browse'
 import { Route as VaultDeletedRouteImport } from './routes/_vault/deleted'
+import { Route as VaultImportRouteImport } from './routes/_vault/import'
 import { Route as VaultKitRouteImport } from './routes/_vault/kit'
 import { Route as VaultSettingsRouteImport } from './routes/_vault/settings'
 import { Route as VaultBrowseFavouritesRouteImport } from './routes/_vault/_browse/favourites'
 import { Route as VaultBrowsePhotosRouteImport } from './routes/_vault/_browse/photos'
 import { Route as VaultBrowseSuggestionsRouteImport } from './routes/_vault/_browse/suggestions'
 import { Route as VaultBrowseCollectionsCollectionIdRouteImport } from './routes/_vault/_browse/collections.$collectionId'
+import { Route as VaultSourcesSourceIdIndexRouteImport } from './routes/_vault/sources.$sourceId.index'
+import { Route as VaultSourcesSourceIdDeletedRouteImport } from './routes/_vault/sources.$sourceId.deleted'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -36,6 +39,11 @@ const VaultBrowseRoute = VaultBrowseRouteImport.update({
 const VaultDeletedRoute = VaultDeletedRouteImport.update({
   id: '/deleted',
   path: '/deleted',
+  getParentRoute: () => VaultRoute,
+} as any)
+const VaultImportRoute = VaultImportRouteImport.update({
+  id: '/import',
+  path: '/import',
   getParentRoute: () => VaultRoute,
 } as any)
 const VaultKitRoute = VaultKitRouteImport.update({
@@ -69,26 +77,44 @@ const VaultBrowseCollectionsCollectionIdRoute =
     path: '/collections/$collectionId',
     getParentRoute: () => VaultBrowseRoute,
   } as any)
+const VaultSourcesSourceIdIndexRoute =
+  VaultSourcesSourceIdIndexRouteImport.update({
+    id: '/sources/$sourceId/',
+    path: '/sources/$sourceId/',
+    getParentRoute: () => VaultRoute,
+  } as any)
+const VaultSourcesSourceIdDeletedRoute =
+  VaultSourcesSourceIdDeletedRouteImport.update({
+    id: '/sources/$sourceId/deleted',
+    path: '/sources/$sourceId/deleted',
+    getParentRoute: () => VaultRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/deleted': typeof VaultDeletedRoute
+  '/import': typeof VaultImportRoute
   '/kit': typeof VaultKitRoute
   '/settings': typeof VaultSettingsRoute
   '/favourites': typeof VaultBrowseFavouritesRoute
   '/photos': typeof VaultBrowsePhotosRoute
   '/suggestions': typeof VaultBrowseSuggestionsRoute
   '/collections/$collectionId': typeof VaultBrowseCollectionsCollectionIdRoute
+  '/sources/$sourceId/deleted': typeof VaultSourcesSourceIdDeletedRoute
+  '/sources/$sourceId/': typeof VaultSourcesSourceIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/deleted': typeof VaultDeletedRoute
+  '/import': typeof VaultImportRoute
   '/kit': typeof VaultKitRoute
   '/settings': typeof VaultSettingsRoute
   '/favourites': typeof VaultBrowseFavouritesRoute
   '/photos': typeof VaultBrowsePhotosRoute
   '/suggestions': typeof VaultBrowseSuggestionsRoute
   '/collections/$collectionId': typeof VaultBrowseCollectionsCollectionIdRoute
+  '/sources/$sourceId/deleted': typeof VaultSourcesSourceIdDeletedRoute
+  '/sources/$sourceId': typeof VaultSourcesSourceIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -96,46 +122,58 @@ export interface FileRoutesById {
   '/_vault': typeof VaultRouteWithChildren
   '/_vault/_browse': typeof VaultBrowseRouteWithChildren
   '/_vault/deleted': typeof VaultDeletedRoute
+  '/_vault/import': typeof VaultImportRoute
   '/_vault/kit': typeof VaultKitRoute
   '/_vault/settings': typeof VaultSettingsRoute
   '/_vault/_browse/favourites': typeof VaultBrowseFavouritesRoute
   '/_vault/_browse/photos': typeof VaultBrowsePhotosRoute
   '/_vault/_browse/suggestions': typeof VaultBrowseSuggestionsRoute
   '/_vault/_browse/collections/$collectionId': typeof VaultBrowseCollectionsCollectionIdRoute
+  '/_vault/sources/$sourceId/deleted': typeof VaultSourcesSourceIdDeletedRoute
+  '/_vault/sources/$sourceId/': typeof VaultSourcesSourceIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/deleted'
+    | '/import'
     | '/kit'
     | '/settings'
     | '/favourites'
     | '/photos'
     | '/suggestions'
     | '/collections/$collectionId'
+    | '/sources/$sourceId/deleted'
+    | '/sources/$sourceId/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/deleted'
+    | '/import'
     | '/kit'
     | '/settings'
     | '/favourites'
     | '/photos'
     | '/suggestions'
     | '/collections/$collectionId'
+    | '/sources/$sourceId/deleted'
+    | '/sources/$sourceId'
   id:
     | '__root__'
     | '/'
     | '/_vault'
     | '/_vault/_browse'
     | '/_vault/deleted'
+    | '/_vault/import'
     | '/_vault/kit'
     | '/_vault/settings'
     | '/_vault/_browse/favourites'
     | '/_vault/_browse/photos'
     | '/_vault/_browse/suggestions'
     | '/_vault/_browse/collections/$collectionId'
+    | '/_vault/sources/$sourceId/deleted'
+    | '/_vault/sources/$sourceId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -171,6 +209,13 @@ declare module '@tanstack/react-router' {
       path: '/deleted'
       fullPath: '/deleted'
       preLoaderRoute: typeof VaultDeletedRouteImport
+      parentRoute: typeof VaultRoute
+    }
+    '/_vault/import': {
+      id: '/_vault/import'
+      path: '/import'
+      fullPath: '/import'
+      preLoaderRoute: typeof VaultImportRouteImport
       parentRoute: typeof VaultRoute
     }
     '/_vault/kit': {
@@ -215,6 +260,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VaultBrowseCollectionsCollectionIdRouteImport
       parentRoute: typeof VaultBrowseRoute
     }
+    '/_vault/sources/$sourceId/': {
+      id: '/_vault/sources/$sourceId/'
+      path: '/sources/$sourceId'
+      fullPath: '/sources/$sourceId/'
+      preLoaderRoute: typeof VaultSourcesSourceIdIndexRouteImport
+      parentRoute: typeof VaultRoute
+    }
+    '/_vault/sources/$sourceId/deleted': {
+      id: '/_vault/sources/$sourceId/deleted'
+      path: '/sources/$sourceId/deleted'
+      fullPath: '/sources/$sourceId/deleted'
+      preLoaderRoute: typeof VaultSourcesSourceIdDeletedRouteImport
+      parentRoute: typeof VaultRoute
+    }
   }
 }
 
@@ -240,15 +299,21 @@ const VaultBrowseRouteWithChildren = VaultBrowseRoute._addFileChildren(
 interface VaultRouteChildren {
   VaultBrowseRoute: typeof VaultBrowseRouteWithChildren
   VaultDeletedRoute: typeof VaultDeletedRoute
+  VaultImportRoute: typeof VaultImportRoute
   VaultKitRoute: typeof VaultKitRoute
   VaultSettingsRoute: typeof VaultSettingsRoute
+  VaultSourcesSourceIdDeletedRoute: typeof VaultSourcesSourceIdDeletedRoute
+  VaultSourcesSourceIdIndexRoute: typeof VaultSourcesSourceIdIndexRoute
 }
 
 const VaultRouteChildren: VaultRouteChildren = {
   VaultBrowseRoute: VaultBrowseRouteWithChildren,
   VaultDeletedRoute: VaultDeletedRoute,
+  VaultImportRoute: VaultImportRoute,
   VaultKitRoute: VaultKitRoute,
   VaultSettingsRoute: VaultSettingsRoute,
+  VaultSourcesSourceIdDeletedRoute: VaultSourcesSourceIdDeletedRoute,
+  VaultSourcesSourceIdIndexRoute: VaultSourcesSourceIdIndexRoute,
 }
 
 const VaultRouteWithChildren = VaultRoute._addFileChildren(VaultRouteChildren)

@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 const THUMB_SIZE: i64 = 512;
 const PREVIEW_SIZE: i64 = 2560;
 const AI_COPY_SIZE: i64 = 1024;
+const FOLDER_THUMBS: &str = "folder-thumbs";
 
 pub struct Cache {
     dir: PathBuf,
@@ -59,6 +60,19 @@ impl Cache {
         let path = self.dir.join("ai").join(format!("{}.jpg", content_hash::hex(hash)));
         make_once(&path, || media::thumbnail(photo, &path, AI_COPY_SIZE))?;
         Ok(path)
+    }
+
+    /// A thumbnail of a photo outside the vault, for choosing what to import.
+    pub fn folder_thumb(&self, photo: &Path, stamp: &str) -> Result<PathBuf> {
+        let key = blake3::hash(format!("{}\n{stamp}", photo.display()).as_bytes()).to_hex();
+        let path = self.dir.join(FOLDER_THUMBS).join(format!("{key}.jpg"));
+        make_once(&path, || media::thumbnail(photo, &path, THUMB_SIZE))?;
+        Ok(path)
+    }
+
+    /// Cards come and go, so these are only kept until the vault is next opened.
+    pub fn clear_folder_thumbs(&self) {
+        let _ = fs::remove_dir_all(self.dir.join(FOLDER_THUMBS));
     }
 
     fn sharded(&self, kind: &str, hash: &str) -> PathBuf {

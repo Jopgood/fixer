@@ -24,8 +24,8 @@ export function QuickFilters({ ids }: { ids: readonly QuickFilterId[] }) {
           aria-pressed={id === quick}
           onClick={() => void updateSearch({ quick: id })}
           className={cn(
-            "rounded-full bg-transparent font-normal text-muted-foreground shadow-none focus-visible:ring-inset",
-            id === quick && "bg-accent text-foreground",
+            "rounded-full bg-transparent font-normal text-muted-foreground shadow-none focus-visible:ring-inset dark:bg-transparent",
+            id === quick && "bg-accent text-foreground dark:bg-accent",
           )}
         >
           {id ? QUICK_FILTERS[id].label : "All"}

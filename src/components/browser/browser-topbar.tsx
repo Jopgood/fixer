@@ -8,7 +8,11 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
 
-export type Crumbs = { section: string; page: string };
+export type Crumbs = {
+  /** A link when it's a page of its own. */
+  section: ReactNode;
+  page: string;
+};
 
 /** Where you are. Doubles as the window's drag handle. */
 export function BrowserTopbar({ crumbs, children }: { crumbs: Crumbs; children?: ReactNode }) {

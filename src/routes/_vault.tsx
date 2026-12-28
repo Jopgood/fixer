@@ -9,6 +9,7 @@ import { PresentMode } from "@/components/present/present-mode";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { useEmbedPhotosInBackground } from "@/hooks/use-embed-photos-in-background";
 import { useResetOnNavigate } from "@/hooks/use-reset-on-navigate";
+import { useSourceEvents } from "@/hooks/use-source-events";
 import { useVaultSync } from "@/hooks/use-vault-sync";
 import { useVaultHotkeys } from "@/hooks/use-vault-hotkeys";
 import { aiSettingsQueryOptions } from "@/lib/api/ai-settings";
@@ -17,6 +18,7 @@ import { collectionsQueryOptions } from "@/lib/api/collections";
 import { kitQueryOptions } from "@/lib/api/kit";
 import { recentlyDeletedQueryOptions } from "@/lib/api/recently-deleted";
 import { sidebarOrderQueryOptions } from "@/lib/api/sidebar";
+import { sourcesQueryOptions } from "@/lib/api/sources";
 import { vaultStore } from "@/stores/vault-store";
 
 /** Everything inside an open vault. Without one, back to the welcome screen. */
@@ -33,6 +35,7 @@ export const Route = createFileRoute("/_vault")({
       queryClient.ensureQueryData(kitQueryOptions),
       queryClient.ensureQueryData(sidebarOrderQueryOptions),
       queryClient.ensureQueryData(recentlyDeletedQueryOptions),
+      queryClient.ensureQueryData(sourcesQueryOptions),
     ]);
   },
   component: VaultLayout,
@@ -43,6 +46,7 @@ function VaultLayout() {
   useResetOnNavigate();
   useEmbedPhotosInBackground();
   useVaultSync();
+  useSourceEvents();
 
   return (
     <SidebarProvider

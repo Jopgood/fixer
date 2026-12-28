@@ -235,13 +235,16 @@ impl SuggestRun {
 
 #[cfg(test)]
 mod tests {
+    use crate::library::ImportOptions;
     use crate::library::test_support::*;
     use crate::vault::edit::Edit;
 
     #[test]
     fn estimates_only_frames_without_suggestions_and_says_why_it_cant_run() {
         let (tmp, library) = new_library();
-        library.import(&copy_fixture("scans", &tmp.path().join("scans")), false, |_, _| {}).unwrap();
+        library
+            .import(&copy_fixture("scans", &tmp.path().join("scans")), &ImportOptions::default(), |_, _| {})
+            .unwrap();
         let ids: Vec<i64> = library.assets().unwrap().iter().map(|a| a.id).collect();
         let first = library.photo(ids[0]).unwrap();
         library.add_suggestions(&first, vec![Default::default()]).unwrap();
@@ -255,7 +258,9 @@ mod tests {
     #[test]
     fn vocabulary_is_the_most_used_tags() {
         let (tmp, library) = new_library();
-        library.import(&copy_fixture("scans", &tmp.path().join("scans")), false, |_, _| {}).unwrap();
+        library
+            .import(&copy_fixture("scans", &tmp.path().join("scans")), &ImportOptions::default(), |_, _| {})
+            .unwrap();
         let ids: Vec<i64> = library.assets().unwrap().iter().map(|a| a.id).collect();
         library.edit_assets(&ids, &Edit::AddTags(vec!["film".into()])).unwrap();
         library.edit_assets(&ids[..1], &Edit::AddTags(vec!["dusk".into()])).unwrap();

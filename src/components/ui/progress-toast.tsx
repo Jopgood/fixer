@@ -1,6 +1,7 @@
 import { CheckIcon, XIcon } from "lucide-react";
 import { toast } from "sonner";
 
+import { Button } from "@/components/ui/button";
 import { ButtonTooltip } from "@/components/ui/button-tooltip";
 import { Progress } from "@/components/ui/progress";
 import type { ProgressToastProps } from "@/lib/progress-toast";
@@ -66,7 +67,14 @@ function StepList({ steps }: { steps: NonNullable<ProgressToastProps["steps"]> }
   );
 }
 
-export function ProgressToast({ id, title, detail, progress, steps }: ProgressToastProps & { id: string }) {
+export function ProgressToast({
+  id,
+  title,
+  detail,
+  progress,
+  steps,
+  action,
+}: ProgressToastProps & { id: string }) {
   const percent = progress?.total ? (100 * progress.done) / progress.total : 0;
   return (
     <div className="relative flex w-(--width) items-start gap-3 overflow-hidden rounded-md border border-border bg-popover p-4 text-sm text-popover-foreground shadow-lg">
@@ -80,6 +88,11 @@ export function ProgressToast({ id, title, detail, progress, steps }: ProgressTo
         {detail && <div className="text-muted-foreground">{detail}</div>}
         {steps && <StepList steps={steps} />}
       </div>
+      {action && (
+        <Button variant="outline" size="sm" disabled={action.disabled} onClick={action.onClick}>
+          {action.label}
+        </Button>
+      )}
       <ButtonTooltip label="Close" className="z-[999999999]">
         <button
           type="button"

@@ -10,7 +10,7 @@ type Dict = CFDictionary<CFString, CFType>;
 
 pub fn read(path: &Path) -> Result<Info> {
     let source = source(path)?;
-    let Some(props) = (unsafe { source.properties_at_index(0, None) }) else { return Ok(Info::default()) };
+    let props = unsafe { source.properties_at_index(0, None) }.ok_or_else(|| unreadable(path))?;
     let props: &Dict = unsafe { props.cast_unchecked() };
     let exif = unsafe { sub(props, kCGImagePropertyExifDictionary) };
     let tiff = unsafe { sub(props, kCGImagePropertyTIFFDictionary) };
@@ -85,8 +85,11 @@ fn write_jpeg(path: &Path, out: &Path, max: Option<i64>) -> Result<()> {
 
 fn source(path: &Path) -> Result<CFRetained<CGImageSource>> {
     let url = CFURL::from_file_path(path).ok_or_else(|| Error::Media("bad path".into()))?;
-    unsafe { CGImageSource::with_url(&url, None) }
-        .ok_or_else(|| Error::Media(format!("can't read {}", path.display())))
+    unsafe { CGImageSource::with_url(&url, None) }.ok_or_else(|| unreadable(path))
+}
+
+fn unreadable(path: &Path) -> Error {
+    Error::Media(format!("can't read {}", path.display()))
 }
 
 fn sub(dict: &Dict, key: &CFString) -> Option<CFRetained<Dict>> {
