@@ -38,6 +38,7 @@ export function PhotoMenu() {
         [photo.accept, photo.reject],
         aiEnabled ? [selected.suggest] : [],
         [photo.rename, selected.reveal],
+        [photo.delete],
       ]}
     />
   );

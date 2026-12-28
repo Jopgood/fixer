@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 
 #[derive(Serialize, Clone, Debug, Default, PartialEq)]
 pub struct SyncReport {
-    /// Photos read again or dropped, taken off a roll, and collection copies settled.
+    /// Photos read again or dropped, taken off a roll or cleared out, and collection copies settled.
     pub changed: usize,
     /// Photos whose sidecar had a conflict copy merged in.
     pub merged: usize,
@@ -20,7 +20,8 @@ pub struct SyncReport {
 
 impl Library {
     /// Merge conflict copies, read again each photo whose file or sidecar changed since it
-    /// was indexed, drop rows whose photo is gone, and convert the rolls of an older vault.
+    /// was indexed, drop rows whose photo is gone, convert the rolls of an older vault, and
+    /// clear out Recently Deleted if that's turned on.
     /// `progress(done, total)` counts the photos read, from 0: the first can take a while
     /// when iCloud has to download it.
     pub fn sync(&self, progress: impl Fn(usize, usize)) -> Result<SyncReport> {
@@ -54,7 +55,9 @@ impl Library {
         }
         let merged = self.merge_sidecar_copies(&files)?;
         let converted = self.convert_rolls()?;
-        Ok(SyncReport { changed: stale.len() + gone.len() + settled + converted, merged })
+        // Last, so a photo restored on another Mac has been read as restored.
+        let cleared = self.clear_recently_deleted()?;
+        Ok(SyncReport { changed: stale.len() + gone.len() + settled + converted + cleared, merged })
     }
 
     /// Read every photo again. Returns how many there are.
@@ -220,7 +223,7 @@ mod tests {
     /// Two Macs: one vault folder, an index each.
     fn two_macs() -> (tempfile::TempDir, Library, Library) {
         let (tmp, mac_a) = new_library();
-        mac_a.import(&copy_fixture("scans", &tmp.path().join("scans")), |_, _| {}).unwrap();
+        mac_a.import(&copy_fixture("scans", &tmp.path().join("scans")), false, |_, _| {}).unwrap();
         let mac_b = Library::open(mac_a.vault().clone(), &tmp.path().join("index-b")).unwrap();
         let seen = RefCell::new(Vec::new());
         assert_eq!(mac_b.sync(|done, total| seen.borrow_mut().push((done, total))).unwrap().changed, 3);

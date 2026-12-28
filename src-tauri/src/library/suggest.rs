@@ -87,10 +87,11 @@ impl Library {
         Ok(frames)
     }
 
-    /// The vault's most-used tags, most used first.
+    /// The vault's most-used tags, most used first, Recently Deleted aside.
     fn tag_vocabulary(&self) -> Result<Vec<String>> {
         let mut counts = HashMap::<String, usize>::new();
-        for tag in self.assets()?.into_iter().flat_map(|asset| asset.tags) {
+        let kept = self.assets()?.into_iter().filter(|asset| asset.deleted_at.is_none());
+        for tag in kept.flat_map(|asset| asset.tags) {
             *counts.entry(tag).or_default() += 1;
         }
         let mut tags: Vec<_> = counts.into_iter().collect();
@@ -240,7 +241,7 @@ mod tests {
     #[test]
     fn estimates_only_frames_without_suggestions_and_says_why_it_cant_run() {
         let (tmp, library) = new_library();
-        library.import(&copy_fixture("scans", &tmp.path().join("scans")), |_, _| {}).unwrap();
+        library.import(&copy_fixture("scans", &tmp.path().join("scans")), false, |_, _| {}).unwrap();
         let ids: Vec<i64> = library.assets().unwrap().iter().map(|a| a.id).collect();
         let first = library.photo(ids[0]).unwrap();
         library.add_suggestions(&first, vec![Default::default()]).unwrap();
@@ -254,10 +255,12 @@ mod tests {
     #[test]
     fn vocabulary_is_the_most_used_tags() {
         let (tmp, library) = new_library();
-        library.import(&copy_fixture("scans", &tmp.path().join("scans")), |_, _| {}).unwrap();
+        library.import(&copy_fixture("scans", &tmp.path().join("scans")), false, |_, _| {}).unwrap();
         let ids: Vec<i64> = library.assets().unwrap().iter().map(|a| a.id).collect();
         library.edit_assets(&ids, &Edit::AddTags(vec!["film".into()])).unwrap();
         library.edit_assets(&ids[..1], &Edit::AddTags(vec!["dusk".into()])).unwrap();
         assert_eq!(library.tag_vocabulary().unwrap(), ["film", "dusk"]);
+        library.edit_assets(&ids[..1], &Edit::Deleted(true)).unwrap();
+        assert_eq!(library.tag_vocabulary().unwrap(), ["film"]);
     }
 }

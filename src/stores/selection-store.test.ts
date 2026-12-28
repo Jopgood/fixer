@@ -33,6 +33,15 @@ describe("selectionStore", () => {
     expect(picked()).toEqual([12]);
   });
 
+  it("⌘-click on a picked photo moves focus to one still picked", () => {
+    actions.focus(10);
+    actions.toggle(12);
+    actions.toggle(12);
+    expect(selectionStore.state).toMatchObject({ focusedId: 10, anchorId: 10 });
+    actions.toggle(10);
+    expect(selectionStore.state.focusedId).toBeNull();
+  });
+
   it("select all keeps focus, or focuses the first", () => {
     actions.selectAll(order);
     expect(selectionStore.state.focusedId).toBe(10);

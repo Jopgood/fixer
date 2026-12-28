@@ -42,6 +42,13 @@ pub fn timestamp() -> String {
     chrono::Utc::now().format("%Y-%m-%dT%H:%M:%SZ").to_string()
 }
 
+/// `days` before now, written like `timestamp` so the two sort together. `None` when that is
+/// further back than a date can go.
+pub fn days_ago(days: u32) -> Option<String> {
+    let then = chrono::Utc::now().checked_sub_signed(chrono::Duration::days(days.into()))?;
+    Some(then.format("%Y-%m-%dT%H:%M:%SZ").to_string())
+}
+
 /// Today in local time, `2026-12-16`.
 pub fn today() -> String {
     chrono::Local::now().format("%Y-%m-%d").to_string()

@@ -24,7 +24,12 @@ export function OptionSelect({
       <SelectTrigger size="sm" aria-label={label} className={className}>
         <SelectValue />
       </SelectTrigger>
-      <SelectContent>
+      <SelectContent
+        onKeyDown={(event) => {
+          // Or the Enter that picks an option goes on to press the first button of a dialog it opens.
+          if (event.key === "Enter") event.preventDefault();
+        }}
+      >
         {emptyLabel !== undefined && <SelectItem value={EMPTY}>{emptyLabel}</SelectItem>}
         {options.map((option) => (
           <SelectItem className={className} key={option.value} value={option.value}>

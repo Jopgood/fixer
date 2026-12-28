@@ -35,9 +35,11 @@ export const selectionStore = createStore(initialSelection, ({ setState }) => ({
   toggle: (id: number) =>
     setState(({ focusedId, pickedIds }) => {
       const next = new Set(pickedIds.size ? pickedIds : focusedId !== null ? [focusedId] : []);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return { focusedId: id, pickedIds: next, anchorId: id };
+      const removed = next.delete(id);
+      if (!removed) next.add(id);
+      // Focus can't stay on a photo taken off: a photo in focus is acted on.
+      const focused = removed ? ([...next].at(-1) ?? null) : id;
+      return { focusedId: focused, pickedIds: next, anchorId: focused };
     }),
 
   /** ⇧-click: everything between the anchor and this one, in grid order. */

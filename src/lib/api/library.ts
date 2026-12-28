@@ -25,6 +25,10 @@ export function useIsImporting(): boolean {
 export type ImportReport = {
   imported: number;
   duplicates: number;
+  /** Skipped because they were deleted from the vault before. */
+  deleted: number;
+  /** Taken back out of Recently Deleted. */
+  restored: number;
   videos: number;
   other: number;
   failed: string[];
@@ -35,8 +39,19 @@ export function useImportFolder() {
 
   return useMutation({
     mutationKey: IMPORT,
-    mutationFn: ({ source, onProgress }: { source: string; onProgress: (p: Progress) => void }) =>
-      withEvents("import-progress", onProgress, () => invoke<ImportReport>("import_folder", { source })),
+    mutationFn: ({
+      source,
+      bringBack,
+      onProgress,
+    }: {
+      source: string;
+      /** Include photos deleted from the vault before. */
+      bringBack: boolean;
+      onProgress: (p: Progress) => void;
+    }) =>
+      withEvents("import-progress", onProgress, () =>
+        invoke<ImportReport>("import_folder", { source, bringBack }),
+      ),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: assetsQueryOptions.queryKey }),
   });
 }

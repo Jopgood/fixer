@@ -26,6 +26,7 @@ mod recent_vaults;
 mod search;
 mod state;
 mod tags;
+mod trash;
 mod updates;
 mod vault;
 mod watch;
@@ -73,6 +74,9 @@ fn handler<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + Sync
         commands::library::full_preview,
         commands::edits::edit_assets,
         commands::edits::review_suggestions,
+        commands::deleted::delete_for_good,
+        commands::deleted::get_recently_deleted,
+        commands::deleted::save_recently_deleted,
         commands::collections::list_collections,
         commands::collections::save_collection,
         commands::kit::get_kit,

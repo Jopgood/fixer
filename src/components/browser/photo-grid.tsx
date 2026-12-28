@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, type MouseEvent, type ReactNode } from 
 import { GridEmpty, type GridEmptyProps } from "@/components/browser/grid-empty";
 import { PhotoTile } from "@/components/browser/photo-tile";
 import { CommandContextMenu } from "@/components/menu/command-context-menu";
-import { PhotoMenu } from "@/components/menu/photo-menu";
 import { useGridAnchor } from "@/hooks/use-grid-anchor";
 import { useGridLayout } from "@/hooks/use-grid-layout";
 import { useGridNavigation } from "@/hooks/use-grid-navigation";
@@ -13,15 +12,20 @@ import type { Asset } from "@/lib/api/assets";
 import { photoIdAt, photoMenuTarget } from "@/lib/context-menu";
 import { cn } from "@/lib/utils";
 import { selectionStore } from "@/stores/selection-store";
-import { uiStore } from "@/stores/ui-store";
 
 type PhotoGridProps = {
   assets: Asset[];
   /** Scrolls with the grid, above the first row. */
   header: ReactNode;
   empty?: GridEmptyProps;
+  /** The context menu over a photo. */
+  menu: ReactNode;
+  /** Under each photo, in place of its name. */
+  captionOf?: (asset: Asset) => string;
+  /** A double-click. */
+  onOpen?: (id: number) => void;
   /** Hidden rather than unmounted in the loupe, so the scroll position survives. */
-  hidden: boolean;
+  hidden?: boolean;
   /** Back to the top whenever this changes (another view, another tab). */
   scrollResetKey: string;
 };
@@ -30,7 +34,16 @@ type PhotoGridProps = {
  * The virtualised grid: only rows near the viewport exist, so a vault of
  * tens of thousands of photos scrolls as lightly as a small one.
  */
-export function PhotoGrid({ assets, header, empty, hidden, scrollResetKey }: PhotoGridProps) {
+export function PhotoGrid({
+  assets,
+  header,
+  empty,
+  menu,
+  captionOf,
+  onOpen,
+  hidden,
+  scrollResetKey,
+}: PhotoGridProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLDivElement>(null);
   const { columns, rowHeight, headerHeight } = useGridLayout(scrollRef, headerRef);
@@ -70,13 +83,9 @@ export function PhotoGrid({ assets, header, empty, hidden, scrollResetKey }: Pho
     if (id === null) event.preventDefault();
     else selectionStore.actions.focusForMenu(id);
   };
-  const handleOpen = useCallback((id: number) => {
-    selectionStore.actions.focus(id);
-    uiStore.actions.setLoupe(true);
-  }, []);
 
   return (
-    <CommandContextMenu content={<PhotoMenu />}>
+    <CommandContextMenu content={menu}>
       <div
         ref={scrollRef}
         {...photoMenuTarget()}
@@ -100,7 +109,13 @@ export function PhotoGrid({ assets, header, empty, hidden, scrollResetKey }: Pho
                 }}
               >
                 {assets.slice(row.index * columns, (row.index + 1) * columns).map((asset) => (
-                  <PhotoTile key={asset.id} asset={asset} onSelect={handleSelect} onOpen={handleOpen} />
+                  <PhotoTile
+                    key={asset.id}
+                    asset={asset}
+                    caption={captionOf?.(asset)}
+                    onSelect={handleSelect}
+                    onOpen={onOpen}
+                  />
                 ))}
               </div>
             ))}

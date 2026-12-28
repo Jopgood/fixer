@@ -15,6 +15,7 @@ import { aiSettingsQueryOptions } from "@/lib/api/ai-settings";
 import { assetsQueryOptions } from "@/lib/api/assets";
 import { collectionsQueryOptions } from "@/lib/api/collections";
 import { kitQueryOptions } from "@/lib/api/kit";
+import { recentlyDeletedQueryOptions } from "@/lib/api/recently-deleted";
 import { sidebarOrderQueryOptions } from "@/lib/api/sidebar";
 import { vaultStore } from "@/stores/vault-store";
 
@@ -31,6 +32,7 @@ export const Route = createFileRoute("/_vault")({
       queryClient.ensureQueryData(collectionsQueryOptions),
       queryClient.ensureQueryData(kitQueryOptions),
       queryClient.ensureQueryData(sidebarOrderQueryOptions),
+      queryClient.ensureQueryData(recentlyDeletedQueryOptions),
     ]);
   },
   component: VaultLayout,

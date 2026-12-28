@@ -27,6 +27,20 @@ export function formatRelativeTime(iso: string, now = Date.now()): string {
   return formatDate(iso.slice(0, 10));
 }
 
+/** `Today`, `Yesterday`, `24 December`, `24 December 2025` in another year. */
+export function formatDay(iso: string, now = new Date()): string {
+  const date = new Date(iso);
+  const midnight = (day: Date) => new Date(day.getFullYear(), day.getMonth(), day.getDate()).getTime();
+  const daysAgo = Math.round((midnight(now) - midnight(date)) / 86_400_000);
+  if (daysAgo === 0) return "Today";
+  if (daysAgo === 1) return "Yesterday";
+  return date.toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: date.getFullYear() === now.getFullYear() ? undefined : "numeric",
+  });
+}
+
 /** `1 photo`, `36 photos`. */
 export function pluralize(count: number, singular: string, plural = `${singular}s`): string {
   return `${count.toLocaleString()} ${count === 1 ? singular : plural}`;

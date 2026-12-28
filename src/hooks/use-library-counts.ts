@@ -1,9 +1,10 @@
 import { useMemo } from "react";
 
-import { useAssets } from "@/lib/api/assets";
+import { useAssets, useDeletedAssets } from "@/lib/api/assets";
 
 export function useLibraryCounts() {
   const assets = useAssets();
+  const deleted = useDeletedAssets().length;
 
   return useMemo(() => {
     const byCollection = new Map<string, number>();
@@ -14,6 +15,6 @@ export function useLibraryCounts() {
       if (asset.suggestions.length) waiting += 1;
       for (const id of asset.collections) byCollection.set(id, (byCollection.get(id) ?? 0) + 1);
     }
-    return { all: assets.length, favourites, waiting, byCollection };
-  }, [assets]);
+    return { all: assets.length, favourites, waiting, deleted, byCollection };
+  }, [assets, deleted]);
 }

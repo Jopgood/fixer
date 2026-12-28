@@ -26,6 +26,7 @@ export function makeAsset(overrides: Partial<Asset> = {}): Asset {
     collections: [],
     caption: null,
     suggestions: [],
+    deletedAt: null,
     ...overrides,
   };
 }

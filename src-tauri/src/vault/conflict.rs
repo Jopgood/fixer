@@ -88,12 +88,12 @@ pub fn keep_version(vault: &Path, file: &Path, version: &Path, changed: SystemTi
     files::write_atomic(&dest, &bytes)
 }
 
-/// A file in `.fixer/` that people's edits change: a roll, a collection, the kit lists or
-/// the sidebar order.
+/// A file in `.fixer/` that people's edits change: a roll, a collection, the kit lists, the
+/// sidebar order or when Recently Deleted clears.
 pub fn is_editable_record(vault: &Path, path: &Path) -> bool {
     let Ok(relative) = path.strip_prefix(vault.join(FIXER_DIR)) else { return false };
     match relative.parent().and_then(Path::to_str) {
-        Some("") => matches!(relative.to_str(), Some("kit.json" | "sidebar.json")),
+        Some("") => matches!(relative.to_str(), Some("kit.json" | "sidebar.json" | "recently-deleted.json")),
         Some("rolls" | "collections") => files::is_record(path),
         _ => false,
     }

@@ -1,6 +1,6 @@
 import { useHotkeys } from "@tanstack/react-hotkeys";
 
-import { SHORTCUTS } from "@/lib/shortcuts";
+import { deleteHotkey, SHORTCUTS } from "@/lib/shortcuts";
 import { selectionStore } from "@/stores/selection-store";
 import { uiStore, useUi } from "@/stores/ui-store";
 
@@ -12,7 +12,7 @@ import { useKeyCommands } from "@/hooks/use-key-commands";
  * open dialog or Present mode suspends them (each is an exclusive scope).
  */
 export function useBrowserHotkeys() {
-  const { selection, viewing } = useKeyCommands();
+  const { selection, viewing, photo } = useKeyCommands();
   const { focused } = useEditTargets();
   const loupe = useUi((s) => s.loupe);
 
@@ -22,6 +22,7 @@ export function useBrowserHotkeys() {
       callback: command.run,
       options: { enabled: command.enabled },
     })),
+    deleteHotkey(photo.delete),
     // In the menu, C labels each collection; the key opens the menu at them.
     {
       hotkey: SHORTCUTS.addToCollection,

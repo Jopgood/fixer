@@ -1,7 +1,7 @@
 import type { Asset, Suggestion } from "@/lib/api/assets";
 
 export type View =
-  | { kind: "all" | "favourites" }
+  | { kind: "all" | "favourites" | "deleted" }
   | { kind: "suggestions"; group: string | null }
   | { kind: "collection"; collectionId: string };
 
@@ -20,10 +20,14 @@ function suggestionKey(s: { kind: string; value: string }) {
 /** An import is one folder. */
 const folderOf = (asset: Asset) => asset.path.slice(0, asset.path.lastIndexOf("/"));
 
-/** The photos a view shows, in order, before any filters. */
+/**
+ * The photos a view shows, in order, before any filters. Recently Deleted is
+ * given its own photos rather than the library's.
+ */
 export function selectViewAssets(assets: Asset[], view: View): Asset[] {
   switch (view.kind) {
     case "all":
+    case "deleted":
       return assets;
     case "favourites":
       return assets.filter((asset) => asset.favorite);

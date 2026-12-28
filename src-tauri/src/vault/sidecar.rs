@@ -26,6 +26,8 @@ pub struct Sidecar {
     pub original_filename: String,
     pub imported_at: String,
     pub favorite: bool,
+    /// When it was put in Recently Deleted; empty for a photo in the library.
+    pub deleted_at: String,
     /// The roll this photo was on in an older vault (`.fixer/rolls/<id>.json`).
     pub roll_id: String,
     /// What that roll said is in this sidecar now.
@@ -72,6 +74,7 @@ pub fn read_file(xmp: &Path) -> Result<Option<Sidecar>> {
         original_filename: text("OriginalFilename"),
         imported_at: text("ImportedAt"),
         favorite: meta.property_bool(NS, "Favorite").is_some_and(|v| v.value),
+        deleted_at: text("DeletedAt"),
         roll_id: text("RollID"),
         roll_converted: meta.property_bool(NS, "RollConverted").is_some_and(|v| v.value),
         stock: text("Stock"),
@@ -132,6 +135,7 @@ impl Sidecar {
         }
         self.favorite |= theirs.favorite;
         if theirs_newer {
+            self.deleted_at = theirs.deleted_at;
             self.roll_id = theirs.roll_id;
             self.roll_converted = theirs.roll_converted;
             self.stock = theirs.stock;
@@ -185,6 +189,7 @@ fn write_fields(meta: &mut XmpMeta, sidecar: &Sidecar) -> Result<()> {
 
     // Optional fields are left out of the file entirely when empty.
     let optional = [
+        ("DeletedAt", &sidecar.deleted_at),
         ("RollID", &sidecar.roll_id),
         ("Stock", &sidecar.stock),
         ("ShotDate", &sidecar.shot_date),
