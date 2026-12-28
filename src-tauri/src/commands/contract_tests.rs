@@ -80,8 +80,11 @@ fn every_command_answers_the_page() {
     assert_eq!(page.ok("open_vault", json!({ "path": vault_path }))["id"], vault["id"]);
 
     let source = crate::library::test_support::copy_fixture("source", &tmp.path().join("Press night"));
-    let report = page.ok("import_folder", json!({ "source": source }));
-    assert_eq!(keys(&report), set(&["imported", "duplicates", "videos", "other", "failed"]));
+    let report = page.ok("import_folder", json!({ "source": source, "bringBack": false }));
+    assert_eq!(
+        keys(&report),
+        set(&["imported", "duplicates", "deleted", "restored", "videos", "other", "failed"])
+    );
     assert_eq!(report["imported"], 3);
 
     let assets = page.ok("list_assets", json!({}));
@@ -94,6 +97,7 @@ fn every_command_answers_the_page() {
             "originalFilename",
             "thumb",
             "favorite",
+            "deletedAt",
             "capturedAt",
             "camera",
             "lens",
@@ -178,6 +182,12 @@ fn every_command_answers_the_page() {
     assert_eq!(keys(camera), set(&["maker", "model", "nickname"]));
     assert_eq!(camera["nickname"], "");
 
+    let clearing = page.ok("get_recently_deleted", json!({}));
+    assert_eq!(clearing, json!({ "clearAfterDays": null }));
+    let clearing = json!({ "clearAfterDays": 30 });
+    page.ok("save_recently_deleted", json!({ "settings": clearing }));
+    assert_eq!(page.ok("get_recently_deleted", json!({})), clearing);
+
     let order = page.ok("get_sidebar_order", json!({}));
     assert_eq!(order, json!({ "views": [], "collections": [] }));
     let order = json!({ "views": ["film", "all"], "collections": [saved["id"]] });
@@ -229,4 +239,13 @@ fn every_command_answers_the_page() {
     let rebuilt =
         rebuilt.as_array().unwrap().iter().find(|a| a["originalFilename"] == edited["originalFilename"]);
     assert_eq!(rebuilt.unwrap()["rating"], 4);
+
+    // Only what's in Recently Deleted can be deleted for good.
+    let report = page.ok("delete_for_good", json!({ "ids": ids }));
+    assert_eq!(report, json!({ "deleted": 0, "failed": [] }));
+    let edit = json!({ "kind": "deleted", "value": true });
+    let removed = &page.ok("edit_assets", json!({ "ids": [id], "edit": edit }))[0];
+    assert!(removed["deletedAt"].is_string());
+    assert_eq!(page.ok("delete_for_good", json!({ "ids": [id] }))["deleted"], 1);
+    assert_eq!(page.ok("list_assets", json!({})).as_array().unwrap().len(), 2);
 }

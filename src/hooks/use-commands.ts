@@ -6,6 +6,7 @@ import { SHORTCUTS } from "@/lib/shortcuts";
 
 import { useFilters } from "@/hooks/use-filters";
 import { useCloseVault } from "@/hooks/use-close-vault";
+import { useDeletedCommands } from "@/hooks/use-deleted-commands";
 import { useEditTargets } from "@/hooks/use-edit-targets";
 import { useGoToCollection } from "@/hooks/use-go-to-collection";
 import { useKeyCommands } from "@/hooks/use-key-commands";
@@ -29,6 +30,7 @@ export function useCommands(): CommandGroup[] {
   const selected = useSelectionCommands();
   const goToCollection = useGoToCollection();
   const keyed = useKeyCommands();
+  const deleted = useDeletedCommands();
   const filters = useFilters();
   const { importFolder, newCollection } = useLibraryCommands();
   const rebuild = useRebuild();
@@ -49,8 +51,9 @@ export function useCommands(): CommandGroup[] {
         selected.addToNew,
         selected.removeFromOpen,
         selected.reveal,
+        keyed.photo.delete,
       ]
-    : [];
+    : [deleted.restore, deleted.deleteForGood];
 
   const ai: Command[] = [selected.suggest, selected.suggestAgain];
 
@@ -78,6 +81,7 @@ export function useCommands(): CommandGroup[] {
     { label: "Go to Favourites", run: () => void navigate({ to: "/favourites" }) },
     { label: "Open Suggestions", run: () => void navigate({ to: "/suggestions" }) },
     ...collections.map(goToCollection),
+    { label: "Go to Recently Deleted", run: () => void navigate({ to: "/deleted" }) },
     { label: "Go to Kit", run: () => void navigate({ to: "/kit" }) },
     { label: "Settings", run: () => void navigate({ to: "/settings" }) },
   ];

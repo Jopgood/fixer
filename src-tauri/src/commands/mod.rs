@@ -4,6 +4,7 @@
 
 pub mod ai;
 pub mod collections;
+pub mod deleted;
 pub mod edits;
 pub mod kit;
 pub mod library;

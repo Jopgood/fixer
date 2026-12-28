@@ -9,9 +9,14 @@ import { activityStore } from "@/stores/activity-store";
 
 const IMPORT_TOAST = "import";
 
+/** Long enough to read what was skipped and decide. */
+const OFFER_MS = 20_000;
+
 function skipped(report: ImportReport) {
   const parts = [
     report.duplicates && `${pluralize(report.duplicates, "duplicate")} skipped`,
+    report.restored && `${report.restored.toLocaleString()} restored`,
+    report.deleted && `${report.deleted.toLocaleString()} deleted before, skipped`,
     report.videos && `${pluralize(report.videos, "video")} skipped`,
     report.other && `${pluralize(report.other, "other file")} skipped`,
     report.failed.length && `${report.failed.length.toLocaleString()} failed`,
@@ -33,19 +38,23 @@ function showProgress(progress: Progress) {
 export function useImportPhotos() {
   const importFolder = useImportFolder();
 
-  return async () => {
-    const source = await pickFolder("Choose a folder of photos to import").catch(() => null);
-    if (!source) return;
+  const run = async (source: string, bringBack: boolean) => {
     showProgressToast(IMPORT_TOAST, { title: "Importing photos", detail: "Getting ready…" });
     try {
       const report = await importFolder.mutateAsync({
         source,
+        bringBack,
         onProgress: showProgress,
       });
-      const show = report.imported ? toast.success : report.failed.length ? toast.error : toast;
+      const show =
+        report.imported || report.restored ? toast.success : report.failed.length ? toast.error : toast;
       show(`Imported ${pluralize(report.imported, "photo")}`, {
         description: skipped(report),
         closeButton: true,
+        ...(report.deleted && {
+          action: { label: "Bring back", onClick: () => void run(source, true) },
+          duration: OFFER_MS,
+        }),
       });
     } catch {
       reported();
@@ -53,5 +62,10 @@ export function useImportPhotos() {
       toast.dismiss(IMPORT_TOAST);
       activityStore.actions.setProgress(null);
     }
+  };
+
+  return async () => {
+    const source = await pickFolder("Choose a folder of photos to import").catch(() => null);
+    if (source) await run(source, false);
   };
 }

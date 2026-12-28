@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 
-import { useAssets } from "@/lib/api/assets";
+import { useAssets, useDeletedAssets } from "@/lib/api/assets";
 import { useSmartScores } from "@/lib/api/smart-search";
 import { applyFilter } from "@/lib/filters";
 import { applyQuickFilter } from "@/lib/quick-filters";
@@ -17,7 +17,9 @@ import { useCurrentView } from "@/hooks/use-current-view";
  */
 export function useViewAssets() {
   const view = useCurrentView();
-  const assets = useAssets();
+  const library = useAssets();
+  const deleted = useDeletedAssets();
+  const assets = view?.kind === "deleted" ? deleted : library;
   const { quick, filter, q } = useBrowseSearch();
   const query = useMemo(() => parseQuery(q), [q]);
   const scores = useSmartScores(query.words);

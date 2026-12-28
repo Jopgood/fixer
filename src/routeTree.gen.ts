@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as VaultRouteImport } from './routes/_vault'
 import { Route as VaultBrowseRouteImport } from './routes/_vault/_browse'
+import { Route as VaultDeletedRouteImport } from './routes/_vault/deleted'
 import { Route as VaultKitRouteImport } from './routes/_vault/kit'
 import { Route as VaultSettingsRouteImport } from './routes/_vault/settings'
 import { Route as VaultBrowseFavouritesRouteImport } from './routes/_vault/_browse/favourites'
@@ -30,6 +31,11 @@ const VaultRoute = VaultRouteImport.update({
 } as any)
 const VaultBrowseRoute = VaultBrowseRouteImport.update({
   id: '/_browse',
+  getParentRoute: () => VaultRoute,
+} as any)
+const VaultDeletedRoute = VaultDeletedRouteImport.update({
+  id: '/deleted',
+  path: '/deleted',
   getParentRoute: () => VaultRoute,
 } as any)
 const VaultKitRoute = VaultKitRouteImport.update({
@@ -66,6 +72,7 @@ const VaultBrowseCollectionsCollectionIdRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/deleted': typeof VaultDeletedRoute
   '/kit': typeof VaultKitRoute
   '/settings': typeof VaultSettingsRoute
   '/favourites': typeof VaultBrowseFavouritesRoute
@@ -75,6 +82,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/deleted': typeof VaultDeletedRoute
   '/kit': typeof VaultKitRoute
   '/settings': typeof VaultSettingsRoute
   '/favourites': typeof VaultBrowseFavouritesRoute
@@ -87,6 +95,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_vault': typeof VaultRouteWithChildren
   '/_vault/_browse': typeof VaultBrowseRouteWithChildren
+  '/_vault/deleted': typeof VaultDeletedRoute
   '/_vault/kit': typeof VaultKitRoute
   '/_vault/settings': typeof VaultSettingsRoute
   '/_vault/_browse/favourites': typeof VaultBrowseFavouritesRoute
@@ -98,6 +107,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/deleted'
     | '/kit'
     | '/settings'
     | '/favourites'
@@ -107,6 +117,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/deleted'
     | '/kit'
     | '/settings'
     | '/favourites'
@@ -118,6 +129,7 @@ export interface FileRouteTypes {
     | '/'
     | '/_vault'
     | '/_vault/_browse'
+    | '/_vault/deleted'
     | '/_vault/kit'
     | '/_vault/settings'
     | '/_vault/_browse/favourites'
@@ -152,6 +164,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof VaultBrowseRouteImport
+      parentRoute: typeof VaultRoute
+    }
+    '/_vault/deleted': {
+      id: '/_vault/deleted'
+      path: '/deleted'
+      fullPath: '/deleted'
+      preLoaderRoute: typeof VaultDeletedRouteImport
       parentRoute: typeof VaultRoute
     }
     '/_vault/kit': {
@@ -220,12 +239,14 @@ const VaultBrowseRouteWithChildren = VaultBrowseRoute._addFileChildren(
 
 interface VaultRouteChildren {
   VaultBrowseRoute: typeof VaultBrowseRouteWithChildren
+  VaultDeletedRoute: typeof VaultDeletedRoute
   VaultKitRoute: typeof VaultKitRoute
   VaultSettingsRoute: typeof VaultSettingsRoute
 }
 
 const VaultRouteChildren: VaultRouteChildren = {
   VaultBrowseRoute: VaultBrowseRouteWithChildren,
+  VaultDeletedRoute: VaultDeletedRoute,
   VaultKitRoute: VaultKitRoute,
   VaultSettingsRoute: VaultSettingsRoute,
 }

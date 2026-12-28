@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatDate, formatDateRange, formatRelativeTime, pluralize } from "@/lib/format";
+import { formatDate, formatDateRange, formatDay, formatRelativeTime, pluralize } from "@/lib/format";
 
 describe("formatDate", () => {
   it("shows partial dates at the precision given", () => {
@@ -40,5 +40,15 @@ describe("pluralize", () => {
     expect(pluralize(1, "frame")).toBe("1 frame");
     expect(pluralize(0, "frame")).toBe("0 frames");
     expect(pluralize(2, "copy", "copies")).toBe("2 copies");
+  });
+});
+
+describe("formatDay", () => {
+  it("names a day the way people say it", () => {
+    const now = new Date(2026, 11, 28, 9);
+    expect(formatDay(new Date(2026, 11, 28, 0, 5).toISOString(), now)).toBe("Today");
+    expect(formatDay(new Date(2026, 11, 27, 23, 55).toISOString(), now)).toBe("Yesterday");
+    expect(formatDay(new Date(2026, 11, 24).toISOString(), now)).toBe("24 December");
+    expect(formatDay(new Date(2025, 11, 24).toISOString(), now)).toBe("24 December 2025");
   });
 });

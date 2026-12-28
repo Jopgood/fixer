@@ -25,6 +25,14 @@ impl IndexRow {
     }
 }
 
+/// A photo in Recently Deleted.
+pub struct DeletedRow {
+    pub id: i64,
+    pub path: String,
+    pub hash: String,
+    pub deleted_at: String,
+}
+
 /// One photo in the grid. Shaped for the page's `Asset` type.
 #[derive(Serialize, Debug)]
 #[serde(rename_all = "camelCase")]
@@ -35,6 +43,8 @@ pub struct Asset {
     /// Absolute path of the thumbnail, once made.
     pub thumb: Option<String>,
     pub favorite: bool,
+    /// When it was put in Recently Deleted.
+    pub deleted_at: Option<String>,
     /// From EXIF.
     pub captured_at: Option<String>,
     pub camera: Option<String>,
@@ -71,6 +81,7 @@ mod tests {
             original_filename: "x.jpg".into(),
             thumb: None,
             favorite: false,
+            deleted_at: None,
             captured_at: None,
             camera: None,
             lens: None,
@@ -98,6 +109,7 @@ mod tests {
             "originalFilename",
             "thumb",
             "favorite",
+            "deletedAt",
             "capturedAt",
             "camera",
             "lens",

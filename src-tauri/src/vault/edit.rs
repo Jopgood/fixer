@@ -13,6 +13,8 @@ use serde::Deserialize;
 pub enum Edit {
     Rating(i32),
     Favorite(bool),
+    /// Into Recently Deleted, or back out. The file stays where it is either way.
+    Deleted(bool),
     /// Display name only; the file keeps its name.
     Title(String),
     /// `dc:description`.
@@ -44,6 +46,9 @@ impl Sidecar {
         match edit {
             Edit::Rating(stars) => self.rating = (*stars).clamp(0, 5),
             Edit::Favorite(favorite) => self.favorite = *favorite,
+            Edit::Deleted(true) if !self.deleted_at.is_empty() => {}
+            Edit::Deleted(true) => self.deleted_at = dates::timestamp(),
+            Edit::Deleted(false) => self.deleted_at.clear(),
             Edit::Title(title) => self.title = title.trim().into(),
             Edit::Caption(caption) => self.caption = caption.trim().into(),
             Edit::Stock(stock) => self.stock = stock.trim().into(),
@@ -118,5 +123,8 @@ mod tests {
         assert!(sidecar.collections.is_empty());
         sidecar.apply(&Edit::Favorite(true));
         assert!(sidecar.favorite);
+        sidecar.deleted_at = "2026-08-14T10:30:00Z".into();
+        sidecar.apply(&Edit::Deleted(true));
+        assert_eq!(sidecar.deleted_at, "2026-08-14T10:30:00Z", "deleting it again doesn't reset the clock");
     }
 }

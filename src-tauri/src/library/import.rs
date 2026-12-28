@@ -8,10 +8,12 @@ use crate::dates;
 use crate::error::{Error, Result};
 use crate::index::IndexRow;
 use crate::media::{self, Info, Kind};
+use crate::vault::edit::Edit;
+use crate::vault::history;
 use crate::vault::sidecar::{self, Sidecar};
 use crate::vault::{relative_path, walk};
 use serde::Serialize;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -20,6 +22,10 @@ use std::path::{Path, PathBuf};
 pub struct ImportReport {
     pub imported: usize,
     pub duplicates: usize,
+    /// Skipped: removed from the vault before, whether or not they're still in Recently Deleted.
+    pub deleted: usize,
+    /// Taken back out of Recently Deleted instead of copied again.
+    pub restored: usize,
     /// Skipped: Fixer doesn't catalogue video yet.
     pub videos: usize,
     pub other: usize,
@@ -34,8 +40,14 @@ struct NewPhoto {
 }
 
 impl Library {
-    /// Import `source`. `progress(done, total)` counts each photo twice: hashed, then copied.
-    pub fn import(&self, source: &Path, progress: impl Fn(usize, usize)) -> Result<ImportReport> {
+    /// Import `source`. `bring_back` includes photos deleted before, which are otherwise
+    /// skipped. `progress(done, total)` counts each photo twice: hashed, then copied.
+    pub fn import(
+        &self,
+        source: &Path,
+        bring_back: bool,
+        progress: impl Fn(usize, usize),
+    ) -> Result<ImportReport> {
         let _busy = self.lock();
         let vault = self.vault.path.canonicalize()?;
         let source = source.canonicalize()?;
@@ -53,14 +65,14 @@ impl Library {
             }
         }
         let total = photos.len() * 2;
-        let new = self.find_new(photos, &mut report, |done| progress(done, total))?;
+        let new = self.find_new(photos, bring_back, &mut report, |done| progress(done, total))?;
+        let imported_at = dates::timestamp();
         if new.is_empty() {
             progress(total, total);
-            return Ok(report);
+            return Ok(self.record_import(imported_at, source, None, report));
         }
 
         let dir = new_folder(&vault, &source, &new);
-        let imported_at = dates::timestamp();
         let already = total - new.len();
         for (i, photo) in new.into_iter().enumerate() {
             progress(already + i + 1, total);
@@ -70,16 +82,40 @@ impl Library {
                 Err(e) => report.failed.push(format!("{label}: {e}")),
             }
         }
-        Ok(report)
+        let folder = relative_path(&vault, &dir);
+        Ok(self.record_import(imported_at, source, Some(folder), report))
+    }
+
+    /// The photos are in whether or not this can be written, so failing is only logged.
+    fn record_import(
+        &self,
+        imported_at: String,
+        source: PathBuf,
+        folder: Option<String>,
+        report: ImportReport,
+    ) -> ImportReport {
+        let import = history::Import { imported_at, source, folder, report };
+        if let Err(e) = history::add_import(&self.vault.path, &import) {
+            eprintln!("recording an import: {e}");
+        }
+        import.report
     }
 
     /// Hash every photo and keep those not already in the vault or earlier in this batch.
     fn find_new(
         &self,
         photos: Vec<PathBuf>,
+        bring_back: bool,
         report: &mut ImportReport,
         progress: impl Fn(usize),
     ) -> Result<Vec<NewPhoto>> {
+        let deleted_for_good = history::deleted_hashes(&self.vault.path)?;
+        let recently_deleted = self
+            .index
+            .deleted()?
+            .into_iter()
+            .map(|photo| (photo.hash, photo.path))
+            .collect::<HashMap<_, _>>();
         let mut seen = HashSet::new();
         let mut new = Vec::new();
         for (i, file) in photos.into_iter().enumerate() {
@@ -93,6 +129,19 @@ impl Library {
             };
             if self.index.has_hash(&hash)? || !seen.insert(hash.clone()) {
                 report.duplicates += 1;
+                continue;
+            }
+            let restorable = recently_deleted.get(&hash);
+            if !bring_back && (restorable.is_some() || deleted_for_good.contains(&hash)) {
+                report.deleted += 1;
+                continue;
+            }
+            if let Some(path) = restorable {
+                let photo = self.vault.path.join(path);
+                match self.update_sidecar(&photo, |s| s.apply(&Edit::Deleted(false))) {
+                    Ok(_) => report.restored += 1,
+                    Err(e) => report.failed.push(format!("{}: {e}", photo.display())),
+                }
                 continue;
             }
             let info = media::read(&file).unwrap_or_default();
@@ -175,6 +224,8 @@ fn copy_verified(source: &Path, dest: &Path, hash: &str) -> Result<()> {
 mod tests {
     use crate::content_hash;
     use crate::library::test_support::*;
+    use crate::vault::edit::Edit;
+    use crate::vault::files;
     use crate::vault::sidecar::{self, Sidecar};
     use crate::vault::suggestion::{Status, Suggestion};
     use crate::vault::walk;
@@ -185,7 +236,7 @@ mod tests {
     fn copies_verifies_and_dedupes() {
         let (tmp, library) = new_library();
         let source = copy_fixture("source", &tmp.path().join("Press night"));
-        let report = library.import(&source, |_, _| {}).unwrap();
+        let report = library.import(&source, false, |_, _| {}).unwrap();
 
         // a.jpg and a-copy.jpg are the same file: one is imported, one is a duplicate.
         assert_eq!(
@@ -211,9 +262,50 @@ mod tests {
         assert_eq!(library.assets().unwrap().len(), 3);
 
         // Importing the same folder again brings nothing in and makes no new folder.
-        let again = library.import(&source, |_, _| {}).unwrap();
+        let again = library.import(&source, false, |_, _| {}).unwrap();
         assert_eq!((again.imported, again.duplicates), (0, 4));
         assert!(!library.vault().path.join(format!("{folder_name} 2")).exists());
+    }
+
+    #[test]
+    fn deleted_photos_come_back_only_when_asked() {
+        let (tmp, library) = new_library();
+        let source = copy_fixture("scans", &tmp.path().join("scans"));
+        library.import(&source, false, |_, _| {}).unwrap();
+        let ids: Vec<i64> = library.assets().unwrap().iter().map(|a| a.id).collect();
+        library.edit_assets(&ids[..1], &Edit::Rating(4)).unwrap();
+        library.edit_assets(&ids[..2], &Edit::Deleted(true)).unwrap();
+        library.delete_for_good(&ids[1..2]).unwrap();
+
+        let again = library.import(&source, false, |_, _| {}).unwrap();
+        assert_eq!((again.imported, again.deleted, again.duplicates), (0, 2, ids.len() - 2));
+        let back = library.import(&source, true, |_, _| {}).unwrap();
+        assert_eq!((back.imported, back.restored, back.deleted), (1, 1, 0));
+        let assets = library.assets().unwrap();
+        assert!(assets.len() == ids.len() && assets.iter().all(|a| a.deleted_at.is_none()));
+        assert_eq!(assets.iter().find(|a| a.id == ids[0]).unwrap().rating, 4);
+    }
+
+    #[test]
+    fn every_import_is_recorded() {
+        let (tmp, library) = new_library();
+        let source = copy_fixture("scans", &tmp.path().join("scans"));
+        let records = || {
+            let dir = library.vault().path.join(".fixer/imports");
+            files::read_json_dir::<serde_json::Value>(&dir).unwrap()
+        };
+        library.import(&source, false, |_, _| {}).unwrap();
+        let asset = library.assets().unwrap().remove(0);
+        let sidecar = sidecar::read(&library.vault().path.join(&asset.path)).unwrap().unwrap();
+        let first = records().remove(0);
+        assert_eq!(first["importedAt"], sidecar.imported_at);
+        assert_eq!(first["source"], source.canonicalize().unwrap().to_str().unwrap());
+        assert!(asset.path.starts_with(first["folder"].as_str().unwrap()));
+        assert_eq!((&first["imported"], &first["failed"]), (&3.into(), &serde_json::json!([])));
+
+        library.import(&source, false, |_, _| {}).unwrap();
+        let empty = records().into_iter().find(|record| record["imported"] == 0).unwrap();
+        assert_eq!((&empty["folder"], &empty["duplicates"]), (&serde_json::Value::Null, &3.into()));
     }
 
     /// ImageIO reads the EXIF and makes the thumbnails, so this only runs on a Mac.
@@ -222,7 +314,7 @@ mod tests {
     fn reads_exif_and_makes_thumbnails() {
         let (tmp, library) = new_library();
         let source = copy_fixture("source", &tmp.path().join("Press night"));
-        library.import(&source, |_, _| {}).unwrap();
+        library.import(&source, false, |_, _| {}).unwrap();
         // The earliest capture date in the batch (b.jpg, 18 Oct) names the folder.
         let assets = library.assets().unwrap();
         assert!(assets.iter().all(|a| a.path.starts_with("2026/2026-10-18 Press night/")));
@@ -238,15 +330,15 @@ mod tests {
     fn refuses_folders_inside_the_vault() {
         let (_tmp, library) = new_library();
         let vault = library.vault().path.clone();
-        assert!(library.import(&vault, |_, _| {}).is_err());
-        assert!(library.import(&vault.join(".fixer"), |_, _| {}).is_err());
+        assert!(library.import(&vault, false, |_, _| {}).is_err());
+        assert!(library.import(&vault.join(".fixer"), false, |_, _| {}).is_err());
     }
 
     #[test]
     fn rebuild_from_vault_alone() {
         let (tmp, library) = new_library();
         let source = copy_fixture("source", &tmp.path().join("Press night"));
-        library.import(&source, |_, _| {}).unwrap();
+        library.import(&source, false, |_, _| {}).unwrap();
         let before = library.assets().unwrap();
         // Change one photo the way the app does: sidecar first.
         let b = before.iter().find(|a| a.original_filename == "b.jpg").unwrap();

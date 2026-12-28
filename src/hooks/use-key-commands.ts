@@ -4,6 +4,7 @@ import { uiStore, useUi } from "@/stores/ui-store";
 
 import { useDetailPanel } from "@/hooks/use-detail-panel";
 import { useEditTargets } from "@/hooks/use-edit-targets";
+import { useMovePhotos } from "@/hooks/use-move-photos";
 import { usePresent } from "@/hooks/use-present";
 import { useSelectionActions } from "@/hooks/use-selection-actions";
 import { useViewAssets } from "@/hooks/use-view-assets";
@@ -14,10 +15,12 @@ export function useKeyCommands() {
   const { view, visible } = useViewAssets();
   const { focused, many } = useEditTargets();
   const actions = useSelectionActions();
+  const { remove } = useMovePhotos();
   const loupe = useUi((s) => s.loupe);
   const present = usePresent();
   const details = useDetailPanel();
   const selected = focused !== null;
+  const inLibrary = view !== null && view.kind !== "deleted";
   const zoom = useZoomCommands(selected && loupe);
 
   const ratings = RATING_KEYS.map((key, stars): KeyCommand => ({
@@ -64,6 +67,7 @@ export function useKeyCommands() {
       run: () => actions.review(false),
       enabled: actions.hasSuggestions,
     },
+    delete: { label: "Delete", shortcut: SHORTCUTS.delete, run: remove, enabled: selected },
   } satisfies Record<string, KeyCommand>;
   const selection: KeyCommand[] = [
     photo.favourite,
@@ -80,25 +84,25 @@ export function useKeyCommands() {
       label: "Present",
       shortcut: SHORTCUTS.present,
       run: present,
-      enabled: view !== null && visible.length > 0,
+      enabled: inLibrary && visible.length > 0,
     },
     {
       label: "Search…",
       shortcut: SHORTCUTS.search,
       run: uiStore.actions.openSearch,
-      enabled: view !== null,
+      enabled: inLibrary,
     },
     {
       label: "Filter…",
       shortcut: SHORTCUTS.filter,
       run: () => uiStore.actions.setFilterMenuOpen(true),
-      enabled: view !== null,
+      enabled: inLibrary,
     },
     {
       label: details.label,
       shortcut: SHORTCUTS.toggleDetails,
       run: details.toggle,
-      enabled: view !== null,
+      enabled: inLibrary,
     },
     ...zoom,
   ];

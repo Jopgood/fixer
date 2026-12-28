@@ -4,7 +4,7 @@
 mod asset;
 mod cache;
 
-pub use asset::{Asset, IndexRow};
+pub use asset::{Asset, DeletedRow, IndexRow};
 pub use cache::Cache;
 
 use crate::error::Result;
@@ -15,7 +15,7 @@ use std::path::Path;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 /// Bump when the assets table changes: an older one is dropped and rebuilt from the vault.
-const SCHEMA_VERSION: i32 = 8;
+const SCHEMA_VERSION: i32 = 9;
 
 const SCHEMA: &str = "
     DROP TABLE IF EXISTS assets;
@@ -26,6 +26,8 @@ const SCHEMA: &str = "
       original_filename TEXT NOT NULL,
       imported_at TEXT NOT NULL,
       favorite INTEGER NOT NULL DEFAULT 0,
+      -- set while the photo is in Recently Deleted
+      deleted_at TEXT,
       width INTEGER, height INTEGER,
       captured_at TEXT, camera TEXT, lens TEXT,
       stock TEXT,
@@ -48,17 +50,18 @@ const SCHEMA: &str = "
     CREATE TABLE IF NOT EXISTS embeddings (hash TEXT PRIMARY KEY, vector BLOB NOT NULL);";
 
 const UPSERT: &str = "
-    INSERT INTO assets (path, hash, original_filename, imported_at, favorite, width, height,
+    INSERT INTO assets (path, hash, original_filename, imported_at, favorite, deleted_at, width, height,
                         captured_at, camera, lens, stock, on_film, roll_id, shot_date, date_source,
                         set_shot_date, set_camera, set_lens, rating, title, tags, collections,
                         caption, suggestions, stamp)
-    VALUES (:path, :hash, :original_filename, :imported_at, :favorite, :width, :height,
+    VALUES (:path, :hash, :original_filename, :imported_at, :favorite, :deleted_at, :width, :height,
             :captured_at, :camera, :lens, :stock, :on_film, :roll_id, :shot_date, :date_source,
             :set_shot_date, :set_camera, :set_lens, :rating, :title, :tags, :collections,
             :caption, :suggestions, :stamp)
     ON CONFLICT(path) DO UPDATE SET
       hash = excluded.hash, original_filename = excluded.original_filename,
       imported_at = excluded.imported_at, favorite = excluded.favorite,
+      deleted_at = excluded.deleted_at,
       width = excluded.width, height = excluded.height, captured_at = excluded.captured_at,
       camera = excluded.camera, lens = excluded.lens, stock = excluded.stock,
       on_film = excluded.on_film, roll_id = excluded.roll_id, shot_date = excluded.shot_date,
@@ -137,12 +140,27 @@ impl Index {
         Ok(paths)
     }
 
+    /// Whether a photo with this content is in the library, Recently Deleted aside.
     pub fn has_hash(&self, hash: &str) -> Result<bool> {
         let found = self
             .conn()
-            .query_row("SELECT 1 FROM assets WHERE hash = ?1 LIMIT 1", [hash], |_| Ok(()))
+            .query_row("SELECT 1 FROM assets WHERE hash = ?1 AND deleted_at IS NULL LIMIT 1", [hash], |_| {
+                Ok(())
+            })
             .optional()?;
         Ok(found.is_some())
+    }
+
+    pub fn deleted(&self) -> Result<Vec<DeletedRow>> {
+        let conn = self.conn();
+        let mut stmt =
+            conn.prepare("SELECT id, path, hash, deleted_at FROM assets WHERE deleted_at IS NOT NULL")?;
+        let rows = stmt
+            .query_map([], |r| {
+                Ok(DeletedRow { id: r.get(0)?, path: r.get(1)?, hash: r.get(2)?, deleted_at: r.get(3)? })
+            })?
+            .collect::<rusqlite::Result<_>>()?;
+        Ok(rows)
     }
 
     /// Vault-relative path of a photo by its id.
@@ -185,7 +203,8 @@ impl Index {
     pub fn unembedded(&self) -> Result<Vec<(i64, String, String)>> {
         let conn = self.conn();
         let mut stmt = conn.prepare(
-            "SELECT id, path, hash FROM assets WHERE hash NOT IN (SELECT hash FROM embeddings) ORDER BY id",
+            "SELECT id, path, hash FROM assets
+             WHERE deleted_at IS NULL AND hash NOT IN (SELECT hash FROM embeddings) ORDER BY id",
         )?;
         let rows = stmt
             .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
@@ -200,11 +219,13 @@ impl Index {
         Ok(())
     }
 
-    /// Every photo's vector, by photo id.
+    /// Every photo's vector, by photo id. Like `unembedded`, not ones in Recently Deleted.
     pub fn embeddings(&self) -> Result<Vec<(i64, Vec<f32>)>> {
         let conn = self.conn();
-        let mut stmt =
-            conn.prepare("SELECT a.id, e.vector FROM assets a JOIN embeddings e ON e.hash = a.hash")?;
+        let mut stmt = conn.prepare(
+            "SELECT a.id, e.vector FROM assets a JOIN embeddings e ON e.hash = a.hash
+             WHERE a.deleted_at IS NULL",
+        )?;
         let rows = stmt
             .query_map([], |r| {
                 let bytes: Vec<u8> = r.get(1)?;
@@ -234,6 +255,7 @@ fn upsert(conn: &Connection, row: &IndexRow) -> Result<()> {
             ":original_filename": sidecar.original_filename,
             ":imported_at": sidecar.imported_at,
             ":favorite": sidecar.favorite,
+            ":deleted_at": non_empty(&sidecar.deleted_at),
             ":width": info.width,
             ":height": info.height,
             ":captured_at": info.captured_at,
@@ -270,6 +292,7 @@ fn asset(row: &Row, cache: &Cache) -> rusqlite::Result<Asset> {
         original_filename: row.get("original_filename")?,
         thumb: cache.thumb(&hash).map(|path| path.to_string_lossy().into_owned()),
         favorite: row.get("favorite")?,
+        deleted_at: row.get("deleted_at")?,
         captured_at: from_file("captured_at")?,
         camera: from_file("camera")?,
         lens: from_file("lens")?,

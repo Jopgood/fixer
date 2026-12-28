@@ -25,9 +25,10 @@ pub async fn import_folder<R: Runtime>(
     app: AppHandle<R>,
     state: State<'_, AppState>,
     source: String,
+    bring_back: bool,
 ) -> Result<ImportReport> {
     on_library(&state, move |library| {
-        library.import(Path::new(&source), |done, total| {
+        library.import(Path::new(&source), bring_back, |done, total| {
             // Progress is only for show; a missed update changes nothing.
             let _ = app.emit(IMPORT_PROGRESS, Progress { done, total });
         })

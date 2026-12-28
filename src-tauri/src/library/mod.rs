@@ -2,6 +2,7 @@
 //! Every change is written to the vault first (a sidecar or a record in `.fixer/`) and
 //! the index follows, so if a write fails the index never claims otherwise.
 
+mod deleted;
 mod edits;
 mod import;
 mod rolls;
@@ -9,6 +10,7 @@ mod smart;
 mod suggest;
 mod sync;
 
+pub use deleted::DeleteReport;
 pub use import::ImportReport;
 pub use suggest::{SuggestEstimate, SuggestReport, suggest};
 pub use sync::SyncReport;

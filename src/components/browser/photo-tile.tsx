@@ -11,12 +11,14 @@ import { useIsSelected } from "@/stores/selection-store";
 
 type PhotoTileProps = {
   asset: Asset;
+  /** In place of its name. */
+  caption?: string;
   onSelect: (id: number, event: MouseEvent) => void;
-  onOpen: (id: number) => void;
+  onOpen?: (id: number) => void;
 };
 
 /** One thumbnail in the grid, with its name, stars and heart underneath. */
-export const PhotoTile = memo(function PhotoTile({ asset, onSelect, onOpen }: PhotoTileProps) {
+export const PhotoTile = memo(function PhotoTile({ asset, caption, onSelect, onOpen }: PhotoTileProps) {
   const selected = useIsSelected(asset.id);
   const arriving = useActivity((s) => s.arrivingIds.has(asset.id));
 
@@ -25,7 +27,7 @@ export const PhotoTile = memo(function PhotoTile({ asset, onSelect, onOpen }: Ph
       {...photoMenuTarget(asset.id)}
       className="min-w-0"
       onClick={(e) => onSelect(asset.id, e)}
-      onDoubleClick={() => onOpen(asset.id)}
+      onDoubleClick={() => onOpen?.(asset.id)}
     >
       <div
         className={cn(
@@ -51,7 +53,7 @@ export const PhotoTile = memo(function PhotoTile({ asset, onSelect, onOpen }: Ph
         title={asset.title ? `${asset.title} (${asset.originalFilename})` : asset.originalFilename}
         className="flex h-[19px] items-center justify-between gap-1.5 pt-[5px] font-mono text-[11px] text-muted-foreground"
       >
-        <span className="truncate">{displayName(asset)}</span>
+        <span className="truncate">{caption ?? displayName(asset)}</span>
         {asset.rating > 0 && <span className="text-primary">{"★".repeat(asset.rating)}</span>}
         {asset.favorite && (
           <HeartIcon aria-label="Favourite" className="size-[11px] flex-none text-primary" />

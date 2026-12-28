@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -9,7 +11,7 @@ import {
 export type Crumbs = { section: string; page: string };
 
 /** Where you are. Doubles as the window's drag handle. */
-export function BrowserTopbar({ crumbs }: { crumbs: Crumbs }) {
+export function BrowserTopbar({ crumbs, children }: { crumbs: Crumbs; children?: ReactNode }) {
   return (
     <div data-tauri-drag-region className="flex h-12 flex-none items-center gap-2 border-b px-5">
       <Breadcrumb className="min-w-0">
@@ -21,6 +23,7 @@ export function BrowserTopbar({ crumbs }: { crumbs: Crumbs }) {
           </BreadcrumbItem>
         </BreadcrumbList>
       </Breadcrumb>
+      {children && <div className="ml-auto flex flex-none items-center gap-2">{children}</div>}
     </div>
   );
 }

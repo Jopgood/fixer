@@ -69,7 +69,7 @@ mod tests {
     /// own date and camera.
     fn older_vault() -> (tempfile::TempDir, Library, Vec<PathBuf>) {
         let (tmp, library) = new_library();
-        library.import(&fixtures("scans"), |_, _| {}).unwrap();
+        library.import(&fixtures("scans"), false, |_, _| {}).unwrap();
         let photos: Vec<_> =
             library.assets().unwrap().iter().map(|a| library.vault().path.join(&a.path)).collect();
         for (i, photo) in photos.iter().enumerate() {

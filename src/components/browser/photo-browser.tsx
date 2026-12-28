@@ -19,6 +19,7 @@ import { useEditTargets } from "@/hooks/use-edit-targets";
 import { useViewAssets } from "@/hooks/use-view-assets";
 import { photoMenuTarget } from "@/lib/context-menu";
 import type { QuickFilterId } from "@/lib/quick-filters";
+import { selectionStore } from "@/stores/selection-store";
 import { uiStore, useUi } from "@/stores/ui-store";
 
 type PhotoBrowserProps = {
@@ -33,6 +34,11 @@ type PhotoBrowserProps = {
   /** The detail panel while nothing is selected: the collection itself. */
   idlePanel?: ReactNode;
 };
+
+function openLarge(id: number) {
+  selectionStore.actions.focus(id);
+  uiStore.actions.setLoupe(true);
+}
 
 /**
  * The screen every grid view shares: top bar, filters, the grid (or one
@@ -96,6 +102,8 @@ export function PhotoBrowser({
               </header>
             }
             empty={empty}
+            menu={<PhotoMenu />}
+            onOpen={openLarge}
             hidden={showLoupe}
             scrollResetKey={`${pathname}:${quick ?? ""}`}
           />

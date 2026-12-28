@@ -9,6 +9,7 @@ import {
   PlusIcon,
   SlidersHorizontalIcon,
   SparkleIcon,
+  Trash2Icon,
 } from "lucide-react";
 
 import { SidebarNavItem } from "@/components/app/sidebar-nav-item";
@@ -144,6 +145,12 @@ export function AppSidebar() {
 
       <SidebarFooter>
         <SidebarMenu className="gap-0.5">
+          <SidebarNavItem count={counts.deleted}>
+            <Link to="/deleted">
+              <Trash2Icon />
+              <span>Recently Deleted</span>
+            </Link>
+          </SidebarNavItem>
           {SETTINGS.map(({ to, Icon, label }) => (
             <SidebarNavItem key={to}>
               <Link to={to}>

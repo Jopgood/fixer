@@ -55,12 +55,12 @@ src-tauri/src/
 ├── lib.rs              app setup and the command list (`handler()`), nothing else
 ├── commands/           #[tauri::command] wrappers, one file per area: parse args, call Library, return
 │   └── contract_tests  every command called by name with the page's JSON (mock runtime)
-├── library/            `Library` = Vault + Index + Cache: the operations (import, edits, sync, suggest)
-├── vault/              the files that are the truth: vault, sidecar, edits, suggestions, collections, kit
+├── library/            `Library` = Vault + Index + Cache: the operations (import, edits, deleting, sync, suggest)
+├── vault/              the files that are the truth: vault, sidecar, edits, suggestions, collections, kit, history
 ├── index/              the rebuildable SQLite index, asset rows and the thumbnail/preview cache
 ├── media/              file kinds and EXIF; ImageIO on macOS (`imageio.rs`), a stand-in elsewhere
 ├── ai/                 settings, models and prices, Keychain, request, client, answer parsing
-└── *.rs                small shared pieces: error, dates, tags, content_hash, state, menu, recent_vaults
+└── *.rs                small shared pieces: error, dates, tags, content_hash, trash, state, menu, recent_vaults
 ```
 
 - Layers only call downward: commands → library → vault / index / media / ai. Commands hold no logic.
@@ -82,7 +82,7 @@ src-tauri/src/
 ## Rules that must not be broken
 
 1. **Never rename or move a user's photo after import.** The original filename is kept forever. Renaming in Fixer changes a _display name_ stored in metadata only. Import folders are named once at import and never renamed.
-2. **Never delete anything** unless the user explicitly asks. Rejects are hidden, not deleted.
+2. **Never delete anything** unless the user explicitly asks. Deleting a photo hides it in Recently Deleted, from where it can be restored. Its file only leaves the vault when the user deletes it for good or has set Recently Deleted to clear out, and then goes to the Mac's Trash.
 3. **Sidecars are the source of truth.** Each photo's metadata (tags, rating, favourite, display name, collection membership) lives in a standard XMP sidecar beside it (`DSC_4812.ARW.xmp`). The SQLite database is an index built from sidecars and must be rebuildable from the vault alone.
 4. **The index lives outside the vault**, per Mac (e.g. `~/Library/Application Support/Fixer/<vault-id>/`). Never write the database or thumbnails into the vault, which may be synced by iCloud Drive.
 5. **Imports copy into the vault.** Removing the source is an opt-in setting and only happens after a verified copy (hash match).
@@ -99,7 +99,7 @@ Fixer Vault/
 │       ├── DSC_4812.ARW
 │       ├── DSC_4812.ARW.xmp
 │       └── …
-└── .fixer/            vault settings, collection definitions
+└── .fixer/            vault settings, collection definitions, records of imports and deletions
 ```
 
 ## Out of scope for now — do not build

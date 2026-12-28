@@ -27,7 +27,7 @@ Film and digital share one model and one set of fields. For digital, EXIF suppli
 
 1. **Local-first.** A library is a vault, a folder the user chooses, that works offline on one machine with no account. Sync is a plug-in layer added later, never a dependency.
 2. **Storage-agnostic.** The app does not care whether photos sit on an internal drive, an external SSD, a NAS or iCloud Drive. A sync target is any folder or bucket, so iCloud is one option among several.
-3. **Your photos stay ordinary files.** Imports are copied into the vault and keep their original names; Fixer never deletes anything unless you ask.
+3. **Your photos stay ordinary files.** Imports are copied into the vault and keep their original names; Fixer never deletes anything unless you ask, and what you delete can be restored until you delete it for good.
 4. **Files are identified by content, not path.** Each original is hashed, so a moved or renamed file is re-linked automatically.
 5. **AI proposes, a human confirms.** Every AI tag is stored as a suggestion with its source until accepted, so the catalogue stays trustworthy.
 6. **No vendor-specific logic.** Fixer is for anyone: it reads open standards (EXIF, XMP) and never a particular lab's or service's folder or file conventions.
@@ -65,7 +65,7 @@ Fixer Vault/                       local disk, external drive or iCloud Drive
 │       ├── DSC_4812.ARW           original filename, never changed
 │       ├── DSC_4812.ARW.xmp       tags, rating, favourite, display name, shoot
 │       └── …
-└── .fixer/                        vault settings, shoot and collection files
+└── .fixer/                        vault settings, collections, records of imports and deletions
 ```
 
 **Rules**

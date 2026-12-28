@@ -46,12 +46,16 @@ export type Asset = {
   collections: string[];
   caption: string | null;
   suggestions: Suggestion[];
+  /** When it went to Recently Deleted; null for a photo in the library. */
+  deletedAt: string | null;
 };
 
 /** A change to one or more photos' sidecars (mirrors `Edit` in Rust). */
 export type AssetEdit =
   | { kind: "rating"; value: number }
   | { kind: "favorite"; value: boolean }
+  /** Into Recently Deleted, or back out of it. */
+  | { kind: "deleted"; value: boolean }
   | { kind: "title"; value: string }
   | { kind: "caption"; value: string }
   | { kind: "place"; value: string }
@@ -67,9 +71,21 @@ export const assetsQueryOptions = queryOptions({
   queryFn: () => invoke<Asset[]>("list_assets"),
 });
 
-/** Every photo in the vault. The vault route loads them before rendering. */
+const inLibrary = (assets: Asset[]) => assets.filter((asset) => !asset.deletedAt);
+
+const recentlyDeleted = (assets: Asset[]) =>
+  assets
+    .filter((asset) => asset.deletedAt)
+    .sort((a, b) => (b.deletedAt ?? "").localeCompare(a.deletedAt ?? ""));
+
+/** Every photo in the library. The vault route loads them before rendering. */
 export function useAssets() {
-  return useSuspenseQuery(assetsQueryOptions).data;
+  return useSuspenseQuery({ ...assetsQueryOptions, select: inLibrary }).data;
+}
+
+/** Every photo in Recently Deleted, the last one deleted first. */
+export function useDeletedAssets() {
+  return useSuspenseQuery({ ...assetsQueryOptions, select: recentlyDeleted }).data;
 }
 
 /**
