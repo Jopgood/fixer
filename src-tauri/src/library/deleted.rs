@@ -4,12 +4,12 @@
 
 use super::Library;
 use crate::dates;
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::trash;
 use crate::vault::history::{self, DeletedPhoto, Deletion};
 use crate::vault::recently_deleted::{self, RecentlyDeleted};
 use crate::vault::sidecar;
-use crate::vault::{relative_path, versions};
+use crate::vault::{linked, relative_path, versions};
 use serde::Serialize;
 use std::path::Path;
 
@@ -85,8 +85,19 @@ impl Library {
         match self.link(photo) {
             None => trash::put(photo),
             Some((source, path)) => {
-                let original = self.connected_source(&source)?.path.join(path);
-                if original.exists() { trash::put(&original) } else { Ok(()) }
+                let source = self.connected_source(&source)?;
+                let original = source.path.join(path);
+                if !original.exists() {
+                    return Ok(());
+                }
+                let last_read = sidecar::read_or_new(photo)?.linked_file;
+                if last_read.is_some_and(|file| file.stamp != linked::file_stamp(&original)) {
+                    return Err(Error::invalid(format!(
+                        "The file has changed since the last sync. Sync {}, then check the photo before deleting it.",
+                        source.name
+                    )));
+                }
+                trash::put(&original)
             }
         }
     }

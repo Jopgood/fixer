@@ -47,7 +47,7 @@ impl Index {
         let conn = self.conn();
         let mut stmt = conn.prepare(
             "SELECT original_filename, captured_at, path, deleted_at IS NOT NULL FROM assets
-             WHERE captured_at IS NOT NULL",
+             WHERE captured_at IS NOT NULL AND (deleted_at IS NOT NULL OR original <> 'missing')",
         )?;
         let mut photos = ByNameAndTime::new();
         for row in stmt.query_map([], |r| Ok(((r.get(0)?, r.get(1)?), (r.get(2)?, r.get(3)?))))? {

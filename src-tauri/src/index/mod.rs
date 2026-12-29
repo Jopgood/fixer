@@ -203,12 +203,14 @@ impl Index {
     }
 
     /// The path of a photo with this content and whether it's in Recently Deleted. One that
-    /// isn't comes first.
+    /// isn't comes first. A linked photo whose original is missing doesn't count, so that a
+    /// copy of it can be brought in.
     pub fn find_hash(&self, hash: &str) -> Result<Option<(String, bool)>> {
         let found = self
             .conn()
             .query_row(
-                "SELECT path, deleted_at IS NOT NULL AS deleted FROM assets WHERE hash = ?1
+                "SELECT path, deleted_at IS NOT NULL AS deleted FROM assets
+                 WHERE hash = ?1 AND (deleted_at IS NOT NULL OR original <> 'missing')
                  ORDER BY deleted LIMIT 1",
                 [hash],
                 |r| Ok((r.get(0)?, r.get(1)?)),

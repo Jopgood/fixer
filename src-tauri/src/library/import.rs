@@ -287,7 +287,20 @@ impl Library {
                 self.sync_link(&file, &row, bring_back, report);
                 continue;
             }
+            let source_id = source.map_or("", |source| &source.id);
+            let follow = |photo: &Path, report: &mut ImportReport| {
+                report.duplicates += 1;
+                if let Err(e) = self.move_link(photo, &file, source_id, &relative) {
+                    report.failed.push(format!("{}: {e}", file.display()));
+                }
+            };
             let online_only = known.is_some() && linked::is_online_only(&file);
+            if online_only
+                && let Some(photo) = known.as_mut().and_then(|known| known.take_moved_unread(&file))
+            {
+                follow(&photo, report);
+                continue;
+            }
             let read = self.read_source_file(&file, !online_only)?;
             let captured_at = read.captured_at.clone();
             if let Some(source) = rules {
@@ -313,13 +326,8 @@ impl Library {
                 }
             };
             latest = latest.max(captured_at.clone());
-            if let Some(from) = known.as_mut().and_then(|known| known.gone.remove(&hash)) {
-                report.duplicates += 1;
-                if let Err(e) =
-                    self.move_link(&from, &file, source.map_or("", |source| &source.id), &relative)
-                {
-                    report.failed.push(format!("{}: {e}", file.display()));
-                }
+            if let Some(photo) = known.as_mut().and_then(|known| known.take_moved(&hash)) {
+                follow(&photo, report);
                 continue;
             }
             // Asked for each photo, since one can be deleted while the rest are being hashed.

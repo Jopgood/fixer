@@ -17,12 +17,53 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 /// What a source has linked already, as a sync starts.
+#[derive(Default)]
 pub(super) struct KnownLinks {
     /// By path in the source's folder.
     pub rows: HashMap<PathBuf, LinkedRow>,
-    /// Where the photos whose file has gone are in the vault, by hash: one that turns up
-    /// again under another name has been moved.
-    pub gone: HashMap<String, PathBuf>,
+    /// Photos whose file isn't at their path, by hash: one that turns up again under another
+    /// name has been moved.
+    gone: HashMap<String, Astray>,
+    /// The hashes of `gone` by `linked::file_stamp`.
+    gone_stamps: HashMap<String, Vec<String>>,
+}
+
+struct Astray {
+    /// In the vault.
+    photo: PathBuf,
+    /// In the source's folder, where its file last was.
+    path: PathBuf,
+}
+
+impl KnownLinks {
+    fn add_gone(&mut self, row: &LinkedRow, photo: PathBuf, path: PathBuf) {
+        if let Some(stamp) = &row.file_stamp {
+            self.gone_stamps.entry(stamp.clone()).or_default().push(row.hash.clone());
+        }
+        self.gone.insert(row.hash.clone(), Astray { photo, path });
+    }
+
+    /// The photo in the vault that a file with this content is of, if it's one that had gone.
+    pub fn take_moved(&mut self, hash: &str) -> Option<PathBuf> {
+        self.gone.remove(hash).map(|astray| astray.photo)
+    }
+
+    /// The same for an online-only file, whose content can't be read.
+    pub fn take_moved_unread(&mut self, file: &Path) -> Option<PathBuf> {
+        let hashes = self.gone_stamps.get(&linked::file_stamp(file))?;
+        let there = hashes.iter().filter_map(|hash| Some((hash, self.gone.get(hash)?.path.as_path())));
+        let hash = most_like(file, there)?.clone();
+        self.take_moved(&hash)
+    }
+}
+
+/// Which of the photos with the same stamp as `file` it is: the only one, or the only one with
+/// its name. Frames of a burst can share a stamp.
+fn most_like<'a, T>(file: &Path, same_stamp: impl Iterator<Item = (T, &'a Path)>) -> Option<T> {
+    let (named, others): (Vec<_>, Vec<_>) =
+        same_stamp.partition(|(_, path)| path.file_name() == file.file_name());
+    let mut likely = if named.is_empty() { others } else { named };
+    if likely.len() == 1 { likely.pop().map(|(photo, _)| photo) } else { None }
 }
 
 impl Library {
@@ -84,16 +125,77 @@ impl Library {
     pub(super) fn known_links(&self, source: &Source, photos: &[PathBuf]) -> Result<KnownLinks> {
         let there: HashSet<_> =
             photos.iter().filter_map(|file| file.strip_prefix(&source.path).ok()).collect();
-        let mut known = KnownLinks { rows: HashMap::new(), gone: HashMap::new() };
+        let mut known = KnownLinks::default();
+        // Photos whose file isn't at their path, or isn't the one last read there.
+        let mut astray: HashMap<String, Vec<(String, PathBuf)>> = HashMap::new();
+        let mut changed = Vec::new();
         for row in self.index.linked(&source.id)? {
             let photo = self.vault.path.join(&row.path);
             let Some((_, path)) = self.link(&photo) else { continue };
-            if !there.contains(path.as_path()) && !linked::is_unread(&row.hash) {
-                known.gone.insert(row.hash.clone(), photo);
+            let file = source.path.join(&path);
+            let is_there = there.contains(path.as_path());
+            if is_there && linked::is_unread(&row.hash) && linked::is_online_only(&file) {
+                known.rows.insert(path, row);
+                continue;
+            }
+            let stamp = is_there.then(|| linked::file_stamp(&file));
+            if stamp.is_none() || stamp != row.file_stamp {
+                if let Some(last_read) = &row.file_stamp {
+                    astray.entry(last_read.clone()).or_default().push((row.hash.clone(), path.clone()));
+                }
+                match stamp {
+                    Some(stamp) => changed.push((path.clone(), stamp)),
+                    None if !linked::is_unread(&row.hash) => known.add_gone(&row, photo, path.clone()),
+                    None => {}
+                }
             }
             known.rows.insert(path, row);
         }
+        for (path, stamp) in changed {
+            let others = astray.get(&stamp).into_iter().flatten().filter(|(_, other)| *other != path);
+            if self.is_one_of(&source.path.join(&path), others)? {
+                let Some(row) = known.rows.remove(&path) else { continue };
+                let photo = self.set_apart(source, &path, &row.hash, &there)?;
+                if !linked::is_unread(&row.hash) {
+                    known.add_gone(&row, photo, path);
+                }
+            }
+        }
         Ok(known)
+    }
+
+    /// Whether a file is one of these photos, given by hash and path, that all have its stamp.
+    fn is_one_of<'a>(
+        &self,
+        file: &Path,
+        photos: impl Iterator<Item = &'a (String, PathBuf)>,
+    ) -> Result<bool> {
+        let photos: Vec<_> = photos.map(|(hash, path)| (hash, path.as_path())).collect();
+        if photos.is_empty() {
+            return Ok(false);
+        }
+        if linked::is_online_only(file) {
+            return Ok(most_like(file, photos.into_iter()).is_some());
+        }
+        let hash = content_hash::of_file(file)?;
+        Ok(photos.iter().any(|(known, _)| **known == hash))
+    }
+
+    /// Free the path of a photo whose file another photo's has replaced. It's missing until its
+    /// own file turns up. Returns where it is now.
+    fn set_apart(&self, source: &Source, path: &Path, hash: &str, there: &HashSet<&Path>) -> Result<PathBuf> {
+        let _editing = self.lock_edits();
+        let dir = linked::dir(&self.vault.path, &source.id);
+        let stem = path.file_stem().unwrap_or_default().to_string_lossy();
+        let ext = path.extension().unwrap_or_default().to_string_lossy();
+        let id: String = content_hash::hex(hash).chars().take(8).collect();
+        let free = (1..)
+            .map(|n| if n == 1 { String::new() } else { format!("-{n}") })
+            .map(|n| path.with_file_name(format!("{stem}-{id}{n}.{ext}")))
+            .find(|path| !there.contains(path.as_path()) && !sidecar::path_for(&dir.join(path)).exists());
+        let to = dir.join(free.unwrap_or_default());
+        self.move_photo(&dir.join(path), &to, Original::Missing, None)?;
+        Ok(to)
     }
 
     /// Bring a photo that's already linked up to date with its file.
@@ -107,9 +209,7 @@ impl Library {
         let photo = self.vault.path.join(&row.path);
         if row.deleted && !bring_back {
             report.deleted += 1;
-            return;
-        }
-        if row.deleted {
+        } else if row.deleted {
             match self.update_sidecar(&photo, |s| s.apply(&Edit::Deleted(false))) {
                 Ok(_) => report.restored += 1,
                 Err(e) => return report.failed.push(format!("{}: {e}", file.display())),
@@ -135,11 +235,16 @@ impl Library {
     pub(super) fn move_link(&self, from: &Path, file: &Path, source_id: &str, path: &Path) -> Result<()> {
         let _editing = self.lock_edits();
         let to = linked::dir(&self.vault.path, source_id).join(path);
-        linked::move_sidecar(&sidecar::path_for(from), &sidecar::path_for(&to))?;
-        let new_path = relative_path(&self.vault.path, &to);
+        self.move_photo(from, &to, Original::of(file), size(file))
+    }
+
+    /// Give a linked photo another path in the vault. Edits are locked.
+    fn move_photo(&self, from: &Path, to: &Path, original: Original, size: Option<i64>) -> Result<()> {
+        linked::move_sidecar(&sidecar::path_for(from), &sidecar::path_for(to))?;
+        let new_path = relative_path(&self.vault.path, to);
         self.index.moved(&relative_path(&self.vault.path, from), &new_path)?;
-        self.reindex(&to)?;
-        self.index.set_original(&new_path, Original::of(file), size(file))
+        self.reindex(to)?;
+        self.index.set_original(&new_path, original, size)
     }
 
     pub(super) fn link_in(&self, photo: NewPhoto, source: &Source, imported_at: &str) -> Result<()> {
@@ -206,10 +311,14 @@ impl Library {
         let linked_file = linked_file(file);
         let hash = content_hash::of_file(file)?;
         self.make_preview(file, &hash);
+        let mut before = String::new();
         self.update_sidecar(photo, |sidecar| {
-            sidecar.hash = hash;
+            before = std::mem::replace(&mut sidecar.hash, hash.clone());
             sidecar.linked_file = Some(linked_file);
         })?;
+        if !before.is_empty() && before != hash {
+            self.keep_in_reviews(&before, &hash)?;
+        }
         let path = relative_path(&self.vault.path, photo);
         self.index.set_original(&path, Original::Here, size(file))
     }
@@ -263,6 +372,12 @@ mod tests {
         fn unsynced() -> Drive {
             let (tmp, library) = new_library();
             let path = copy_fixture("scans", &tmp.path().join("Drive")).canonicalize().unwrap();
+            // The fixtures are all the same size, so only their times tell them apart.
+            for (name, minutes) in [("01.jpg", 1), ("02.jpg", 2), ("03.jpg", 3)] {
+                let taken =
+                    std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_700_000_000 + minutes * 60);
+                fs::File::options().write(true).open(path.join(name)).unwrap().set_modified(taken).unwrap();
+            }
             let id = link(&library, &path);
             Drive { tmp, library, path, id }
         }
@@ -387,6 +502,127 @@ mod tests {
         assert_eq!((photo.id, photo.rating), (id, 5));
         assert_eq!(drive.original("one.jpg"), Original::Here);
         assert_eq!(drive.library.assets().unwrap().len(), 3);
+    }
+
+    #[test]
+    fn a_file_that_takes_the_name_of_a_deleted_one_keeps_its_photo() {
+        let drive = Drive::new();
+        drive.edit("01.jpg", Edit::Rating(1));
+        drive.edit("02.jpg", Edit::Rating(2));
+        let (first, second) = (drive.photo("01.jpg").id, drive.photo("02.jpg").id);
+        fs::rename(drive.path.join("02.jpg"), drive.path.join("01.jpg")).unwrap();
+        assert_eq!(drive.sync().imported, 0);
+        let photo = drive.photo("/01.jpg");
+        assert_eq!((photo.id, photo.rating, drive.original("/01.jpg")), (second, 2, Original::Here));
+        let gone = drive.library.assets().unwrap().into_iter().find(|photo| photo.id == first).unwrap();
+        assert_eq!((gone.rating, gone.original_filename.as_str()), (1, "01.jpg"));
+        assert_eq!(gone.link.unwrap().original, Original::Missing);
+
+        // Put back, it's the same photo again.
+        fs::copy(fixture_file("01.jpg"), drive.path.join("back.jpg")).unwrap();
+        drive.sync();
+        assert_eq!((drive.photo("back.jpg").id, drive.library.assets().unwrap().len()), (first, 3));
+    }
+
+    #[test]
+    fn files_that_swap_names_keep_their_photos() {
+        let drive = Drive::new();
+        drive.edit("01.jpg", Edit::Rating(1));
+        drive.edit("02.jpg", Edit::Deleted(true));
+        rename_all(&drive, &[("01.jpg", "x"), ("02.jpg", "01.jpg"), ("x", "02.jpg")]);
+        assert_eq!(drive.sync().imported, 0);
+        let (first, second) = (drive.photo("/01.jpg"), drive.photo("/02.jpg"));
+        assert_eq!((first.rating, first.deleted_at.is_some()), (0, true));
+        assert_eq!((second.rating, second.deleted_at.is_some()), (1, false));
+        assert_eq!(drive.library.assets().unwrap().len(), 3);
+    }
+
+    #[test]
+    fn renumbered_files_keep_their_photos() {
+        let drive = Drive::new();
+        for (name, rating) in [("01.jpg", 1), ("02.jpg", 2), ("03.jpg", 3)] {
+            drive.edit(name, Edit::Rating(rating));
+        }
+        rename_all(&drive, &[("03.jpg", "04.jpg"), ("02.jpg", "03.jpg"), ("01.jpg", "02.jpg")]);
+        assert_eq!(drive.sync().imported, 0);
+        let ratings = ["/02.jpg", "/03.jpg", "/04.jpg"].map(|name| drive.photo(name).rating);
+        assert_eq!((ratings, drive.library.assets().unwrap().len()), ([1, 2, 3], 3));
+        assert_eq!(drive.library.check_originals(&drive.source()).unwrap(), 0);
+    }
+
+    fn rename_all(drive: &Drive, names: &[(&str, &str)]) {
+        for (from, to) in names {
+            fs::rename(drive.path.join(from), drive.path.join(to)).unwrap();
+        }
+    }
+
+    fn fixture_file(name: &str) -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/scans").join(name)
+    }
+
+    #[test]
+    #[cfg(target_os = "macos")]
+    fn an_online_only_file_that_moves_keeps_its_photo() {
+        let drive = Drive::new();
+        drive.edit("01.jpg", Edit::Rating(1));
+        drive.edit("02.jpg", Edit::Rating(2));
+        fs::create_dir(drive.path.join("Best")).unwrap();
+        rename_all(&drive, &[("01.jpg", "Best/01.jpg"), ("02.jpg", "01.jpg")]);
+        set_online_only(&drive.path.join("Best/01.jpg"), true);
+        set_online_only(&drive.path.join("01.jpg"), true);
+        assert_eq!(drive.sync().imported, 0);
+        let moved = drive.photo("Best/01.jpg");
+        assert_eq!((moved.rating, moved.thumb.is_some()), (1, true));
+        assert_eq!(drive.original("Best/01.jpg"), Original::OnlineOnly);
+        assert_eq!(drive.library.assets().unwrap().iter().filter(|photo| photo.rating == 2).count(), 1);
+        assert_eq!(drive.library.assets().unwrap().len(), 3);
+    }
+
+    #[test]
+    fn frames_that_share_a_stamp_are_told_apart_by_name() {
+        let photos = [(1, Path::new("a.jpg")), (2, Path::new("Trip/b.jpg"))];
+        assert_eq!(most_like(Path::new("Best/b.jpg"), photos.into_iter()), Some(2));
+        assert_eq!(most_like(Path::new("c.jpg"), photos.into_iter()), None);
+        assert_eq!(most_like(Path::new("c.jpg"), photos.into_iter().take(1)), Some(1));
+    }
+
+    #[test]
+    fn a_photo_whose_original_is_missing_can_be_imported() {
+        let drive = Drive::new();
+        let backup = copy_fixture("scans", &drive.tmp.path().join("Backup"));
+        fs::remove_file(drive.path.join("01.jpg")).unwrap();
+        drive.sync();
+        let report = drive.library.import(&backup, &ImportOptions::default(), |_, _| {}).unwrap();
+        assert_eq!((report.imported, report.duplicates), (1, 2));
+    }
+
+    #[test]
+    fn a_file_put_in_the_place_of_a_deleted_photos_is_not_deleted_unseen() {
+        let drive = Drive::new();
+        let file = drive.path.join("01.jpg");
+        let id = drive.photo("01.jpg").id;
+        drive.edit("01.jpg", Edit::Deleted(true));
+        fs::write(&file, [fs::read(&file).unwrap(), b"another".into()].concat()).unwrap();
+        let refused = drive.library.delete_original(id).unwrap();
+        assert!(refused.failed[0].contains("changed since the last sync"));
+        assert!(file.exists());
+
+        assert_eq!(drive.sync().deleted, 1);
+        let sidecar = sidecar::read(&drive.library.photo(id).unwrap()).unwrap().unwrap();
+        assert_eq!(sidecar.hash, content_hash::of_file(&file).unwrap());
+        assert_eq!(drive.library.delete_original(id).unwrap().deleted, 1);
+        assert!(!file.exists());
+    }
+
+    #[test]
+    fn a_changed_file_stays_in_its_review() {
+        let drive = Drive::new();
+        let id = drive.photo("01.jpg").id;
+        drive.library.start_review(NewReview { ids: vec![id], ..Default::default() }).unwrap();
+        let file = drive.path.join("01.jpg");
+        fs::write(&file, [fs::read(&file).unwrap(), b"edited".into()].concat()).unwrap();
+        drive.sync();
+        assert_eq!(drive.library.open_reviews().unwrap()[0].ids, [id]);
     }
 
     #[test]
