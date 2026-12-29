@@ -675,6 +675,16 @@ mod tests {
         drive.library.import(&copy, &ImportOptions::default(), |_, _| {}).unwrap();
         let report = drive.sync();
         assert_eq!((report.imported, report.duplicates), (1, 2));
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn photos_already_in_the_vault_are_counted() {
+        let drive = Drive::unsynced();
+        let copy = copy_fixture("scans", &drive.tmp.path().join("Copy"));
+        fs::remove_file(copy.join("03.jpg")).unwrap();
+        drive.library.import(&copy, &ImportOptions::default(), |_, _| {}).unwrap();
+        drive.sync();
 
         let count = || drive.library.count_copies(&drive.source().id).unwrap();
         assert_eq!(count(), 2);
