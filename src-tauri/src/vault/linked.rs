@@ -60,9 +60,11 @@ pub fn is_unread(hash: &str) -> bool {
     hash.starts_with(UNREAD)
 }
 
-/// The start of the path of each of a source's photos, relative to the vault.
+/// The start of the path of each of a source's photos, relative to the vault. Of every linked
+/// photo's if the id is empty.
 pub fn prefix(source_id: &str) -> String {
-    format!("{FIXER_DIR}/linked/{source_id}/")
+    let all = format!("{FIXER_DIR}/linked/");
+    if source_id.is_empty() { all } else { format!("{all}{source_id}/") }
 }
 
 pub fn dir(vault: &Path, source_id: &str) -> PathBuf {

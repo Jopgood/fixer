@@ -203,6 +203,20 @@ impl Library {
         Ok(())
     }
 
+    /// How many of a source's files the vault has copies of, so far as they've been read before.
+    pub fn count_copies(&self, id: &str) -> Result<usize> {
+        let source = source::load(&self.vault.path, id)?;
+        let linked: HashSet<_> = self.index.linked(id)?.into_iter().map(|row| row.path).collect();
+        let copied = self.index.copied_from(&source.path.to_string_lossy())?;
+        let is_waiting = |(path, stamp): &(String, String)| {
+            let file = Path::new(path);
+            !linked.contains(&(linked::prefix(id) + &relative_path(&source.path, file)))
+                && file.exists()
+                && vault::stamp(file) == *stamp
+        };
+        Ok(copied.iter().filter(|file| is_waiting(file)).count())
+    }
+
     /// Stop reading folders for `scan_folder` and `preview_source`.
     pub fn stop_scan(&self) {
         self.locks.stop_scan.request();

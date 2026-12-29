@@ -12,7 +12,7 @@ import { SyncProgress } from "@/components/sources/sync-progress";
 import { useElementSize } from "@/hooks/use-element-size";
 import { useAssets, type Asset } from "@/lib/api/assets";
 import { useSyncingSourceId } from "@/lib/api/library";
-import { syncsQueryOptions, type SourceState } from "@/lib/api/sources";
+import { copiesQueryOptions, syncsQueryOptions, type SourceState } from "@/lib/api/sources";
 import { isDisk } from "@/lib/folder-photos";
 import { thumbColumns } from "@/lib/grid";
 import { totalSize } from "@/lib/originals";
@@ -20,6 +20,10 @@ import { totalSize } from "@/lib/originals";
 /** One source: what it has brought in, and its rules. */
 export function SourceScreen({ source }: { source: SourceState }) {
   const { data: syncs } = useQuery(syncsQueryOptions(source.id));
+  const { data: copies = 0 } = useQuery({
+    ...copiesQueryOptions(source.id),
+    enabled: source.linked && source.connected,
+  });
   const assets = useAssets();
   const syncing = useSyncingSourceId() === source.id;
   const listRef = useRef<HTMLDivElement>(null);
@@ -54,12 +58,12 @@ export function SourceScreen({ source }: { source: SourceState }) {
         <div className="min-h-0 min-w-0 flex-1 overflow-y-auto p-5">
           <div ref={listRef} className="flex min-h-full flex-col gap-6.5">
             {syncing && <SyncProgress linked={source.linked} />}
-            {source.linked && !syncing && <LinkedNotices source={source} assets={linked} />}
+            {source.linked && !syncing && <LinkedNotices source={source} assets={linked} copies={copies} />}
             {latest && <LastSync sync={latest} source={source} />}
             {size && syncs && !syncing && (
               <SourcePreview
                 source={source}
-                hasSynced={latest !== undefined}
+                hasSynced={latest !== undefined || copies > 0}
                 columns={thumbColumns(size.width)}
               />
             )}

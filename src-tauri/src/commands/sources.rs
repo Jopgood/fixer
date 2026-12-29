@@ -33,6 +33,11 @@ pub async fn preview_source<R: Runtime>(
         .await
 }
 
+#[tauri::command]
+pub async fn count_copies(state: State<'_, AppState>, id: String) -> Result<usize> {
+    on_library(&state, move |library| library.count_copies(&id)).await
+}
+
 /// Not async, so it takes effect before a scan the page asks for next.
 #[tauri::command]
 pub fn stop_scan(state: State<AppState>) -> Result<()> {

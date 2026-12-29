@@ -95,6 +95,15 @@ export const syncsQueryOptions = (id: string) =>
     queryFn: () => invoke<SourceSync[]>("list_syncs", { id }),
   });
 
+/** How many photos in a source's folder the vault already has copies of. */
+export const copiesQueryOptions = (id: string) =>
+  queryOptions({
+    queryKey: [...SYNCS, id, "copies"],
+    queryFn: () => invoke<number>("count_copies", { id }),
+    // Deleting or restoring a copy changes it.
+    staleTime: 0,
+  });
+
 /** Read a folder, stopping when `signal` says nobody is waiting for it any more. */
 function readFolder<T>(
   signal: AbortSignal,

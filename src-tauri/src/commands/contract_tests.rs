@@ -274,6 +274,7 @@ fn every_command_answers_the_page() {
     let linked = page.ok("save_source", json!({ "source": linked }));
     let report = page.ok("sync_source", json!({ "id": linked["id"], "bringBack": false }));
     assert_eq!((&report["imported"], &report["duplicates"]), (&json!(1), &json!(3)));
+    assert_eq!(page.ok("count_copies", json!({ "id": linked["id"] })), 3);
     let photos = page.ok("list_assets", json!({}));
     let photo = photos.as_array().unwrap().iter().find(|photo| !photo["link"].is_null()).unwrap().clone();
     assert_eq!(keys(&photo["link"]), set(&["source", "path", "original", "size"]));

@@ -675,6 +675,13 @@ mod tests {
         drive.library.import(&copy, &ImportOptions::default(), |_, _| {}).unwrap();
         let report = drive.sync();
         assert_eq!((report.imported, report.duplicates), (1, 2));
+
+        let count = || drive.library.count_copies(&drive.source().id).unwrap();
+        assert_eq!(count(), 2);
+        fs::remove_file(drive.path.join("02.jpg")).unwrap();
+        assert_eq!(count(), 1);
+        drive.edit("01.jpg", Edit::Deleted(true));
+        assert_eq!(count(), 0);
     }
 
     #[cfg(target_os = "macos")]

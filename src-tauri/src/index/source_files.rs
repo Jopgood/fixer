@@ -2,6 +2,7 @@
 
 use super::Index;
 use crate::error::Result;
+use crate::vault::linked;
 use rusqlite::OptionalExtension;
 use std::collections::HashMap;
 
@@ -41,6 +42,19 @@ impl Index {
                 .execute((path, &file.stamp, &file.hash, &file.captured_at))?;
         }
         Ok(saving.commit()?)
+    }
+
+    /// The path and stamp of each file under `folder` that the vault has a copy of.
+    pub fn copied_from(&self, folder: &str) -> Result<Vec<(String, String)>> {
+        let conn = self.conn();
+        let mut stmt = conn.prepare(
+            "SELECT path, stamp FROM source_files WHERE substr(path, 1, length(?1)) = ?1
+             AND hash IN (SELECT hash FROM assets WHERE deleted_at IS NULL
+                          AND substr(path, 1, length(?2)) <> ?2)",
+        )?;
+        let folder = format!("{}/", folder.trim_end_matches('/'));
+        let rows = stmt.query_map([folder, linked::prefix("")], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
     pub fn by_name_and_time(&self) -> Result<ByNameAndTime> {
