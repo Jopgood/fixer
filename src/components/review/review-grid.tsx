@@ -85,7 +85,7 @@ export function ReviewGrid() {
         ref={scrollRef}
         role="group"
         aria-label="Photos"
-        className="group/grid relative flex min-h-0 flex-1 flex-col overflow-y-auto"
+        className="relative flex min-h-0 flex-1 flex-col overflow-y-auto"
       >
         {rows.length === 0 ? (
           <Empty>

@@ -38,7 +38,7 @@ export const ReviewTile = memo(function ReviewTile({ photo, decision, onTick, on
       >
         <span
           className={cn(
-            "block aspect-[3/2] overflow-hidden rounded bg-muted ring-foreground outline-offset-2 outline-primary group-data-keyboard/grid:group-focus-visible/tick:ring-2",
+            "block aspect-[3/2] overflow-hidden rounded bg-muted outline-offset-2 outline-primary group-focus-visible/tick:ring-[3px] group-focus-visible/tick:ring-ring/50",
             ticked && "outline-2",
           )}
         >
