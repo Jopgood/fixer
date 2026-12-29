@@ -66,7 +66,11 @@ export function ReviewFinished({ batch }: { batch: ReviewBatch }) {
               </Button>
               {upNext && (
                 <Button asChild>
-                  <Link to="/review/$importedAt" params={{ importedAt: upNext.importedAt }}>
+                  <Link
+                    to="/review/$importedAt"
+                    params={{ importedAt: upNext.importedAt }}
+                    search={{ view: "one" }}
+                  >
                     Review {batchLabel(upNext)}
                   </Link>
                 </Button>

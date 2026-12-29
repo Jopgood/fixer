@@ -8,6 +8,7 @@ import {
   useSuspenseQuery,
   type QueryClient,
 } from "@tanstack/react-query";
+import { useMemo } from "react";
 
 type DateSource = "set" | "exif" | "unknown";
 
@@ -141,7 +142,7 @@ export function useEditAssets() {
 
 const DECISIONS = [...PHOTO_EDITS, "review"];
 
-type Decide = { ids: number[]; decision: ReviewDecision };
+export type Decide = { ids: number[]; decision: ReviewDecision };
 
 /** One at a time, so an undo can't overtake the decision it undoes. */
 export function useDecidePhotos() {
@@ -167,7 +168,10 @@ export function useUnsavedDecisions(): Map<number, ReviewDecision> {
     filters: { mutationKey: DECISIONS, status: "pending" },
     select: ({ state }) => state.variables as Decide,
   });
-  return new Map(saving.flatMap(({ ids, decision }) => ids.map((id) => [id, decision] as const)));
+  return useMemo(
+    () => new Map(saving.flatMap(({ ids, decision }) => ids.map((id) => [id, decision] as const))),
+    [saving],
+  );
 }
 
 /**

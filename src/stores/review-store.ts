@@ -1,9 +1,9 @@
 import { createStore, useSelector } from "@tanstack/react-store";
 
-import type { ReviewDecision } from "@/lib/api/assets";
+import type { Decide } from "@/lib/api/assets";
 
-/** One step of a review: the photos decided together, and what each was before. */
-export type ReviewStep = { ids: number[]; before: ReviewDecision };
+/** One step of a review, as the decisions that take it back: photos decided together may have differed before. */
+export type ReviewStep = Decide[];
 
 const initial: { steps: ReviewStep[] } = { steps: [] };
 

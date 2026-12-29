@@ -1,21 +1,14 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useEffect, useRef } from "react";
 
-import type { Asset, ReviewDecision } from "@/lib/api/assets";
+import type { Asset } from "@/lib/api/assets";
 import { displayName } from "@/lib/format";
-import { decisionOf } from "@/lib/review";
+import { DECISION_LABELS, decisionOf } from "@/lib/review";
 import { fileSrc } from "@/lib/tauri";
 import { cn } from "@/lib/utils";
 import { selectionStore } from "@/stores/selection-store";
 
 const FRAME_WIDTH = 92;
-
-const LABELS: Record<ReviewDecision, string> = {
-  kept: "Kept",
-  removed: "Removed",
-  skipped: "Skipped",
-  waiting: "",
-};
 
 /** The whole import in a row, with what was decided under each photo. */
 export function Filmstrip({ photos, currentId }: { photos: Asset[]; currentId: number }) {
@@ -48,7 +41,7 @@ export function Filmstrip({ photos, currentId }: { photos: Asset[]; currentId: n
               key={photo.id}
               type="button"
               aria-current={current || undefined}
-              aria-label={[displayName(photo), LABELS[decision]].filter(Boolean).join(", ")}
+              aria-label={[displayName(photo), DECISION_LABELS[decision]].filter(Boolean).join(", ")}
               onClick={() => selectionStore.actions.focus(photo.id)}
               className="group absolute top-1 left-0 flex flex-col items-center gap-1.5 outline-none"
               style={{ width: FRAME_WIDTH, transform: `translateX(${start}px)` }}
@@ -70,7 +63,7 @@ export function Filmstrip({ photos, currentId }: { photos: Asset[]; currentId: n
                 )}
               </span>
               <span aria-hidden className="h-4 text-[11px] text-muted-foreground">
-                {LABELS[decision]}
+                {DECISION_LABELS[decision]}
               </span>
             </button>
           );

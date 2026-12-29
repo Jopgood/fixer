@@ -62,4 +62,25 @@ describe("selectionStore", () => {
     expect(selectionStore.state).toMatchObject({ focusedId: 14, anchorId: 14 });
     expect(picked()).toEqual([]);
   });
+
+  it("ticking leaves the focus and the other ticks as they are", () => {
+    actions.focus(10);
+    actions.tick([12, 13], true);
+    actions.tick([12], false);
+    expect(selectionStore.state.focusedId).toBe(10);
+    expect(picked()).toEqual([13]);
+  });
+
+  it("⇧-click on a tick box adds the range to what's ticked", () => {
+    actions.tick([10], true);
+    actions.tick([14], true);
+    actions.tickTo(12, order);
+    expect(picked().sort()).toEqual([10, 12, 13, 14]);
+  });
+
+  it("⇧-click with the last one ticked out of sight ticks just that one", () => {
+    actions.tick([10], true);
+    actions.tickTo(12, [11, 12]);
+    expect(picked()).toEqual([10, 12]);
+  });
 });

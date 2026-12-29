@@ -3,7 +3,8 @@ import { useHotkeys } from "@tanstack/react-hotkeys";
 import { useReviewCommands } from "@/hooks/use-review-commands";
 
 export function useReviewHotkeys() {
-  const { undo, remove, skip, keep, favourite, previous, next, zoom } = useReviewCommands();
+  const { undo, remove, skip, keep, favourite, previous, next, zoom, clear, switchView } =
+    useReviewCommands();
 
   useHotkeys([
     // Held down, these would run on through photos nobody has looked at.
@@ -12,7 +13,7 @@ export function useReviewHotkeys() {
       callback: run,
       options: { enabled, requireReset: true },
     })),
-    ...[previous, next, ...zoom].map(({ shortcut, run, enabled }) => ({
+    ...[previous, next, ...zoom, clear, switchView].map(({ shortcut, run, enabled }) => ({
       hotkey: shortcut,
       callback: run,
       options: { enabled },

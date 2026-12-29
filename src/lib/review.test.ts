@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { decisionOf, firstWaiting, isUndecided, nextUndecided, reviewBatches } from "@/lib/review";
+import {
+  decisionOf,
+  firstWaiting,
+  isUndecided,
+  leftToDecide,
+  nextUndecided,
+  reviewBatches,
+  reviewRows,
+  tickedTogether,
+} from "@/lib/review";
 import { makeAsset } from "@/test/fixtures";
 
 const waiting = (id: number, overrides = {}) => makeAsset({ id, review: "waiting", ...overrides });
@@ -67,5 +76,47 @@ describe("moving through a batch", () => {
 
   it("picks up at the first photo not looked at yet, not at a skipped one", () => {
     expect(firstWaiting(photos)?.id).toBe(2);
+  });
+});
+
+describe("tickedTogether", () => {
+  const kept = waiting(1, { review: "reviewed" });
+  const skipped = waiting(2, { review: "skipped" });
+  const undecided = waiting(3);
+
+  it("ticks those to decide, then those skipped, then whatever is there", () => {
+    expect(tickedTogether([kept, skipped, undecided], decisionOf)).toEqual([undecided]);
+    expect(tickedTogether([kept, skipped], decisionOf)).toEqual([skipped]);
+    expect(tickedTogether([kept], decisionOf)).toEqual([kept]);
+  });
+
+  it("leaves nothing to decide once all are kept or removed", () => {
+    expect(leftToDecide([kept], decisionOf)).toEqual([]);
+  });
+});
+
+describe("reviewRows", () => {
+  it("gives each day a heading and its own rows", () => {
+    const rows = reviewRows(
+      [
+        waiting(1, { shotDate: "2026-12-26T09:00:00" }),
+        waiting(2, { shotDate: "2026-12-26T10:00:00" }),
+        waiting(3, { shotDate: "2026-12-26T11:00:00" }),
+        waiting(4, { shotDate: "2026-12-27T09:00:00" }),
+      ],
+      2,
+    );
+    expect(rows.map((row) => [row.kind, row.photos.map((photo) => photo.id)])).toEqual([
+      ["day", [1, 2, 3]],
+      ["photos", [1, 2]],
+      ["photos", [3]],
+      ["day", [4]],
+      ["photos", [4]],
+    ]);
+  });
+
+  it("names days known only in part, or not at all", () => {
+    const rows = reviewRows([waiting(1, { shotDate: "2026" }), waiting(2, { shotDate: null })], 4);
+    expect(rows.flatMap((row) => (row.kind === "day" ? row.title : []))).toEqual(["2026", "No date"]);
   });
 });

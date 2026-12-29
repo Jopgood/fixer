@@ -1,5 +1,5 @@
 import type { Asset, ReviewDecision } from "@/lib/api/assets";
-import { formatDayAndTime } from "@/lib/format";
+import { formatDate, formatDayAndTime, formatWeekday } from "@/lib/format";
 
 /** The photos one import put up for review. */
 export type ReviewBatch = {
@@ -9,6 +9,13 @@ export type ReviewBatch = {
   /** Oldest first, decided or not. */
   photos: Asset[];
   counts: Record<ReviewDecision, number>;
+};
+
+export const DECISION_LABELS: Record<ReviewDecision, string> = {
+  kept: "Kept",
+  removed: "Removed",
+  skipped: "Skipped",
+  waiting: "",
 };
 
 /** A photo deleted anywhere in Fixer counts as removed. */
@@ -76,3 +83,43 @@ export function nextUndecided(photos: Asset[], id: number): Asset | undefined {
 
 /** Where a review starts or picks up again. */
 export const firstWaiting = (photos: Asset[]) => photos.find((photo) => decisionOf(photo) === "waiting");
+
+/** Skipped photos were left on purpose, so they wait until they're all that's left. */
+export function leftToDecide(photos: Asset[], decide: (photo: Asset) => ReviewDecision): Asset[] {
+  const waiting = photos.filter((photo) => decide(photo) === "waiting");
+  return waiting.length > 0 ? waiting : photos.filter((photo) => decide(photo) === "skipped");
+}
+
+/** What ticking `photos` together ticks: any still to decide, or keeping them would bring back those removed. */
+export function tickedTogether(photos: Asset[], decide: (photo: Asset) => ReviewDecision): Asset[] {
+  const left = leftToDecide(photos, decide);
+  return left.length > 0 ? left : photos;
+}
+
+export type ReviewRow = { key: string; photos: Asset[] } & (
+  { kind: "day"; title: string } | { kind: "photos" }
+);
+
+/** The grid's rows for photos in date order: a heading for each day, then its photos. */
+export function reviewRows(photos: Asset[], columns: number): ReviewRow[] {
+  const days = new Map<string, Asset[]>();
+  for (const photo of photos) {
+    const day = photo.shotDate?.slice(0, 10) ?? "";
+    const sameDay = days.get(day);
+    if (sameDay) sameDay.push(photo);
+    else days.set(day, [photo]);
+  }
+  return [...days].flatMap(([day, photos]): ReviewRow[] => [
+    { kind: "day", key: `day ${day}`, title: dayTitle(day), photos },
+    ...Array.from({ length: Math.ceil(photos.length / columns) }, (_, row): ReviewRow => {
+      const inRow = photos.slice(row * columns, (row + 1) * columns);
+      return { kind: "photos", key: `photo ${inRow[0]!.id}`, photos: inRow };
+    }),
+  ]);
+}
+
+/** A date someone typed can be just a year or a month. */
+function dayTitle(day: string): string {
+  if (!day) return "No date";
+  return day.length === 10 ? formatWeekday(`${day}T00:00`) : formatDate(day);
+}

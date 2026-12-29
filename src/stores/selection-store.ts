@@ -13,6 +13,13 @@ const NONE: ReadonlySet<number> = new Set();
 
 const initialSelection: SelectionState = { focusedId: null, pickedIds: NONE, anchorId: null };
 
+/** Everything from the anchor to `id`, whichever comes first; just `id` without an anchor in the list. */
+function rangeTo(id: number, anchorId: number | null, orderedIds: readonly number[]): readonly number[] {
+  const from = orderedIds.indexOf(anchorId ?? id);
+  const to = orderedIds.indexOf(id);
+  return from < 0 ? [id] : orderedIds.slice(Math.min(from, to), Math.max(from, to) + 1);
+}
+
 /**
  * The grid's selection, by photo id. Ids rather than positions, so a
  * selection survives sorting, filtering and photos arriving.
@@ -44,12 +51,32 @@ export const selectionStore = createStore(initialSelection, ({ setState }) => ({
 
   /** ⇧-click: everything between the anchor and this one, in grid order. */
   extendTo: (id: number, orderedIds: readonly number[]) =>
-    setState(({ anchorId }) => {
-      const from = orderedIds.indexOf(anchorId ?? id);
-      const to = orderedIds.indexOf(id);
-      const [start, end] = from < 0 ? [to, to] : [Math.min(from, to), Math.max(from, to)];
-      return { focusedId: id, pickedIds: new Set(orderedIds.slice(start, end + 1)), anchorId };
+    setState(({ anchorId }) => ({
+      focusedId: id,
+      pickedIds: new Set(rangeTo(id, anchorId, orderedIds)),
+      anchorId,
+    })),
+
+  /** Tick boxes: ticks or unticks these, leaving the others and the focus as they are. */
+  tick: (ids: readonly number[], ticked: boolean) =>
+    setState((state) => {
+      const pickedIds = new Set(state.pickedIds);
+      for (const id of ids) {
+        if (ticked) pickedIds.add(id);
+        else pickedIds.delete(id);
+      }
+      return { ...state, pickedIds, anchorId: ids.at(-1) ?? null };
     }),
+
+  /** ⇧-click on a tick box: ticks everything between the anchor and this one as well. */
+  tickTo: (id: number, orderedIds: readonly number[]) =>
+    setState((state) => ({
+      ...state,
+      pickedIds: new Set([...state.pickedIds, ...rangeTo(id, state.anchorId, orderedIds)]),
+      anchorId: id,
+    })),
+
+  untickAll: () => setState((state) => ({ ...state, pickedIds: NONE })),
 
   /** ⌘A: every photo in view. */
   selectAll: (orderedIds: readonly number[]) =>
@@ -67,4 +94,9 @@ export function useSelection<T>(select: (state: SelectionState) => T): T {
 /** For one tile: re-renders only when that tile's own state changes. */
 export function useIsSelected(id: number): boolean {
   return useSelection((s) => s.focusedId === id || s.pickedIds.has(id));
+}
+
+/** Whether its box is ticked, which leaves out a photo that's only in focus. */
+export function useIsTicked(id: number): boolean {
+  return useSelection((s) => s.pickedIds.has(id));
 }
