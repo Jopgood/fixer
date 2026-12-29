@@ -151,37 +151,48 @@ impl Library {
             }
             known.rows.insert(path, row);
         }
+        if astray.is_empty() {
+            return Ok(known);
+        }
+        let not_linked = there.iter().filter(|path| !known.rows.contains_key(**path));
+        changed
+            .extend(not_linked.map(|path| (path.to_path_buf(), linked::file_stamp(&source.path.join(path)))));
+        let mut replaced = Vec::new();
         for (path, stamp) in changed {
             let others = astray.get(&stamp).into_iter().flatten().filter(|(_, other)| *other != path);
-            if self.is_one_of(&source.path.join(&path), others)? {
-                let Some(row) = known.rows.remove(&path) else { continue };
-                let photo = self.set_apart(source, &path, &row.hash, &there)?;
-                if !linked::is_unread(&row.hash) {
-                    known.add_gone(&row, photo, path);
-                }
+            if let Some(owner) = self.owner(&source.path.join(&path), others)? {
+                replaced.extend([owner, path]);
+            }
+        }
+        for path in replaced.into_iter().filter(|path| there.contains(path.as_path())) {
+            let Some(row) = known.rows.remove(&path) else { continue };
+            let photo = self.set_apart(source, &path, &row.hash, &there)?;
+            if !linked::is_unread(&row.hash) {
+                known.add_gone(&row, photo, path);
             }
         }
         Ok(known)
     }
 
-    /// Whether a file is one of these photos, given by hash and path, that all have its stamp.
-    fn is_one_of<'a>(
+    /// The path of the photo a file is of, among these, given by hash and path, that all have its
+    /// stamp.
+    fn owner<'a>(
         &self,
         file: &Path,
         photos: impl Iterator<Item = &'a (String, PathBuf)>,
-    ) -> Result<bool> {
+    ) -> Result<Option<PathBuf>> {
         let photos: Vec<_> = photos.map(|(hash, path)| (hash, path.as_path())).collect();
         if photos.is_empty() {
-            return Ok(false);
+            return Ok(None);
         }
         if linked::is_online_only(file) {
-            return Ok(most_like(file, photos.into_iter()).is_some());
+            return Ok(most_like(file, photos.into_iter().map(|(_, path)| (path.to_path_buf(), path))));
         }
         let hash = content_hash::of_file(file)?;
-        Ok(photos.iter().any(|(known, _)| **known == hash))
+        Ok(photos.iter().find(|(known, _)| **known == hash).map(|(_, path)| path.to_path_buf()))
     }
 
-    /// Free the path of a photo whose file another photo's has replaced. It's missing until its
+    /// Free the path of a photo whose file another has replaced. It's missing until its
     /// own file turns up. Returns where it is now.
     fn set_apart(&self, source: &Source, path: &Path, hash: &str, there: &HashSet<&Path>) -> Result<PathBuf> {
         let _editing = self.lock_edits();
@@ -535,6 +546,23 @@ mod tests {
         assert_eq!((first.rating, first.deleted_at.is_some()), (0, true));
         assert_eq!((second.rating, second.deleted_at.is_some()), (1, false));
         assert_eq!(drive.library.assets().unwrap().len(), 3);
+    }
+
+    #[test]
+    fn a_renamed_file_keeps_its_photo_when_its_old_name_is_used_again() {
+        for new_name in ["b.jpg", "02.jpg"] {
+            let drive = Drive::new();
+            drive.edit("01.jpg", Edit::Rating(5));
+            let id = drive.photo("01.jpg").id;
+            rename_all(&drive, &[("01.jpg", new_name)]);
+            let other = [fs::read(fixture_file("01.jpg")).unwrap(), b"other".into()].concat();
+            fs::write(drive.path.join("01.jpg"), other).unwrap();
+            assert_eq!(drive.sync().imported, 1);
+            let renamed = drive.photo(&format!("/{new_name}"));
+            assert_eq!((renamed.id, renamed.rating), (id, 5));
+            assert_eq!(drive.photo("/01.jpg").rating, 0);
+            assert_eq!(drive.library.assets().unwrap().len(), 4);
+        }
     }
 
     #[test]
