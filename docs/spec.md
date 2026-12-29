@@ -66,13 +66,14 @@ Fixer Vault/                       local disk, external drive or iCloud Drive
 │       ├── DSC_4812.ARW.xmp       tags, rating, favourite, display name, shoot
 │       └── …
 └── .fixer/                        vault settings, collections, sources, records of imports, deletions and reviews
+    └── linked/                    sidecars of linked photos, by source and path
 ```
 
 **Rules**
 
-- **Imports are copied into the vault.** An option removes the source after a verified copy (useful for Downloads or an SD card)
+- **Imports are copied into the vault, unless the folder is linked** (see Linked folders). An option removes the source after a verified copy (useful for Downloads or an SD card)
 - **Files and folders are never renamed.** Renaming a photo or a shoot changes its display name only
-- **Sidecars are the source of truth.** Each photo’s metadata lives in a standard XMP file beside it, which Lightroom and others can read
+- **Sidecars are the source of truth.** Each photo’s metadata lives in a standard XMP file beside it, which Lightroom and others can read. A linked photo’s is kept in the vault instead
 - **The database is a local index.** Each Mac keeps its SQLite index and thumbnails outside the vault, builds them from the sidecars, and can rebuild them at any time
 - **Fixer watches the vault.** Files added, changed or removed by another device or by Finder are picked up and reindexed
 
@@ -126,6 +127,16 @@ The core loop is import a folder, describe it once, then go through its photos w
 - Photos deleted in Fixer stay out of a sync. They can be included for one sync, or picked from a list of what was deleted before: ones in Recently Deleted come back with their tags and rating, ones deleted for good are copied again as new
 - A source has its own setting for whether the photos it brings in wait to be reviewed, on for a new one
 - Removing a source keeps every photo it brought in
+
+**Linked folders**
+
+- A folder added as a source can be copied into the vault or left where it is. It can’t be changed afterwards. Photos on memory cards are always copied
+- For a linked folder Fixer keeps previews, tags and ratings, and writes nothing to the folder. It is not a backup of the originals
+- When the folder is not connected its photos stay in the library and can be browsed, searched, tagged and rated. Viewing at full size needs the original
+- Originals a cloud service keeps online only are never downloaded without asking. One that has never been downloaded has no preview
+- A photo is marked when its original is not connected, online only or not found
+- Disconnecting a linked folder hides its photos. Their tags and ratings are kept and come back when the same folder is linked again, unless the person chooses to erase them
+- Removing a linked photo only hides it. Its original is deleted one photo at a time from Recently Deleted, after a confirmation. Automatic clear-out and deleting several at once leave linked originals alone
 
 **Splitting a batch into shoots (on hold: not decided yet)**
 
