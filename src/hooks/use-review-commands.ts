@@ -1,4 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "@tanstack/react-router";
 
 import {
   assetsQueryOptions,
@@ -24,6 +25,7 @@ const idsOf = (photos: Asset[]) => photos.map((photo) => photo.id);
 /** What can be done in the review that's open: its buttons, keys and ⌘K all take them from here. */
 export function useReviewCommands() {
   const queryClient = useQueryClient();
+  const router = useRouter();
   const review = useReview();
   const { batch } = review;
   const { view } = useReviewSearch();
@@ -64,10 +66,13 @@ export function useReviewCommands() {
     const changing = ticked.filter((photo) => latestDecision(photo) !== decision);
     selectionStore.actions.untickAll();
     if (changing.length === 0) return;
+    const { pathname } = router.state.location;
     await save(changing, decision).catch((error: unknown) => {
       const missed = asSaved(changing).filter((photo) => decisionOf(photo) !== decision);
-      // Others ticked since are for another decision.
-      if (selectionStore.state.pickedIds.size === 0) selectionStore.actions.tick(idsOf(missed), true);
+      // Others ticked since are for another decision, and other views select with the same ticks.
+      if (router.state.location.pathname === pathname && selectionStore.state.pickedIds.size === 0) {
+        selectionStore.actions.tick(idsOf(missed), true);
+      }
       throw error;
     });
   };
