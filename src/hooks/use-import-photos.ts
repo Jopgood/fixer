@@ -1,3 +1,4 @@
+import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 
 import {
@@ -12,6 +13,7 @@ import type { Source } from "@/lib/api/sources";
 import { added, progressDetail, reportDetail, reportTitle } from "@/lib/import-report";
 import { isToastShowing, showProgressToast } from "@/lib/progress-toast";
 import { reported } from "@/lib/query-client";
+import { closeWithVault } from "@/lib/vault-toasts";
 import { activityStore } from "@/stores/activity-store";
 
 const IMPORT_TOAST = "import";
@@ -21,6 +23,8 @@ async function withProgress(
   stop: () => Promise<void>,
   title: string,
   nothingNew: string,
+  /** Opens the review, if the new photos wait for one. */
+  review: (() => void) | null,
 ) {
   let latest: Progress | null = null;
   let stopping = false;
@@ -51,10 +55,13 @@ async function withProgress(
     });
     const showResult = added(report) ? toast.success : report.failed.length ? toast.error : toast;
     const worthSaying = added(report) || report.failed.length || report.stopped;
-    showResult(worthSaying ? reportTitle(report) : nothingNew, {
-      description: reportDetail(report),
-      closeButton: true,
-    });
+    closeWithVault(
+      showResult(worthSaying ? reportTitle(report) : nothingNew, {
+        description: reportDetail(report),
+        closeButton: true,
+        action: review && report.imported > 0 && { label: "Review", onClick: review },
+      }),
+    );
   } catch {
     reported();
   } finally {
@@ -68,6 +75,8 @@ export function useImportPhotos() {
   const importFolder = useImportFolder();
   const syncSource = useSyncSource();
   const { mutateAsync: stop } = useStopImport();
+  const navigate = useNavigate();
+  const openReview = () => void navigate({ to: "/review" });
 
   return {
     importPhotos: (source: string, options: ImportOptions) =>
@@ -76,13 +85,15 @@ export function useImportPhotos() {
         stop,
         "Importing photos",
         "Nothing new to import",
+        options.review ? openReview : null,
       ),
-    syncSource: ({ id, name }: Source, bringBack = false) =>
+    syncSource: ({ id, name, review }: Source, bringBack = false) =>
       withProgress(
         (onProgress) => syncSource.mutateAsync({ id, bringBack, onProgress }),
         stop,
         `Syncing ${name}`,
         `Nothing new in ${name}`,
+        review ? openReview : null,
       ),
   };
 }

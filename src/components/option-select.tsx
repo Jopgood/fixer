@@ -28,6 +28,8 @@ export function OptionSelect({
         onKeyDown={(event) => {
           // Or the Enter that picks an option goes on to press the first button of a dialog it opens.
           if (event.key === "Enter") event.preventDefault();
+          // Letters typed to find an option aren't the page's shortcuts.
+          event.stopPropagation();
         }}
       >
         {emptyLabel !== undefined && <SelectItem value={EMPTY}>{emptyLabel}</SelectItem>}

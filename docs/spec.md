@@ -108,7 +108,6 @@ The core loop is import a folder, describe it once, then go through its photos w
 **Inbox**
 
 - A watched Fixer Inbox folder, plus drag and drop onto the app: a new delivery (a WeTransfer download, an SD card dump, a lab’s scans) appears as an untagged batch waiting to be sorted
-- The user marks each batch as film or digital, and the first step adapts to that (see Culling and favourites)
 
 **Import**
 
@@ -116,6 +115,7 @@ The core loop is import a folder, describe it once, then go through its photos w
 - A From and To narrow it by when photos were taken, to the day or the minute. A folder imported before starts from its last import
 - Fixer never reads a lab's folder names or info files. Film stock, camera, lens and dates are set on the photos after the import, many at a time
 - Already-imported files are recognised by hash and skipped, and so are ones deleted before unless the person asks for them
+- “Review them afterwards” is ticked to begin with: the new photos then wait in To review (see Review and favourites)
 
 **Sources**
 
@@ -124,6 +124,7 @@ The core loop is import a folder, describe it once, then go through its photos w
 - It syncs when asked, or automatically when it’s connected and when something in it changes. A sync only adds: emptying the folder never removes anything from the vault
 - Each sync goes into folders by the day the photos were taken
 - Photos deleted in Fixer stay out of a sync. They can be included for one sync, or picked from a list of what was deleted before: ones in Recently Deleted come back with their tags and rating, ones deleted for good are copied again as new
+- A source has its own setting for whether the photos it brings in wait to be reviewed, on for a new one
 - Removing a source keeps every photo it brought in
 
 **Splitting a batch into shoots (on hold: not decided yet)**
@@ -133,13 +134,14 @@ The core loop is import a folder, describe it once, then go through its photos w
 - Proposed shoots show as a timeline the person can merge, split or rename before tagging
 - Phone photos with no reliable EXIF fall back to file dates, marked as estimated
 
-**Culling and favourites (culling on hold; favourites stay in)**
+**Review and favourites**
 
 - Favourite (heart, F) works everywhere, for any photo, outside any workflow
-- Pick and reject (P / X) live in a separate cull flow: a fast full-screen pass, one key per photo, rejects hidden but never deleted
-- Each batch has a first-step mode: describe and tag (default for film, where most frames are kept) or cull first (default for digital shoots)
-- Bursts of near-identical photos are grouped so the person chooses the best of each group
-- Shortcut presets let each person choose which keys they use (favourites only, picks and rejects, stars, or a mix)
+- New photos can be reviewed one import at a time, photo by photo: keep (K), remove (X) or skip (S), each moving on to the next, and undo (Z)
+- Removed photos go to Recently Deleted. Skipped ones stay in To review, to go back to at the end
+- A review can be stopped at any point and picks up at the same photo. The rest of an import can be kept in one go
+- Each decision is saved in the photo’s sidecar
+- Bursts of near-identical photos are grouped so the person chooses the best of each group (next)
 
 **Present**
 
@@ -266,5 +268,5 @@ Also decided (16 Dec):
 - [ ] A domain for Fixer, only if it is released publicly (fixer.io is taken; fixer.photos or getfixer.app are options)
 - [ ] Brand details: the two typefaces (accent decided: Moss #A3B86C)
 - [ ] The app's own look on shadcn: Fixer should not feel like a shadcn copy, but should make full use of its tools. Compare the newer style presets (Nova and Mira first) with the current New York, and consider our own component registry
-- [ ] How culling should work: pick and reject flow, burst grouping, first-step modes
+- [ ] Whether a batch should open on tagging or on review by its kind, and whether people can choose their own review keys
 - [ ] How SD card and phone imports are split into shoots

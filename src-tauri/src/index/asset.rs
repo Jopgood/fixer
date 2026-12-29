@@ -45,6 +45,7 @@ pub struct Asset {
     pub imported_at: String,
     /// When it was put in Recently Deleted.
     pub deleted_at: Option<String>,
+    pub review: Option<String>,
     /// From EXIF.
     pub captured_at: Option<String>,
     pub camera: Option<String>,
@@ -83,6 +84,7 @@ mod tests {
             favorite: false,
             imported_at: String::new(),
             deleted_at: None,
+            review: None,
             captured_at: None,
             camera: None,
             lens: None,
@@ -112,6 +114,7 @@ mod tests {
             "thumb",
             "favorite",
             "deletedAt",
+            "review",
             "capturedAt",
             "camera",
             "lens",

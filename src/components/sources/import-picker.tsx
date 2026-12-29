@@ -5,7 +5,9 @@ import { DateRangeFields, type DateRange } from "@/components/sources/date-range
 import { KeepAsSource, type Keeping } from "@/components/sources/keep-as-source";
 import { PhotoDay } from "@/components/sources/photo-day";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
+import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { useElementSize } from "@/hooks/use-element-size";
 import { useImportPhotos } from "@/hooks/use-import-photos";
@@ -42,6 +44,8 @@ export function ImportPicker({ scan }: { scan: FolderScan }) {
   const [changed, setChanged] = useState<ReadonlySet<string>>(new Set());
   const [keeping, setKeeping] = useState<Keeping>({ keep: false, name: "", automatic: false });
 
+  const [review, setReview] = useState(true);
+
   const inRange = useMemo(
     () => photos.filter((photo) => isInRange(photo.takenAt, range.from, range.to)),
     [photos, range],
@@ -68,6 +72,7 @@ export function ImportPicker({ scan }: { scan: FolderScan }) {
     const options = {
       photos: chosen.map((photo) => photo.path),
       bringBackPhotos: chosen.filter(wasDeleted).map((photo) => photo.path),
+      review,
     };
     if (!keeping.keep) {
       await navigate({ to: "/photos" });
@@ -80,6 +85,7 @@ export function ImportPicker({ scan }: { scan: FolderScan }) {
       from: range.from,
       to: "",
       automatic: keeping.automatic,
+      review,
       leftOut: leftOutOf(photos, chosen, range.from),
     });
     await navigate({ to: "/sources/$sourceId", params: { sourceId: source.id }, replace: true });
@@ -170,6 +176,10 @@ export function ImportPicker({ scan }: { scan: FolderScan }) {
           </div>
         </div>
         <footer className="flex flex-none items-center justify-end gap-2 border-t px-5 py-3">
+          <Label className="mr-auto font-normal">
+            <Checkbox checked={review} onCheckedChange={(checked) => setReview(checked === true)} />
+            Review them afterwards
+          </Label>
           <Button variant="outline" size="sm" onClick={() => void navigate({ to: "/photos" })}>
             Cancel
           </Button>

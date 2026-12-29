@@ -25,6 +25,8 @@ export type Source = {
   to: string;
   /** Sync whenever it's connected and has something new, not only when asked. */
   automatic: boolean;
+  /** Photos it brings in wait to be reviewed. */
+  review: boolean;
   /** Photos a sync leaves alone. */
   leftOut: LeftOut[];
 };

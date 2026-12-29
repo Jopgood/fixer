@@ -10,6 +10,8 @@ import {
 
 type DateSource = "set" | "exif" | "unknown";
 
+export type ReviewDecision = "kept" | "removed" | "skipped" | "waiting";
+
 export type Suggestion = {
   kind: "tag" | "caption" | "place";
   value: string;
@@ -49,6 +51,8 @@ export type Asset = {
   importedAt: string;
   /** When it went to Recently Deleted; null for a photo in the library. */
   deletedAt: string | null;
+  /** Null for a photo that was never put up for review. */
+  review: string | null;
 };
 
 /** A change to one or more photos' sidecars (mirrors `Edit` in Rust). */
@@ -57,6 +61,7 @@ export type AssetEdit =
   | { kind: "favorite"; value: boolean }
   /** Into Recently Deleted, or back out of it. */
   | { kind: "deleted"; value: boolean }
+  | { kind: "review"; value: ReviewDecision }
   | { kind: "title"; value: string }
   | { kind: "caption"; value: string }
   | { kind: "place"; value: string }
@@ -82,6 +87,11 @@ const recentlyDeleted = (assets: Asset[]) =>
 /** Every photo in the library. The vault route loads them before rendering. */
 export function useAssets() {
   return useSuspenseQuery({ ...assetsQueryOptions, select: inLibrary }).data;
+}
+
+/** The library and Recently Deleted together. */
+export function useAllAssets() {
+  return useSuspenseQuery(assetsQueryOptions).data;
 }
 
 /** Every photo in Recently Deleted, the last one deleted first. */
@@ -124,6 +134,22 @@ export function useEditAssets() {
     mutationKey: PHOTO_EDITS,
     mutationFn: ({ ids, edit }: { ids: number[]; edit: AssetEdit }) =>
       invoke<Asset[]>("edit_assets", { ids, edit }),
+    onSuccess: (updated) => replaceCachedAssets(queryClient, updated),
+  });
+}
+
+/** One at a time, so an undo can't overtake the decision it undoes. */
+export function useDecidePhotos() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationKey: PHOTO_EDITS,
+    scope: { id: "photo-review" },
+    mutationFn: ({ ids, decision }: { ids: number[]; decision: ReviewDecision }) =>
+      invoke<Asset[]>("edit_assets", {
+        ids,
+        edit: { kind: "review", value: decision } satisfies AssetEdit,
+      }),
     onSuccess: (updated) => replaceCachedAssets(queryClient, updated),
   });
 }

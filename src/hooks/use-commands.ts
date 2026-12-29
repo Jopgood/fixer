@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "@tanstack/react-router";
 import { useCollections } from "@/lib/api/collections";
 import { useSources } from "@/lib/api/sources";
 import type { Command, CommandGroup } from "@/lib/commands";
+import { batchLabel, undecidedIn } from "@/lib/review";
 import { SHORTCUTS } from "@/lib/shortcuts";
 
 import { useFilters } from "@/hooks/use-filters";
@@ -16,6 +17,8 @@ import { useCheckForUpdates } from "@/hooks/use-check-for-updates";
 import { useCheckVault } from "@/hooks/use-check-vault";
 import { useRebuild } from "@/hooks/use-rebuild";
 import { useRestart } from "@/hooks/use-restart";
+import { useReview } from "@/hooks/use-review";
+import { useReviewCommands } from "@/hooks/use-review-commands";
 import { useSelectionCommands } from "@/hooks/use-selection-commands";
 import { useSourceCommands } from "@/hooks/use-source-commands";
 import { useViewAssets } from "@/hooks/use-view-assets";
@@ -38,6 +41,8 @@ export function useCommands(): CommandGroup[] {
   const keyed = useKeyCommands();
   const deleted = useDeletedCommands();
   const filters = useFilters();
+  const { batches } = useReview();
+  const { zoom: reviewZoom, ...review } = useReviewCommands();
   const { importFolder, addSource, stopImport, newCollection } = useLibraryCommands();
   const rebuild = useRebuild();
   const checkVault = useCheckVault();
@@ -96,6 +101,12 @@ export function useCommands(): CommandGroup[] {
   const goTo: Command[] = [
     { label: "Go to All photos", run: () => void navigate({ to: "/photos" }) },
     { label: "Go to Favourites", run: () => void navigate({ to: "/favourites" }) },
+    ...batches
+      .filter((batch) => undecidedIn(batch) > 0)
+      .map((batch) => ({
+        label: `Review ${batchLabel(batch)}`,
+        run: () => void navigate({ to: "/review/$importedAt", params: { importedAt: batch.importedAt } }),
+      })),
     { label: "Open Suggestions", run: () => void navigate({ to: "/suggestions" }) },
     ...sources.map((source) => sourceCommands(source).goTo),
     ...collections.map(goToCollection),
@@ -105,6 +116,7 @@ export function useCommands(): CommandGroup[] {
   ];
 
   return [
+    { heading: "Review", commands: [...Object.values(review), ...reviewZoom] },
     { heading: "Selection", commands: selection },
     { heading: "View", commands: [...keyed.viewing, clearFilters] },
     { heading: "AI", commands: ai },

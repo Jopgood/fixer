@@ -109,6 +109,7 @@ fn every_command_answers_the_page() {
             "favorite",
             "importedAt",
             "deletedAt",
+            "review",
             "capturedAt",
             "camera",
             "lens",
@@ -217,7 +218,7 @@ fn every_command_answers_the_page() {
     let source = page.ok("save_source", json!({ "source": source }));
     assert_eq!(
         keys(&source),
-        set(&["id", "name", "path", "from", "to", "automatic", "leftOut", "connected", "syncing"])
+        set(&["id", "name", "path", "from", "to", "automatic", "review", "leftOut", "connected", "syncing"])
     );
     assert_eq!(page.ok("list_sources", json!({})), json!([source]));
     let preview = page.ok("preview_source", json!({ "id": source["id"], "count": 1 }));
@@ -227,7 +228,8 @@ fn every_command_answers_the_page() {
     let syncs = page.ok("list_syncs", json!({ "id": source["id"] }));
     assert_eq!((syncs[0]["imported"].clone(), &syncs[0]["sourceId"]), (json!(2), &source["id"]));
     assert!(syncs[0]["importedAt"].is_string());
-    let options = json!({ "sourceId": source["id"], "photos": ["01.jpg"], "bringBackPhotos": [] });
+    let options =
+        json!({ "sourceId": source["id"], "photos": ["01.jpg"], "bringBackPhotos": [], "review": true });
     let report = page.ok("import_folder", json!({ "source": card, "options": options }));
     assert_eq!(report["imported"], 1);
     page.ok("remove_source", json!({ "id": source["id"] }));
@@ -288,6 +290,8 @@ fn every_command_answers_the_page() {
     // Only what's in Recently Deleted can be deleted for good.
     let report = page.ok("delete_for_good", json!({ "ids": ids }));
     assert_eq!(report, json!({ "deleted": 0, "failed": [] }));
+    let edit = json!({ "kind": "review", "value": "skipped" });
+    assert_eq!(page.ok("edit_assets", json!({ "ids": [id], "edit": edit }))[0]["review"], "skipped");
     let edit = json!({ "kind": "deleted", "value": true });
     let removed = &page.ok("edit_assets", json!({ "ids": [id], "edit": edit }))[0];
     assert!(removed["deletedAt"].is_string());

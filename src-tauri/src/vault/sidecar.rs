@@ -8,6 +8,7 @@ use crate::content_hash;
 use crate::error::{Error, Result};
 use crate::tags;
 use crate::vault::files;
+use crate::vault::review::Review;
 use crate::vault::suggestion::Suggestion;
 use std::fs;
 use std::io::ErrorKind;
@@ -28,6 +29,7 @@ pub struct Sidecar {
     pub favorite: bool,
     /// When it was put in Recently Deleted; empty for a photo in the library.
     pub deleted_at: String,
+    pub review: Option<Review>,
     /// The roll this photo was on in an older vault (`.fixer/rolls/<id>.json`).
     pub roll_id: String,
     /// What that roll said is in this sidecar now.
@@ -75,6 +77,7 @@ pub fn read_file(xmp: &Path) -> Result<Option<Sidecar>> {
         imported_at: text("ImportedAt"),
         favorite: meta.property_bool(NS, "Favorite").is_some_and(|v| v.value),
         deleted_at: text("DeletedAt"),
+        review: meta.property(NS, "Review").map(|v| v.value.into()),
         roll_id: text("RollID"),
         roll_converted: meta.property_bool(NS, "RollConverted").is_some_and(|v| v.value),
         stock: text("Stock"),
@@ -136,6 +139,7 @@ impl Sidecar {
         self.favorite |= theirs.favorite;
         if theirs_newer {
             self.deleted_at = theirs.deleted_at;
+            self.review = theirs.review;
             self.roll_id = theirs.roll_id;
             self.roll_converted = theirs.roll_converted;
             self.stock = theirs.stock;
@@ -187,9 +191,11 @@ fn write_fields(meta: &mut XmpMeta, sidecar: &Sidecar) -> Result<()> {
     text(meta, "ImportedAt", &sidecar.imported_at)?;
     meta.set_property_bool(NS, "Favorite", &XmpValue::new(sidecar.favorite))?;
 
+    let review = sidecar.review.clone().map(String::from).unwrap_or_default();
     // Optional fields are left out of the file entirely when empty.
     let optional = [
         ("DeletedAt", &sidecar.deleted_at),
+        ("Review", &review),
         ("RollID", &sidecar.roll_id),
         ("Stock", &sidecar.stock),
         ("ShotDate", &sidecar.shot_date),
@@ -316,6 +322,7 @@ mod tests {
             tags: vec!["Night".into(), "Crowd".into()],
             favorite: true,
             rating: 5,
+            review: Some(Review::Reviewed),
             suggestions: vec![tag("Stage", Status::Accepted), tag("Lights", Status::Suggested)],
             ..Default::default()
         };
@@ -326,7 +333,7 @@ mod tests {
         ours.merge(theirs, true);
         assert_eq!(ours.tags, ["Night", "Crowd"]);
         assert!(ours.favorite);
-        assert_eq!(ours.rating, 5);
+        assert_eq!((ours.rating, ours.review.clone()), (5, Some(Review::Reviewed)));
         assert_eq!(ours.suggestions, [tag("Stage", Status::Accepted), tag("Lights", Status::Suggested)]);
     }
 
@@ -366,6 +373,7 @@ mod tests {
         sc.stock = "Kodak Portra 400".into();
         sc.shot_date = "2026-08-14".into();
         sc.lens = "Nikkor 105mm f/2.5".into();
+        sc.review = Some(Review::Other("by a newer Fixer".into()));
         write(&photo, &sc).unwrap();
         assert_eq!(read(&photo).unwrap(), Some(sc.clone()));
         sc.roll_id.clear();
@@ -373,12 +381,13 @@ mod tests {
         sc.stock.clear();
         sc.shot_date.clear();
         sc.lens.clear();
+        sc.review = None;
         write(&photo, &sc).unwrap();
         assert_eq!(read(&photo).unwrap(), Some(sc));
 
         let xml = fs::read_to_string(path_for(&photo)).unwrap();
         assert!(xml.contains("darktable"), "{xml}");
-        assert!(!xml.contains("Roll") && !xml.contains("Stock"), "{xml}");
+        assert!(!["Roll", "Stock", "Review"].iter().any(|name| xml.contains(name)), "{xml}");
         assert!(!dir.path().join(".DSC_4812.ARW.xmp.fixer-tmp").exists());
     }
 
