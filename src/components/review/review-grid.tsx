@@ -17,7 +17,7 @@ import { useTileFocus } from "@/hooks/use-tile-focus";
 import { reviewRows, rowSize, rowsHeight, tickedTogether } from "@/lib/review";
 import { selectionStore } from "@/stores/selection-store";
 
-/** The whole import by day, to keep, remove or skip many photos at once. */
+/** The whole review by day, to keep, remove or skip many photos at once. */
 export function ReviewGrid() {
   const { photos, shown, latestDecision } = useReviewPhotos();
   const { tickAll } = useReviewCommands();

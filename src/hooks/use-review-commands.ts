@@ -3,11 +3,11 @@ import { useRouter } from "@tanstack/react-router";
 import { useDecidePhotos, useEditAssets, type Asset, type ReviewDecision } from "@/lib/api/assets";
 import type { Command, KeyCommand } from "@/lib/commands";
 import { reported } from "@/lib/query-client";
-import { decisionOf, firstWaiting, leftToDecide, nextUndecided, tickedTogether } from "@/lib/review";
+import { firstWaiting, leftToDecide, nextUndecided, tickedTogether } from "@/lib/review";
 import type { ReviewView } from "@/lib/review-search";
 import { SHORTCUTS } from "@/lib/shortcuts";
 import { reviewStore, useLastReviewStep } from "@/stores/review-store";
-import { selectionStore } from "@/stores/selection-store";
+import { selectionStore, useSelection } from "@/stores/selection-store";
 
 import { useReview } from "@/hooks/use-review";
 import { useReviewPhotos } from "@/hooks/use-review-photos";
@@ -26,16 +26,16 @@ const idsOf = (photos: Asset[]) => photos.map((photo) => photo.id);
 /** What can be done in the review that's open: its buttons, keys and ⌘K all take them from here. */
 export function useReviewCommands() {
   const router = useRouter();
-  const review = useReview();
-  const { batch } = review;
+  const { review, current: lookedAt, savedDecision } = useReview();
+  const focusedId = useSelection((s) => s.focusedId);
   const { view } = useReviewSearch();
   const updateSearch = useUpdateReviewSearch();
   const { photos, shown, ticked, ringed, latestDecision } = useReviewPhotos();
-  const inGrid = batch !== null && view === "grid";
+  const inGrid = review !== null && view === "grid";
   /** What a decision in the grid is about. */
   const chosen = ringed ? [ringed] : ticked;
   /** The photo shown large. */
-  const current = view === "one" ? review.current : null;
+  const current = view === "one" ? lookedAt : null;
   const { mutateAsync: decide } = useDecidePhotos();
   const { save, asSaved } = useSaveDecisions();
   const editAssets = useEditAssets();
@@ -48,7 +48,7 @@ export function useReviewCommands() {
     selectionStore.actions.untickAll();
     const { pathname } = router.state.location;
     await save({ photos: changing, decision }).catch((error: unknown) => {
-      const missed = asSaved(changing).filter((photo) => decisionOf(photo) !== decision);
+      const missed = asSaved(changing).filter((photo) => savedDecision(photo) !== decision);
       // Others ticked since are for another decision, and other views select with the same ticks.
       if (router.state.location.pathname === pathname && selectionStore.state.pickedIds.size === 0) {
         selectionStore.actions.tick(idsOf(missed), true);
@@ -58,7 +58,7 @@ export function useReviewCommands() {
   };
 
   const mark = async (decision: ReviewDecision) => {
-    if (!current || !batch) return;
+    if (!current || !review) return;
     const { id } = current;
     const next = nextUndecided(photos, id, latestDecision);
     selectionStore.actions.lookAt(next?.id ?? id);
@@ -67,7 +67,7 @@ export function useReviewCommands() {
     // At the end: only once it's saved is it known what's left.
     await save({ photos: [current], decision });
     if (selectionStore.state.focusedId !== id) return;
-    selectionStore.actions.lookAt(firstWaiting(asSaved(photos), decisionOf)?.id ?? null);
+    selectionStore.actions.lookAt(firstWaiting(asSaved(photos), savedDecision)?.id ?? id);
   };
 
   const decision = (label: string, shortcut: KeyCommand["shortcut"], value: ReviewDecision): KeyCommand => ({
@@ -95,7 +95,7 @@ export function useReviewCommands() {
     /** Only on the next one along: the key goes round them all. */
     shortcut: option === nextView ? SHORTCUTS.reviewView : undefined,
     run: () => {
-      const from = review.current;
+      const from = lookedAt;
       // Back to where it was, unless that photo has been decided since.
       const stays = from && (view !== "grid" || latestDecision(from) === "waiting");
       const to = stays ? from : firstWaiting(photos, latestDecision);
@@ -104,7 +104,7 @@ export function useReviewCommands() {
       if (view === "similar" || option.view === "similar") selectionStore.actions.untickAll();
       void updateSearch({ view: option.view === "grid" ? undefined : option.view });
     },
-    enabled: batch !== null && option.view !== view,
+    enabled: review !== null && option.view !== view,
   })) satisfies (Command & { view: ReviewView })[];
 
   return {
@@ -134,7 +134,7 @@ export function useReviewCommands() {
           reviewStore.actions.add(lastStep);
         });
       },
-      enabled: batch !== null && lastStep !== undefined,
+      enabled: review !== null && lastStep !== undefined,
     },
     remove: decision("Remove", SHORTCUTS.remove, "removed"),
     skip: decision("Skip", SHORTCUTS.skip, "skipped"),
@@ -162,17 +162,14 @@ export function useReviewCommands() {
         : `Keep the remaining ${rest.length.toLocaleString()}`,
       run: () => {
         if (inGrid) selectionStore.actions.untickAll();
-        void save({ photos: rest, decision: "kept" }).then(
-          () => !inGrid && selectionStore.actions.lookAt(null),
-          reported,
-        );
+        void save({ photos: rest, decision: "kept" }).catch(reported);
       },
       enabled: rest.length > 0,
     } satisfies Command,
     goThroughSkipped: {
-      label: "Go through skipped photos",
+      label: `Go through the ${rest.length.toLocaleString()} skipped`,
       run: () => rest[0] && selectionStore.actions.lookAt(rest[0].id),
-      enabled: batch !== null && !inGrid && review.current === null && rest.length > 0,
+      enabled: !inGrid && onlySkipped && !rest.some((photo) => photo.id === focusedId),
     } satisfies Command,
     tickAll: {
       label:

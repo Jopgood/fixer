@@ -1,6 +1,6 @@
-import { ReviewFinished } from "@/components/review/review-finished";
 import { ReviewFootnote } from "@/components/review/review-footnote";
 import { SimilarBar } from "@/components/review/similar-bar";
+import { SimilarDecided } from "@/components/review/similar-decided";
 import { SimilarGroup } from "@/components/review/similar-group";
 import { SimilarHeader } from "@/components/review/similar-header";
 import { SimilarLoading } from "@/components/review/similar-loading";
@@ -8,13 +8,12 @@ import { SimilarStrip } from "@/components/review/similar-strip";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { useSimilarGroups } from "@/hooks/use-similar-groups";
-import type { ReviewBatch } from "@/lib/review";
 
 /** Photos that look alike side by side, a group at a time, to choose the best of each. */
-export function ReviewSimilar({ batch }: { batch: ReviewBatch }) {
+export function ReviewSimilar() {
   const { deciding, group, sharpest, isError, retry } = useSimilarGroups();
 
-  if (!deciding) return <ReviewFinished batch={batch} />;
+  if (!deciding) return <SimilarDecided />;
   if (isError) {
     return (
       <Empty>

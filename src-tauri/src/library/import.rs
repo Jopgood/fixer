@@ -10,7 +10,6 @@ use crate::index::{IndexRow, SourceFile};
 use crate::media::{self, Kind};
 use crate::vault::edit::Edit;
 use crate::vault::history;
-use crate::vault::review::Review;
 use crate::vault::sidecar::{self, Sidecar};
 use crate::vault::source::{self, LeftOut, Source};
 use crate::vault::{self, relative_path, walk_while};
@@ -39,7 +38,7 @@ pub struct ImportOptions {
     pub bring_back: bool,
     /// The same, but only for these, relative to the folder.
     pub bring_back_photos: HashSet<PathBuf>,
-    /// Photos copied in wait to be looked through. A source has its own say.
+    /// Open a review of the photos copied in. A source has its own say.
     pub review: bool,
     /// Leave files that changed in the last few seconds.
     #[serde(skip)]
@@ -119,14 +118,20 @@ impl Library {
             photos.retain(|file| file.strip_prefix(&folder).is_ok_and(|path| chosen.contains(path)));
         }
         let total = photos.len() * 2;
-        let imported_at = dates::timestamp();
+        let imported_at = self.new_import_time()?;
         let go_on = |done| {
             progress(done, total);
             !stopping()
         };
         let (new, latest) = self.find_new(photos, &folder, source.as_ref(), options, &mut report, go_on)?;
 
-        let review = source.as_ref().map_or(options.review, |source| source.review);
+        let mut review = match &source {
+            Some(source) => source.review.then(|| source.name.clone()),
+            None => options.review.then(|| {
+                let name = folder.file_name().unwrap_or(folder.as_os_str());
+                name.to_string_lossy().into_owned()
+            }),
+        };
         let mut to = match &source {
             Some(source) => Folders::for_source(self, &vault, source)?,
             None => Folders::one(&vault, &folder, &new),
@@ -165,8 +170,15 @@ impl Library {
             if new_folder || i % SAVE_EVERY == 0 {
                 save(&import);
             }
-            match self.copy_in(photo, &import.source, &dir, &vault, &import.imported_at, review) {
-                Ok(()) => import.report.imported += 1,
+            match self.copy_in(photo, &import.source, &dir, &vault, &import.imported_at) {
+                Ok(()) => {
+                    import.report.imported += 1;
+                    if let Some(name) = review.take()
+                        && let Err(e) = self.review_import(name, &import.imported_at)
+                    {
+                        eprintln!("opening a review of an import: {e}");
+                    }
+                }
                 Err(e) => import.report.failed.push(format!("{label}: {e}")),
             }
         }
@@ -178,6 +190,17 @@ impl Library {
             save(&import);
         }
         Ok(import.report)
+    }
+
+    /// Now, once no other import has the same second: a review finds an import's photos by it.
+    fn new_import_time(&self) -> Result<String> {
+        loop {
+            let now = dates::timestamp();
+            if !self.index.has_import(&now)? {
+                return Ok(now);
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
     }
 
     /// Stop the import that's running, once it's done with the photo it's on, and wait until
@@ -301,7 +324,6 @@ impl Library {
         dir: &Path,
         vault: &Path,
         imported_at: &str,
-        review: bool,
     ) -> Result<()> {
         let relative = photo
             .path
@@ -313,7 +335,6 @@ impl Library {
             hash: photo.hash,
             original_filename: photo.path.file_name().unwrap_or_default().to_string_lossy().into_owned(),
             imported_at: imported_at.to_string(),
-            review: review.then_some(Review::Waiting),
             ..Default::default()
         };
         sidecar::write(&dest, &sidecar)?;
@@ -487,7 +508,7 @@ mod tests {
     }
 
     #[test]
-    fn only_photos_copied_in_wait_for_review_and_a_rebuild_remembers() {
+    fn an_import_opens_a_review_of_only_the_photos_copied_in() {
         let (tmp, library) = new_library();
         let source = copy_fixture("scans", &tmp.path().join("scans"));
         let first = ImportOptions { photos: Some(["01.jpg".into()].into()), ..Default::default() };
@@ -498,18 +519,21 @@ mod tests {
         let options = ImportOptions { review: true, bring_back: true, ..Default::default() };
         assert_eq!(library.import(&source, &options, |_, _| {}).unwrap().restored, 1);
         let new: Vec<i64> = library.assets().unwrap().iter().map(|a| a.id).filter(|&id| id != old).collect();
+        assert_eq!(new.len(), 2);
         library.edit_assets(&new[..1], &Edit::Review(Decision::Removed)).unwrap();
 
         library.rebuild().unwrap();
-        let mut reviews: Vec<_> = library
-            .assets()
-            .unwrap()
-            .into_iter()
-            .map(|a| (a.review.unwrap_or_default(), a.deleted_at.is_some()))
+        let review = library.open_reviews().unwrap().remove(0);
+        let photos = library.assets().unwrap();
+        let in_review: Vec<_> = photos.iter().filter(|a| review.ids.contains(&a.id)).collect();
+        assert_eq!((review.name.as_str(), in_review.len()), ("scans", 2));
+        assert!(in_review.iter().all(|a| a.original_filename != "01.jpg"));
+        let mut decided: Vec<_> = in_review
+            .iter()
+            .map(|a| (a.review.as_deref(), a.reviewed_at.is_some(), a.deleted_at.is_some()))
             .collect();
-        reviews.sort();
-        let expected = [("", false), ("reviewed", true), ("waiting", false)];
-        assert_eq!(reviews, expected.map(|(review, deleted)| (review.to_string(), deleted)));
+        decided.sort();
+        assert_eq!(decided, [(None, false, false), (Some("reviewed"), true, true)]);
     }
 
     #[test]

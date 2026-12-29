@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 
@@ -9,10 +10,12 @@ import {
   type ImportReport,
   type Progress,
 } from "@/lib/api/library";
+import { reviewsQueryOptions } from "@/lib/api/reviews";
 import type { Source } from "@/lib/api/sources";
 import { added, progressDetail, reportDetail, reportTitle } from "@/lib/import-report";
 import { isToastShowing, showProgressToast } from "@/lib/progress-toast";
 import { reported } from "@/lib/query-client";
+import { isFromImport } from "@/lib/review";
 import { closeWithVault } from "@/lib/vault-toasts";
 import { activityStore } from "@/stores/activity-store";
 
@@ -76,7 +79,15 @@ export function useImportPhotos() {
   const syncSource = useSyncSource();
   const { mutateAsync: stop } = useStopImport();
   const navigate = useNavigate();
-  const openReview = () => void navigate({ to: "/review" });
+  const queryClient = useQueryClient();
+
+  const goToNewest = async () => {
+    const review = (await queryClient.fetchQuery(reviewsQueryOptions)).find(isFromImport);
+    await (review
+      ? navigate({ to: "/review/$reviewId", params: { reviewId: review.id } })
+      : navigate({ to: "/review" }));
+  };
+  const openReview = () => void goToNewest().catch(reported);
 
   return {
     importPhotos: (source: string, options: ImportOptions) =>

@@ -2,6 +2,7 @@ import { MenuCommands } from "@/components/menu/menu-commands";
 import { useEditTargets } from "@/hooks/use-edit-targets";
 import { useKeyCommands } from "@/hooks/use-key-commands";
 import { useSelectionCommands } from "@/hooks/use-selection-commands";
+import { useStartReviewCommands } from "@/hooks/use-start-review-commands";
 import { useAiEnabled } from "@/lib/api/ai-settings";
 import type { Command } from "@/lib/commands";
 import { pluralize } from "@/lib/format";
@@ -11,6 +12,7 @@ export function PhotoMenu() {
   const { many, ids } = useEditTargets();
   const { photo, ratings, zoomToFit } = useKeyCommands();
   const selected = useSelectionCommands();
+  const startReview = useStartReviewCommands();
   const aiEnabled = useAiEnabled();
 
   const [unrated, ...stars] = ratings.map((command, count): Command =>
@@ -22,6 +24,7 @@ export function PhotoMenu() {
       heading={many ? pluralize(ids.length, "photo") : undefined}
       sections={[
         [selected.backToGrid, photo.openLarge, zoomToFit],
+        [startReview.selection],
         [
           photo.favourite,
           { label: "Rating", submenu: [[...stars.reverse(), ...(unrated ? [unrated] : [])]] },

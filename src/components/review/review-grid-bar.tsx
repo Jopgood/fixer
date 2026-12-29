@@ -1,4 +1,3 @@
-import { Link } from "@tanstack/react-router";
 import { CheckIcon, XIcon } from "lucide-react";
 
 import { ReviewButton } from "@/components/review/review-button";
@@ -15,7 +14,9 @@ export function ReviewGridBar() {
 
   const progress =
     counts.waiting === 0
-      ? `You have been through ${photos.length === 1 ? "the photo" : `all ${pluralize(photos.length, "photo")}`}.`
+      ? counts.skipped > 0
+        ? `${pluralize(counts.skipped, "photo")} skipped. Decide now, or choose Done to finish without.`
+        : `${photos.length === 1 ? "The photo is" : `All ${pluralize(photos.length, "photo")}`} decided. Change any of them, or choose Done to finish.`
       : "Tick photos, or a whole day, to keep or remove them together.";
 
   return (
@@ -50,18 +51,13 @@ export function ReviewGridBar() {
               {progress}
             </p>
             {tickAll.enabled && (
-              <Button variant="ghost" size="lg" className="h-10" onClick={tickAll.run}>
+              <Button variant="outline" size="lg" className="h-10" onClick={tickAll.run}>
                 {tickAll.label}
               </Button>
             )}
             {keepRest.enabled && (
-              <Button variant="outline" size="lg" className="h-10" onClick={keepRest.run}>
+              <Button size="lg" className="h-10" onClick={keepRest.run}>
                 {keepRest.label}
-              </Button>
-            )}
-            {counts.waiting === 0 && (
-              <Button size="lg" className="h-10" asChild>
-                <Link to="/photos">Done</Link>
               </Button>
             )}
           </>

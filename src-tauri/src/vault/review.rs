@@ -1,20 +1,19 @@
-//! Where a photo has got to in being looked through after it came in. Lives in its sidecar,
-//! so stopping halfway, or carrying on from another Mac, picks up at the same photo.
+//! What was decided about a photo in a review. Lives in its sidecar, so stopping halfway, or
+//! carrying on from another Mac, picks up at the same photo.
 
 use crate::dates;
 use crate::vault::sidecar::Sidecar;
 use serde::{Deserialize, Serialize};
 
-/// A photo that was never up for review has none.
+/// A photo nobody has decided about has none.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(from = "String", into = "String")]
 pub enum Review {
-    Waiting,
     /// Looked at and left for later.
     Skipped,
     /// Kept, or removed if it's in Recently Deleted.
     Reviewed,
-    /// Written by a newer Fixer: kept, never shown as waiting.
+    /// Written by a newer Fixer: kept, and shown as decided.
     Other(String),
 }
 
@@ -33,7 +32,6 @@ pub enum Decision {
 impl Review {
     pub fn as_str(&self) -> &str {
         match self {
-            Review::Waiting => "waiting",
             Review::Skipped => "skipped",
             Review::Reviewed => "reviewed",
             Review::Other(review) => review,
@@ -44,7 +42,6 @@ impl Review {
 impl From<String> for Review {
     fn from(review: String) -> Self {
         match review.as_str() {
-            "waiting" => Review::Waiting,
             "skipped" => Review::Skipped,
             "reviewed" => Review::Reviewed,
             _ => Review::Other(review),
@@ -60,11 +57,12 @@ impl From<Review> for String {
 
 impl Sidecar {
     pub fn decide(&mut self, decision: Decision) {
-        self.review = Some(match decision {
-            Decision::Kept | Decision::Removed => Review::Reviewed,
-            Decision::Skipped => Review::Skipped,
-            Decision::Waiting => Review::Waiting,
-        });
+        self.review = match decision {
+            Decision::Kept | Decision::Removed => Some(Review::Reviewed),
+            Decision::Skipped => Some(Review::Skipped),
+            Decision::Waiting => None,
+        };
+        self.reviewed_at = if self.review.is_some() { dates::timestamp() } else { String::new() };
         if decision != Decision::Removed {
             self.deleted_at.clear();
         } else if self.deleted_at.is_empty() {
@@ -79,19 +77,20 @@ mod tests {
 
     #[test]
     fn each_decision_takes_back_the_one_before() {
-        let mut sidecar = Sidecar { review: Some(Review::Waiting), ..Default::default() };
+        let mut sidecar = Sidecar::default();
         sidecar.decide(Decision::Removed);
         assert_eq!(sidecar.review, Some(Review::Reviewed));
         let removed_at = sidecar.deleted_at.clone();
         assert!(!removed_at.is_empty());
         for (decision, review) in [
-            (Decision::Skipped, Review::Skipped),
-            (Decision::Kept, Review::Reviewed),
-            (Decision::Waiting, Review::Waiting),
+            (Decision::Skipped, Some(Review::Skipped)),
+            (Decision::Kept, Some(Review::Reviewed)),
+            (Decision::Waiting, None),
         ] {
             sidecar.decide(Decision::Removed);
             sidecar.decide(decision);
-            assert_eq!((sidecar.review.clone(), sidecar.deleted_at.as_str()), (Some(review), ""));
+            assert_eq!((sidecar.review.clone(), sidecar.deleted_at.as_str()), (review.clone(), ""));
+            assert_eq!(sidecar.reviewed_at.is_empty(), review.is_none());
         }
     }
 

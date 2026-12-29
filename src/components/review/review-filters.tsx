@@ -1,11 +1,12 @@
 import { FilterPill } from "@/components/filter-pill";
+import { AllDecided } from "@/components/review/all-decided";
 import { ReviewUndo } from "@/components/review/review-undo";
 import { useReviewPhotos } from "@/hooks/use-review-photos";
 import { useReviewSearch, useUpdateReviewSearch } from "@/hooks/use-review-search";
 import { DECISION_LABELS } from "@/lib/review";
 import { selectionStore } from "@/stores/selection-store";
 
-/** Which of the import's photos the grid shows, by what was decided. */
+/** Which of the review's photos the grid shows, by what was decided. */
 export function ReviewFilters() {
   const { photos, counts } = useReviewPhotos();
   const { decision } = useReviewSearch();
@@ -28,7 +29,8 @@ export function ReviewFilters() {
           </FilterPill>
         ))}
       </div>
-      <div className="ml-auto">
+      <div className="ml-auto flex items-center gap-2">
+        <AllDecided />
         <ReviewUndo />
       </div>
     </div>

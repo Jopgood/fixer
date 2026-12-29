@@ -1,5 +1,6 @@
 import { useLibraryCounts } from "@/hooks/use-library-counts";
 import { useCollections } from "@/lib/api/collections";
+import { useOpenReviews } from "@/lib/api/reviews";
 import { useChangeSidebarOrder, useSavedSidebarOrder } from "@/lib/api/sidebar";
 import { arrange, moveItem, type SidebarSection } from "@/lib/sidebar-order";
 
@@ -15,7 +16,8 @@ export function useSidebarSections() {
   const saved = useSavedSidebarOrder();
   const change = useChangeSidebarOrder();
   const collections = useCollections();
-  const { waiting, toReview } = useLibraryCounts();
+  const { waiting } = useLibraryCounts();
+  const toReview = useOpenReviews().length;
 
   const section = <T extends { id: string; name: string }>(
     key: SidebarSection,

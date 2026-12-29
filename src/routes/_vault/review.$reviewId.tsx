@@ -4,12 +4,12 @@ import { ReviewScreen } from "@/components/review/review-screen";
 import { useReview } from "@/hooks/use-review";
 import { reviewSearchSchema } from "@/lib/review-search";
 
-export const Route = createFileRoute("/_vault/review/$importedAt")({
+export const Route = createFileRoute("/_vault/review/$reviewId")({
   validateSearch: reviewSearchSchema,
-  component: ReviewImportPage,
+  component: ReviewPage,
 });
 
-function ReviewImportPage() {
-  const { batch } = useReview();
-  return batch ? <ReviewScreen batch={batch} /> : <Navigate to="/review" replace />;
+function ReviewPage() {
+  const { review } = useReview();
+  return review ? <ReviewScreen review={review} /> : <Navigate to="/review" replace />;
 }

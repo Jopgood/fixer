@@ -3,21 +3,43 @@ import { describe, expect, it } from "vitest";
 import {
   decisionOf,
   firstWaiting,
-  isUndecided,
   leftToDecide,
   nearestShown,
+  matchingReview,
   nextUndecided,
-  reviewBatches,
+  progressText,
   reviewRows,
+  reviewsOf,
   rowAt,
   rowTopOf,
+  startedText,
   stepFor,
   tickedInRange,
   tickedTogether,
+  undecidedText,
 } from "@/lib/review";
+import type { Asset } from "@/lib/api/assets";
 import { makeAsset } from "@/test/fixtures";
 
-const waiting = (id: number, overrides = {}) => makeAsset({ id, review: "waiting", ...overrides });
+const STARTED = "2026-12-26T09:00:00Z";
+const LATER = "2026-12-26T10:00:00Z";
+
+const waiting = (id: number, overrides = {}) => makeAsset({ id, ...overrides });
+const kept = (id: number, overrides = {}) =>
+  waiting(id, { review: "reviewed", reviewedAt: LATER, ...overrides });
+const skipped = (id: number) => waiting(id, { review: "skipped", reviewedAt: LATER });
+const removed = (id: number) => waiting(id, { deletedAt: LATER });
+const decide = (photo: Asset) => decisionOf(photo, STARTED);
+
+const open = (ids: number[], overrides = {}) => ({
+  id: "a",
+  name: "Cornwall 2021",
+  startedAt: STARTED,
+  startedFrom: "Cornwall 2021",
+  backTo: "/photos",
+  ids,
+  ...overrides,
+});
 
 describe("nearestShown", () => {
   const photos = [1, 2, 3, 4].map((id) => waiting(id));
@@ -39,82 +61,119 @@ describe("nearestShown", () => {
 
 describe("decisionOf", () => {
   it("counts a deleted photo as removed, whatever its review says", () => {
-    expect(decisionOf(waiting(1, { deletedAt: "2026-12-26T10:00:00Z" }))).toBe("removed");
+    expect(decide(kept(1, { deletedAt: LATER }))).toBe("removed");
   });
 
   it("takes a value it doesn't know as already decided", () => {
-    expect(decisionOf(waiting(1, { review: "later" }))).toBe("kept");
+    expect(decide(kept(1, { review: "later" }))).toBe("kept");
   });
 
-  it("asks nothing of a photo that was never put up for review", () => {
-    expect(isUndecided(makeAsset())).toBe(false);
+  it("asks again about a photo decided before this review started", () => {
+    expect(decide(kept(1, { reviewedAt: "2026-12-25T10:00:00Z" }))).toBe("waiting");
+  });
+
+  it("counts a decision made in the second the review started", () => {
+    expect(decide(kept(1, { reviewedAt: STARTED }))).toBe("kept");
   });
 });
 
-describe("reviewBatches", () => {
-  it("groups by import, newest first, and leaves out photos not up for review", () => {
-    const batches = reviewBatches([
-      waiting(1, { importedAt: "2026-12-01T09:00:00Z" }),
-      waiting(2, { importedAt: "2026-12-26T09:00:00Z" }),
-      waiting(3, { importedAt: "2026-12-26T09:00:00Z", review: "skipped" }),
-      waiting(4, { importedAt: "2026-12-26T09:00:00Z", review: "reviewed" }),
-      makeAsset({ id: 5, importedAt: "2026-12-26T09:00:00Z" }),
-    ]);
-    expect(batches.map((batch) => batch.photos.map((photo) => photo.id))).toEqual([[2, 3, 4], [1]]);
-    expect(batches[0]?.counts).toEqual({ waiting: 1, skipped: 1, kept: 1, removed: 0 });
-  });
-
-  it("names a batch after its folder, without the date", () => {
-    expect(reviewBatches([waiting(1)])[0]?.name).toBe("Press night");
-  });
-
-  it("names an import with subfolders after its own folder", () => {
-    const [batch] = reviewBatches([waiting(1, { path: "2026/2026-12-29 DCIM/100MSDCF/DSC_1.ARW" })]);
-    expect(batch?.name).toBe("DCIM");
-  });
-
+describe("reviewsOf", () => {
   it("orders photos by when they were taken, then by name, undated last", () => {
-    const [batch] = reviewBatches([
+    const assets = [
       waiting(1, { shotDate: null }),
       waiting(10, { shotDate: "2026-12-26T10:00:00" }),
       waiting(9, { shotDate: "2026-12-26T10:00:00" }),
       waiting(4, { shotDate: "2026-12-25T10:00:00" }),
-    ]);
-    expect(batch?.photos.map((photo) => photo.id)).toEqual([4, 9, 10, 1]);
+      waiting(5),
+    ];
+    const [review] = reviewsOf(assets, [open([1, 4, 9, 10])]);
+    expect(review?.photos.map((photo) => photo.id)).toEqual([4, 9, 10, 1]);
+  });
+
+  it("leaves out photos that are gone", () => {
+    expect(reviewsOf([waiting(1)], [open([1, 2])])[0]?.photos).toHaveLength(1);
+  });
+
+  it("gives the same reviews for the same lists", () => {
+    const assets = [waiting(1)];
+    const reviews = [open([1])];
+    expect(reviewsOf(assets, reviews)).toBe(reviewsOf(assets, reviews));
+  });
+
+  it("tells one import of a source from the next", () => {
+    const [review] = reviewsOf([], [open([], { name: "EOS R6 card", startedFrom: "" })]);
+    expect(review?.name).toMatch(/^EOS R6 card, 26 December/);
   });
 });
 
-describe("moving through a batch", () => {
-  const photos = [
-    waiting(1, { review: "skipped" }),
-    waiting(2),
-    waiting(3, { review: "reviewed" }),
-    waiting(4),
-  ];
+describe("matchingReview", () => {
+  const assets = [waiting(1), kept(2), removed(3)];
+  const reviews = reviewsOf(assets, [open([1, 2, 3])]);
+
+  it("finds the review of the same photos, those it removed aside", () => {
+    expect(matchingReview(reviews, [assets[1]!, assets[0]!])).toBe(reviews[0]);
+  });
+
+  it("wants all of them, and no others", () => {
+    expect(matchingReview(reviews, [assets[0]!])).toBeUndefined();
+    expect(matchingReview(reviews, [assets[0]!, assets[1]!, waiting(4)])).toBeUndefined();
+    expect(matchingReview(reviewsOf([removed(3)], [open([3])]), [])).toBeUndefined();
+  });
+});
+
+describe("what a review says about itself", () => {
+  const counts = { kept: 0, removed: 0, skipped: 0, waiting: 0 };
+
+  it("says how much is left", () => {
+    expect(progressText({ ...counts, waiting: 7, skipped: 2 })).toBe("7 to decide");
+    expect(progressText({ ...counts, skipped: 2 })).toBe("2 skipped");
+    expect(progressText({ ...counts, kept: 2 })).toBe("All decided");
+  });
+
+  it("says what finishing would leave", () => {
+    expect(undecidedText({ ...counts, waiting: 7, skipped: 2 })).toBe(
+      "7 photos aren't decided yet and 2 are skipped. They stay in your library.",
+    );
+    expect(undecidedText({ ...counts, waiting: 1 })).toBe(
+      "1 photo isn't decided yet. It stays in your library.",
+    );
+    expect(undecidedText({ ...counts, skipped: 3 })).toBe("3 photos are skipped. They stay in your library.");
+  });
+
+  it("says when and where it was started", () => {
+    const now = new Date("2026-12-26T12:00:00Z");
+    const [own, imported] = reviewsOf([waiting(1)], [open([1]), open([1], { startedFrom: "" })]);
+    expect(startedText(own!, now)).toBe("1 photo. Started today from Cornwall 2021");
+    expect(startedText(imported!, new Date("2026-12-29T12:00:00Z"))).toBe("1 photo. Imported on 26 December");
+  });
+});
+
+describe("moving through a review", () => {
+  const photos = [skipped(1), waiting(2), kept(3), waiting(4)];
 
   it("passes over photos already decided", () => {
-    expect(nextUndecided(photos, 2, decisionOf)?.id).toBe(4);
-    expect(nextUndecided(photos, 4, decisionOf)).toBeUndefined();
+    expect(nextUndecided(photos, 2, decide)?.id).toBe(4);
+    expect(nextUndecided(photos, 4, decide)).toBeUndefined();
   });
 
   it("picks up at the first photo not looked at yet, not at a skipped one", () => {
-    expect(firstWaiting(photos, decisionOf)?.id).toBe(2);
+    expect(firstWaiting(photos, decide)?.id).toBe(2);
   });
 });
 
 describe("tickedTogether", () => {
-  const kept = waiting(1, { review: "reviewed" });
-  const skipped = waiting(2, { review: "skipped" });
-  const undecided = waiting(3);
+  const keptOne = kept(1);
+  const skippedOne = skipped(2);
+  const left = waiting(3);
 
   it("ticks those to decide, then those skipped, then whatever is there", () => {
-    expect(tickedTogether([kept, skipped, undecided], decisionOf)).toEqual([undecided]);
-    expect(tickedTogether([kept, skipped], decisionOf)).toEqual([skipped]);
-    expect(tickedTogether([kept], decisionOf)).toEqual([kept]);
+    expect(tickedTogether([keptOne, skippedOne, left], decide)).toEqual([left]);
+    expect(tickedTogether([keptOne, skippedOne], decide)).toEqual([skippedOne]);
+    expect(tickedTogether([keptOne], decide)).toEqual([keptOne]);
   });
 
   it("leaves nothing to decide once all are kept or removed", () => {
-    expect(leftToDecide([kept], decisionOf)).toEqual([]);
+    expect(leftToDecide([keptOne], decide)).toEqual([]);
   });
 });
 
@@ -145,12 +204,11 @@ describe("reviewRows", () => {
 });
 
 describe("tickedInRange", () => {
-  const removed = waiting(1, { deletedAt: "2026-12-26T10:00:00Z" });
-  const kept = waiting(2, { review: "reviewed" });
+  const gone = removed(1);
 
   it("leaves out removed photos, unless that's all there is", () => {
-    expect(tickedInRange([removed, kept, waiting(3)], decisionOf).map(({ id }) => id)).toEqual([2, 3]);
-    expect(tickedInRange([removed], decisionOf)).toEqual([removed]);
+    expect(tickedInRange([gone, kept(2), waiting(3)], decide).map(({ id }) => id)).toEqual([2, 3]);
+    expect(tickedInRange([gone], decide)).toEqual([gone]);
   });
 });
 

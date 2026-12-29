@@ -6,6 +6,7 @@ import { AppSidebar } from "@/components/app/app-sidebar";
 import { CommandMenu } from "@/components/app/command-menu";
 import { SuggestConfirmDialog } from "@/components/ai/suggest-confirm-dialog";
 import { PresentMode } from "@/components/present/present-mode";
+import { FinishReviewDialog } from "@/components/review/finish-review-dialog";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { useEmbedPhotosInBackground } from "@/hooks/use-embed-photos-in-background";
 import { useResetOnNavigate } from "@/hooks/use-reset-on-navigate";
@@ -17,6 +18,7 @@ import { assetsQueryOptions } from "@/lib/api/assets";
 import { collectionsQueryOptions } from "@/lib/api/collections";
 import { kitQueryOptions } from "@/lib/api/kit";
 import { recentlyDeletedQueryOptions } from "@/lib/api/recently-deleted";
+import { reviewsQueryOptions } from "@/lib/api/reviews";
 import { sidebarOrderQueryOptions } from "@/lib/api/sidebar";
 import { sourcesQueryOptions } from "@/lib/api/sources";
 import { vaultStore } from "@/stores/vault-store";
@@ -36,6 +38,7 @@ export const Route = createFileRoute("/_vault")({
       queryClient.ensureQueryData(sidebarOrderQueryOptions),
       queryClient.ensureQueryData(recentlyDeletedQueryOptions),
       queryClient.ensureQueryData(sourcesQueryOptions),
+      queryClient.ensureQueryData(reviewsQueryOptions),
     ]);
   },
   component: VaultLayout,
@@ -61,6 +64,7 @@ function VaultLayout() {
       </SidebarInset>
       <CommandMenu />
       <SuggestConfirmDialog />
+      <FinishReviewDialog />
       <PresentMode />
     </SidebarProvider>
   );

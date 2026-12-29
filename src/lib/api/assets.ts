@@ -53,8 +53,9 @@ export type Asset = {
   importedAt: string;
   /** When it went to Recently Deleted; null for a photo in the library. */
   deletedAt: string | null;
-  /** Null for a photo that was never put up for review. */
+  /** What a review last decided; null before any has. */
   review: string | null;
+  reviewedAt: string | null;
 };
 
 /** A change to one or more photos' sidecars (mirrors `Edit` in Rust). */

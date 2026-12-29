@@ -6,7 +6,7 @@ import { displayName } from "@/lib/format";
 import { DECISION_LABELS } from "@/lib/review";
 import { selectionStore } from "@/stores/selection-store";
 
-/** The whole import in a row, with what was decided under each photo. */
+/** The whole review in a row, with what was decided under each photo. */
 export function Filmstrip({ photos, currentId }: { photos: Asset[]; currentId: number }) {
   const { latestDecision } = useReview();
 

@@ -19,7 +19,7 @@ pub struct Source {
     pub to: String,
     /// Sync whenever it's connected and has something new, not only when asked.
     pub automatic: bool,
-    /// Photos it brings in wait to be looked through.
+    /// Open a review of the photos each sync brings in.
     pub review: bool,
     /// Photos the person chose not to import, which a sync leaves alone.
     pub left_out: Vec<LeftOut>,

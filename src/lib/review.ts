@@ -1,15 +1,13 @@
 import type { Asset, Decide, ReviewDecision } from "@/lib/api/assets";
-import { formatDate, formatDayAndTime, formatWeekday } from "@/lib/format";
+import type { OpenReview } from "@/lib/api/reviews";
+import { formatDate, formatDay, formatDayOfYear, formatWeekday, pluralize } from "@/lib/format";
 
-/** The photos one import put up for review. */
-export type ReviewBatch = {
-  importedAt: string;
-  /** The import's folder, without its date. */
-  name: string;
+export type Review = OpenReview & {
   /** Oldest first, decided or not. */
   photos: Asset[];
-  counts: Record<ReviewDecision, number>;
 };
+
+export type DecisionCounts = Record<ReviewDecision, number>;
 
 export const DECISION_LABELS: Record<ReviewDecision, string> = {
   kept: "Kept",
@@ -18,31 +16,37 @@ export const DECISION_LABELS: Record<ReviewDecision, string> = {
   waiting: "",
 };
 
-/** A photo deleted anywhere in Fixer counts as removed. */
-export function decisionOf({ deletedAt, review }: Asset): ReviewDecision {
+/**
+ * What a review that started then has decided about a photo. A decision counts in every review open at
+ * the time, and a photo deleted anywhere in Fixer counts as removed.
+ */
+export function decisionOf({ deletedAt, review, reviewedAt }: Asset, startedAt: string): ReviewDecision {
   if (deletedAt) return "removed";
-  return review === "waiting" || review === "skipped" ? review : "kept";
+  if (!review || !reviewedAt || reviewedAt < startedAt) return "waiting";
+  return review === "skipped" ? "skipped" : "kept";
 }
 
 /** Waiting, or skipped to come back to. */
-export function isUndecided(asset: Asset): boolean {
-  return isOpen(decisionOf(asset));
-}
-
 const isOpen = (decision: ReviewDecision) => decision === "waiting" || decision === "skipped";
 
-/** What was decided about a photo: `decisionOf`, or one that counts decisions still being saved. */
+/** What a review has decided about a photo, with or without decisions still being saved. */
 type Decided = (photo: Asset) => ReviewDecision;
 
-export const undecidedIn = ({ counts }: ReviewBatch) => counts.waiting + counts.skipped;
-
-export const batchLabel = ({ name, importedAt }: ReviewBatch) => `${name} · ${formatDayAndTime(importedAt)}`;
-
-/** From the folder inside the year's: an import keeps its own subfolders below that. */
-function importName(path: string): string {
-  const [year = "", folder = year] = path.split("/").slice(0, -1);
-  return folder.replace(/^\d{4}-\d{2}-\d{2} /, "");
+export function countDecisions(photos: Asset[], decide: Decided): DecisionCounts {
+  const counts: DecisionCounts = { kept: 0, removed: 0, skipped: 0, waiting: 0 };
+  for (const photo of photos) counts[decide(photo)] += 1;
+  return counts;
 }
+
+export const undecidedIn = ({ waiting, skipped }: DecisionCounts) => waiting + skipped;
+
+export const reviewedPercent = ({ kept, removed, skipped, waiting }: DecisionCounts) => {
+  const all = kept + removed + skipped + waiting;
+  return all === 0 ? 100 : (100 * (all - waiting)) / all;
+};
+
+/** An import can put its photos up for review by itself. */
+export const isFromImport = ({ startedFrom }: OpenReview) => startedFrom === "";
 
 const byName = new Intl.Collator(undefined, { numeric: true });
 
@@ -53,31 +57,66 @@ function byDateTaken(a: Asset, b: Asset): number {
   return a.shotDate < b.shotDate ? -1 : 1;
 }
 
-const grouped = new WeakMap<Asset[], ReviewBatch[]>();
+const joined = new WeakMap<Asset[], WeakMap<OpenReview[], Review[]>>();
 
-/** Every import that asked for a review, the newest first. Worked out once for each list of photos. */
-export function reviewBatches(assets: Asset[]): ReviewBatch[] {
-  const batches = grouped.get(assets) ?? groupByImport(assets);
-  grouped.set(assets, batches);
-  return batches;
+/** The open reviews with their photos. Worked out once for each pair of lists. */
+export function reviewsOf(assets: Asset[], open: OpenReview[]): Review[] {
+  const known = joined.get(assets) ?? new WeakMap<OpenReview[], Review[]>();
+  joined.set(assets, known);
+  const reviews = known.get(open) ?? withPhotos(assets, open);
+  known.set(open, reviews);
+  return reviews;
 }
 
-function groupByImport(assets: Asset[]): ReviewBatch[] {
-  const batches = new Map<string, ReviewBatch>();
-  for (const asset of assets) {
-    if (!asset.review) continue;
-    const batch = batches.get(asset.importedAt) ?? {
-      importedAt: asset.importedAt,
-      name: importName(asset.path),
-      photos: [],
-      counts: { kept: 0, removed: 0, skipped: 0, waiting: 0 },
-    };
-    batch.photos.push(asset);
-    batch.counts[decisionOf(asset)] += 1;
-    batches.set(asset.importedAt, batch);
-  }
-  for (const batch of batches.values()) batch.photos.sort(byDateTaken);
-  return [...batches.values()].sort((a, b) => b.importedAt.localeCompare(a.importedAt));
+function withPhotos(assets: Asset[], open: OpenReview[]): Review[] {
+  if (open.length === 0) return [];
+  const byId = new Map(assets.map((asset) => [asset.id, asset]));
+  return open.map((review) => ({
+    ...review,
+    // A source is imported from again and again.
+    name: isFromImport(review) ? `${review.name}, ${formatDayOfYear(review.startedAt)}` : review.name,
+    photos: review.ids.flatMap((id) => byId.get(id) ?? []).sort(byDateTaken),
+  }));
+}
+
+/** The open review of exactly these photos, leaving aside those it has removed. */
+export function matchingReview(reviews: Review[], photos: Asset[]): Review | undefined {
+  if (photos.length === 0) return undefined;
+  const ids = new Set(photos.map((photo) => photo.id));
+  return reviews.find((review) => {
+    const left = review.photos.filter((photo) => !photo.deletedAt);
+    return left.length === ids.size && left.every((photo) => ids.has(photo.id));
+  });
+}
+
+/** `22 to decide`, `3 skipped`, `All decided`. */
+export function progressText({ waiting, skipped }: DecisionCounts): string {
+  if (waiting > 0) return `${waiting.toLocaleString()} to decide`;
+  return skipped > 0 ? `${skipped.toLocaleString()} skipped` : "All decided";
+}
+
+/** `12 kept, 3 removed`. */
+export function tallyText({ kept, removed, skipped }: DecisionCounts): string {
+  const tally = `${kept.toLocaleString()} kept, ${removed.toLocaleString()} removed`;
+  return skipped > 0 ? `${tally}, ${skipped.toLocaleString()} skipped` : tally;
+}
+
+/** What finishing leaves undecided. */
+export function undecidedText({ waiting, skipped }: DecisionCounts): string {
+  const skippedOnes = `${skipped.toLocaleString()} ${skipped === 1 ? "is" : "are"} skipped`;
+  const left =
+    waiting === 0
+      ? `${pluralize(skipped, "photo")} ${skipped === 1 ? "is" : "are"} skipped`
+      : `${pluralize(waiting, "photo")} ${waiting === 1 ? "isn't" : "aren't"} decided yet${skipped > 0 ? ` and ${skippedOnes}` : ""}`;
+  return `${left}. ${waiting + skipped === 1 ? "It stays" : "They stay"} in your library.`;
+}
+
+/** `7 photos. Started today from Cornwall 2021`, `31 photos. Imported yesterday`. */
+export function startedText(review: Review, now?: Date): string {
+  const day = formatDay(review.startedAt, now).replace(/^(Today|Yesterday)$/, (word) => word.toLowerCase());
+  const on = /^\d/.test(day) ? `on ${day}` : day;
+  const how = isFromImport(review) ? `Imported ${on}` : `Started ${on} from ${review.startedFrom}`;
+  return `${pluralize(review.photos.length, "photo")}. ${how}`;
 }
 
 /** The next photo still to decide after this one; going back over some lands where you left off. */

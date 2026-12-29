@@ -65,7 +65,7 @@ Fixer Vault/                       local disk, external drive or iCloud Drive
 │       ├── DSC_4812.ARW           original filename, never changed
 │       ├── DSC_4812.ARW.xmp       tags, rating, favourite, display name, shoot
 │       └── …
-└── .fixer/                        vault settings, collections, sources, records of imports and deletions
+└── .fixer/                        vault settings, collections, sources, records of imports, deletions and reviews
 ```
 
 **Rules**
@@ -137,13 +137,15 @@ The core loop is import a folder, describe it once, then go through its photos w
 **Review and favourites**
 
 - Favourite (heart, F) works everywhere, for any photo, outside any workflow
-- New photos can be reviewed one import at a time: keep (K), remove (X) or skip (S), and undo (Z)
+- Any photos can be reviewed: the whole library, a collection, what a filter or search leaves, a selection, or one import. Review starts it, from above the photos or the command menu, and the photos in it are fixed from then on
+- In a review each photo is kept (K), removed (X) or skipped (S), with undo (Z). Keeping a photo leaves it as it is
 - The review opens as a grid grouped by day, where photos are ticked singly, by the day or all together and decided at once. With none ticked, the arrow keys go from photo to photo and a decision is about the one they are on. It can show only those to decide, kept, removed or skipped
 - One by one shows each photo large, and each decision moves on to the next
 - Similar groups puts photos that look alike side by side, a group at a time, to tick the ones to keep. The rest are removed, or left for later. The sharpest is marked but never picked for the person, a slider sets how alike photos must be, and photos like no other come last, together. Photos are compared on this Mac
 - G goes round the three views, and decisions carry across them
-- Removed photos go to Recently Deleted. Skipped ones stay in To review, to go back to at the end
-- A review can be stopped at any point and picks up where it was left. The rest of an import can be kept in one go
+- Removed photos go to Recently Deleted. Skipped ones can be gone back to at the end, and the rest of a review kept in one go
+- To review lists every open review and how far it has got. One can be left at any point and carried on later, on any Mac with the vault
+- Only the person finishes a review, with Done. Deciding the last photo doesn't: anything can still be changed. With photos undecided or skipped Fixer asks first, and they stay in the library. A finished review can be reopened from the message that says so
 - Each decision is saved in the photo’s sidecar
 
 **Present**

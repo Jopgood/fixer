@@ -100,7 +100,7 @@ Fixer Vault/
 │       ├── DSC_4812.ARW
 │       ├── DSC_4812.ARW.xmp
 │       └── …
-└── .fixer/            vault settings, collection and source definitions, records of imports and deletions
+└── .fixer/            vault settings, collection and source definitions, records of imports, deletions and reviews
 ```
 
 ## Out of scope for now — do not build

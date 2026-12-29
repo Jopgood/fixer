@@ -30,6 +30,8 @@ pub struct Sidecar {
     /// When it was put in Recently Deleted; empty for a photo in the library.
     pub deleted_at: String,
     pub review: Option<Review>,
+    /// When that was last decided.
+    pub reviewed_at: String,
     /// The roll this photo was on in an older vault (`.fixer/rolls/<id>.json`).
     pub roll_id: String,
     /// What that roll said is in this sidecar now.
@@ -78,6 +80,7 @@ pub fn read_file(xmp: &Path) -> Result<Option<Sidecar>> {
         favorite: meta.property_bool(NS, "Favorite").is_some_and(|v| v.value),
         deleted_at: text("DeletedAt"),
         review: meta.property(NS, "Review").map(|v| v.value.into()),
+        reviewed_at: text("ReviewedAt"),
         roll_id: text("RollID"),
         roll_converted: meta.property_bool(NS, "RollConverted").is_some_and(|v| v.value),
         stock: text("Stock"),
@@ -140,6 +143,7 @@ impl Sidecar {
         if theirs_newer {
             self.deleted_at = theirs.deleted_at;
             self.review = theirs.review;
+            self.reviewed_at = theirs.reviewed_at;
             self.roll_id = theirs.roll_id;
             self.roll_converted = theirs.roll_converted;
             self.stock = theirs.stock;
@@ -196,6 +200,7 @@ fn write_fields(meta: &mut XmpMeta, sidecar: &Sidecar) -> Result<()> {
     let optional = [
         ("DeletedAt", &sidecar.deleted_at),
         ("Review", &review),
+        ("ReviewedAt", &sidecar.reviewed_at),
         ("RollID", &sidecar.roll_id),
         ("Stock", &sidecar.stock),
         ("ShotDate", &sidecar.shot_date),
@@ -323,6 +328,7 @@ mod tests {
             favorite: true,
             rating: 5,
             review: Some(Review::Reviewed),
+            reviewed_at: "2026-08-15T09:00:00Z".into(),
             suggestions: vec![tag("Stage", Status::Accepted), tag("Lights", Status::Suggested)],
             ..Default::default()
         };
@@ -334,6 +340,7 @@ mod tests {
         assert_eq!(ours.tags, ["Night", "Crowd"]);
         assert!(ours.favorite);
         assert_eq!((ours.rating, ours.review.clone()), (5, Some(Review::Reviewed)));
+        assert_eq!(ours.reviewed_at, "2026-08-15T09:00:00Z");
         assert_eq!(ours.suggestions, [tag("Stage", Status::Accepted), tag("Lights", Status::Suggested)]);
     }
 
@@ -374,6 +381,7 @@ mod tests {
         sc.shot_date = "2026-08-14".into();
         sc.lens = "Nikkor 105mm f/2.5".into();
         sc.review = Some(Review::Other("by a newer Fixer".into()));
+        sc.reviewed_at = "2026-08-15T09:00:00Z".into();
         write(&photo, &sc).unwrap();
         assert_eq!(read(&photo).unwrap(), Some(sc.clone()));
         sc.roll_id.clear();
@@ -382,6 +390,7 @@ mod tests {
         sc.shot_date.clear();
         sc.lens.clear();
         sc.review = None;
+        sc.reviewed_at.clear();
         write(&photo, &sc).unwrap();
         assert_eq!(read(&photo).unwrap(), Some(sc));
 
