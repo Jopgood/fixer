@@ -36,6 +36,11 @@ describe("reviewBatches", () => {
     expect(reviewBatches([waiting(1)])[0]?.name).toBe("Press night");
   });
 
+  it("names an import with subfolders after its own folder", () => {
+    const [batch] = reviewBatches([waiting(1, { path: "2026/2026-12-29 DCIM/100MSDCF/DSC_1.ARW" })]);
+    expect(batch?.name).toBe("DCIM");
+  });
+
   it("orders photos by when they were taken, then by name, undated last", () => {
     const [batch] = reviewBatches([
       waiting(1, { shotDate: null }),

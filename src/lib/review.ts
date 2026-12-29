@@ -27,19 +27,31 @@ export const undecidedIn = ({ counts }: ReviewBatch) => counts.waiting + counts.
 
 export const batchLabel = ({ name, importedAt }: ReviewBatch) => `${name} · ${formatDayAndTime(importedAt)}`;
 
+/** From the folder inside the year's: an import keeps its own subfolders below that. */
 function importName(path: string): string {
-  const folder = path.split("/").at(-2) ?? "";
+  const [year = "", folder = year] = path.split("/").slice(0, -1);
   return folder.replace(/^\d{4}-\d{2}-\d{2} /, "");
 }
 
-/** With no date, last. */
-const byDateTaken = (a: Asset, b: Asset) =>
-  Number(!a.shotDate) - Number(!b.shotDate) ||
-  (a.shotDate ?? "").localeCompare(b.shotDate ?? "") ||
-  a.originalFilename.localeCompare(b.originalFilename, undefined, { numeric: true });
+const byName = new Intl.Collator(undefined, { numeric: true });
 
-/** Every import that asked for a review, the newest first. */
+/** With no date, last. */
+function byDateTaken(a: Asset, b: Asset): number {
+  if (a.shotDate === b.shotDate) return byName.compare(a.originalFilename, b.originalFilename);
+  if (!a.shotDate || !b.shotDate) return a.shotDate ? -1 : 1;
+  return a.shotDate < b.shotDate ? -1 : 1;
+}
+
+const grouped = new WeakMap<Asset[], ReviewBatch[]>();
+
+/** Every import that asked for a review, the newest first. Worked out once for each list of photos. */
 export function reviewBatches(assets: Asset[]): ReviewBatch[] {
+  const batches = grouped.get(assets) ?? groupByImport(assets);
+  grouped.set(assets, batches);
+  return batches;
+}
+
+function groupByImport(assets: Asset[]): ReviewBatch[] {
   const batches = new Map<string, ReviewBatch>();
   for (const asset of assets) {
     if (!asset.review) continue;

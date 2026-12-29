@@ -3,6 +3,7 @@ import {
   queryOptions,
   useIsMutating,
   useMutation,
+  useMutationState,
   useQueryClient,
   useSuspenseQuery,
   type QueryClient,
@@ -138,20 +139,35 @@ export function useEditAssets() {
   });
 }
 
+const DECISIONS = [...PHOTO_EDITS, "review"];
+
+type Decide = { ids: number[]; decision: ReviewDecision };
+
 /** One at a time, so an undo can't overtake the decision it undoes. */
 export function useDecidePhotos() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationKey: PHOTO_EDITS,
+    mutationKey: DECISIONS,
     scope: { id: "photo-review" },
-    mutationFn: ({ ids, decision }: { ids: number[]; decision: ReviewDecision }) =>
+    mutationFn: ({ ids, decision }: Decide) =>
       invoke<Asset[]>("edit_assets", {
         ids,
         edit: { kind: "review", value: decision } satisfies AssetEdit,
       }),
     onSuccess: (updated) => replaceCachedAssets(queryClient, updated),
+    // It stops at the first photo that fails, with the ones before it saved.
+    onError: () => queryClient.invalidateQueries({ queryKey: assetsQueryOptions.queryKey }),
   });
+}
+
+/** The latest decision still being saved for each photo; the cached photo doesn't have it yet. */
+export function useUnsavedDecisions(): Map<number, ReviewDecision> {
+  const saving = useMutationState({
+    filters: { mutationKey: DECISIONS, status: "pending" },
+    select: ({ state }) => state.variables as Decide,
+  });
+  return new Map(saving.flatMap(({ ids, decision }) => ids.map((id) => [id, decision] as const)));
 }
 
 /**

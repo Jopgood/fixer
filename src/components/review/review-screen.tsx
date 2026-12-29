@@ -39,6 +39,8 @@ export function ReviewScreen({ batch }: { batch: ReviewBatch }) {
             onValueChange={(importedAt) =>
               void navigate({ to: "/review/$importedAt", params: { importedAt } })
             }
+            // Focused, it would take the next K, X or S for itself.
+            onCloseAutoFocus={(event) => event.preventDefault()}
           />
         )}
       </BrowserTopbar>

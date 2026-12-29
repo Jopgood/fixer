@@ -4,6 +4,7 @@ import {
   assetsQueryOptions,
   useDecidePhotos,
   useEditAssets,
+  useUnsavedDecisions,
   type Asset,
   type ReviewDecision,
 } from "@/lib/api/assets";
@@ -22,14 +23,17 @@ export function useReviewCommands() {
   const queryClient = useQueryClient();
   const { batch, current } = useReview();
   const { mutateAsync: decide } = useDecidePhotos();
+  const unsaved = useUnsavedDecisions();
   const editAssets = useEditAssets();
   const lastStep = useLastReviewStep();
   const zoom = useZoomCommands(current !== null);
   const photos = batch?.photos ?? [];
   const at = current ? photos.indexOf(current) : -1;
 
+  const latestDecision = (photo: Asset) => unsaved.get(photo.id) ?? decisionOf(photo);
+
   const save = (chosen: Asset[], decision: ReviewDecision) => {
-    const step = { ids: chosen.map((photo) => photo.id), before: decisionOf(chosen[0]!) };
+    const step = { ids: chosen.map((photo) => photo.id), before: latestDecision(chosen[0]!) };
     reviewStore.actions.add(step);
     return decide({ ids: step.ids, decision }).catch((error: unknown) => {
       reviewStore.actions.drop(step);
@@ -70,8 +74,9 @@ export function useReviewCommands() {
   });
 
   // Photos skipped were left on purpose, so they wait until they're all that's left.
-  const restIs: ReviewDecision = batch?.counts.waiting ? "waiting" : "skipped";
-  const rest = photos.filter((photo) => decisionOf(photo) === restIs);
+  const left = (decision: ReviewDecision) => photos.filter((photo) => latestDecision(photo) === decision);
+  const waiting = left("waiting");
+  const rest = waiting.length > 0 ? waiting : left("skipped");
 
   return {
     undo: {
