@@ -23,7 +23,7 @@ export function ReviewGrid() {
   const { decision } = useReviewSearch();
   const updateSearch = useUpdateReviewSearch();
   const scrollRef = useRef<HTMLDivElement>(null);
-  useTileFocus(scrollRef);
+  useTileFocus(scrollRef, shown);
   const { columns, rowHeight, measured } = useGridLayout(scrollRef);
   const rows = useMemo(() => reviewRows(shown, columns), [shown, columns]);
 

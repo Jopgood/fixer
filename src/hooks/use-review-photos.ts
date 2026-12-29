@@ -8,11 +8,12 @@ import { useReviewSearch } from "@/hooks/use-review-search";
 
 const NO_PHOTOS: Asset[] = [];
 
-/** The open review's photos: how many were decided which way, those on show and those ticked. */
+/** The open review's photos: how many were decided which way, those on show and those ticked or ringed. */
 export function useReviewPhotos() {
   const { batch, latestDecision } = useReview();
   const { decision } = useReviewSearch();
   const pickedIds = useSelection((s) => s.pickedIds);
+  const ringedId = useSelection((s) => s.ringedId);
   const photos = batch?.photos ?? NO_PHOTOS;
 
   const counts = useMemo(() => {
@@ -29,5 +30,10 @@ export function useReviewPhotos() {
   // Only those on show, so nothing out of sight is decided.
   const ticked = useMemo(() => shown.filter((photo) => pickedIds.has(photo.id)), [shown, pickedIds]);
 
-  return { photos, counts, shown, ticked, latestDecision };
+  const ringed = useMemo(
+    () => (ticked.length === 0 ? shown.find((photo) => photo.id === ringedId) : undefined),
+    [shown, ticked, ringedId],
+  );
+
+  return { photos, counts, shown, ticked, ringed, latestDecision };
 }

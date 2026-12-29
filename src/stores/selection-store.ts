@@ -7,11 +7,13 @@ type SelectionState = {
   pickedIds: ReadonlySet<number>;
   /** Where a ⇧-click range starts. */
   anchorId: number | null;
+  /** The photo in a grid of tick boxes with the focus ring on it. With none ticked, it's acted on. */
+  ringedId: number | null;
 };
 
 const NONE: ReadonlySet<number> = new Set();
 
-const initialSelection: SelectionState = { focusedId: null, pickedIds: NONE, anchorId: null };
+const initialSelection: SelectionState = { focusedId: null, pickedIds: NONE, anchorId: null, ringedId: null };
 
 /** Everything from the anchor to `id`, whichever comes first; just `id` without an anchor in the list. */
 export function rangeTo(
@@ -32,7 +34,7 @@ export const selectionStore = createStore(initialSelection, ({ setState }) => ({
   clear: () => setState(() => initialSelection),
 
   /** A plain click or an arrow key: just this one. */
-  focus: (id: number) => setState(() => ({ focusedId: id, pickedIds: NONE, anchorId: id })),
+  focus: (id: number) => setState((state) => ({ ...state, focusedId: id, pickedIds: NONE, anchorId: id })),
 
   /** What a review shows large: the ticks stay for when its grid is back. */
   lookAt: (id: number | null) => setState((state) => ({ ...state, focusedId: id })),
@@ -42,26 +44,27 @@ export const selectionStore = createStore(initialSelection, ({ setState }) => ({
     setState((state) =>
       state.pickedIds.size > 1 && state.pickedIds.has(id)
         ? { ...state, focusedId: id }
-        : { focusedId: id, pickedIds: NONE, anchorId: id },
+        : { ...state, focusedId: id, pickedIds: NONE, anchorId: id },
     ),
 
   /** ⌘-click: add or remove one, keeping the rest. */
   toggle: (id: number) =>
-    setState(({ focusedId, pickedIds }) => {
+    setState((state) => {
+      const { focusedId, pickedIds } = state;
       const next = new Set(pickedIds.size ? pickedIds : focusedId !== null ? [focusedId] : []);
       const removed = next.delete(id);
       if (!removed) next.add(id);
       // Focus can't stay on a photo taken off: a photo in focus is acted on.
       const focused = removed ? ([...next].at(-1) ?? null) : id;
-      return { focusedId: focused, pickedIds: next, anchorId: focused };
+      return { ...state, focusedId: focused, pickedIds: next, anchorId: focused };
     }),
 
   /** ⇧-click: everything between the anchor and this one, in grid order. */
   extendTo: (id: number, orderedIds: readonly number[]) =>
-    setState(({ anchorId }) => ({
+    setState((state) => ({
+      ...state,
       focusedId: id,
-      pickedIds: new Set(rangeTo(id, anchorId, orderedIds)),
-      anchorId,
+      pickedIds: new Set(rangeTo(id, state.anchorId, orderedIds)),
     })),
 
   /** Tick boxes: ticks or unticks these, leaving the others and the focus as they are. */
@@ -77,12 +80,15 @@ export const selectionStore = createStore(initialSelection, ({ setState }) => ({
 
   untickAll: () => setState((state) => ({ ...state, pickedIds: NONE, anchorId: null })),
 
+  ring: (id: number | null) =>
+    setState((state) => (state.ringedId === id ? state : { ...state, ringedId: id })),
+
   /** ⌘A: every photo in view. */
   selectAll: (orderedIds: readonly number[]) =>
-    setState(({ focusedId, anchorId }) => ({
-      focusedId: focusedId ?? orderedIds[0] ?? null,
+    setState((state) => ({
+      ...state,
+      focusedId: state.focusedId ?? orderedIds[0] ?? null,
       pickedIds: new Set(orderedIds),
-      anchorId,
     })),
 }));
 

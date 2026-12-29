@@ -30,8 +30,10 @@ export function useReviewCommands() {
   const { batch } = review;
   const { view } = useReviewSearch();
   const updateSearch = useUpdateReviewSearch();
-  const { photos, shown, ticked, latestDecision } = useReviewPhotos();
+  const { photos, shown, ticked, ringed, latestDecision } = useReviewPhotos();
   const inGrid = batch !== null && view === "grid";
+  /** What a decision in the grid is about. */
+  const chosen = ringed ? [ringed] : ticked;
   /** The photo shown large. */
   const current = inGrid ? null : review.current;
   const { mutateAsync: decide } = useDecidePhotos();
@@ -62,8 +64,8 @@ export function useReviewCommands() {
     });
   };
 
-  const markTicked = async (decision: ReviewDecision) => {
-    const changing = ticked.filter((photo) => latestDecision(photo) !== decision);
+  const markChosen = async (decision: ReviewDecision) => {
+    const changing = chosen.filter((photo) => latestDecision(photo) !== decision);
     selectionStore.actions.untickAll();
     const { pathname } = router.state.location;
     await save(changing, decision).catch((error: unknown) => {
@@ -92,9 +94,9 @@ export function useReviewCommands() {
   const decision = (label: string, shortcut: KeyCommand["shortcut"], value: ReviewDecision): KeyCommand => ({
     label,
     shortcut,
-    run: () => void (inGrid ? markTicked(value) : mark(value)).catch(reported),
+    run: () => void (inGrid ? markChosen(value) : mark(value)).catch(reported),
     // One by one, repeating a decision still moves on to the next photo.
-    enabled: inGrid ? ticked.some((photo) => latestDecision(photo) !== value) : current !== null,
+    enabled: inGrid ? chosen.some((photo) => latestDecision(photo) !== value) : current !== null,
   });
 
   const move = (label: string, shortcut: KeyCommand["shortcut"], to: Asset | undefined): KeyCommand => ({
@@ -118,7 +120,10 @@ export function useReviewCommands() {
         const ids = lastStep.flatMap((undoing) => undoing.ids);
         if (inGrid) {
           selectionStore.actions.untickAll();
-          selectionStore.actions.tick(ids, true);
+          // The photo with the ring is chosen as it is, and a tick would stay behind when the ring moves on.
+          if (ids.length > 1 || ids[0] !== selectionStore.state.ringedId) {
+            selectionStore.actions.tick(ids, true);
+          }
         } else selectionStore.actions.lookAt(ids[0]!);
         Promise.all(lastStep.map((undoing) => decide(undoing))).catch(() => {
           reviewStore.actions.add(lastStep);

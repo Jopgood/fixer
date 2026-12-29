@@ -87,6 +87,14 @@ export function nextUndecided(photos: Asset[], id: number, decide: Decided): Ass
     .find((photo) => isOpen(decide(photo)));
 }
 
+/** This photo, or the one nearest where it was once it's no longer on show: the next, or else the last. */
+export function nearestShown(before: Asset[], shown: Asset[], id: number): Asset | undefined {
+  const ids = new Set(shown.map((photo) => photo.id));
+  const at = before.findIndex((photo) => photo.id === id);
+  const stays = (photo: Asset) => ids.has(photo.id);
+  return at < 0 ? undefined : (before.slice(at).find(stays) ?? before.slice(0, at).findLast(stays));
+}
+
 /** Where a review starts or picks up again. */
 export const firstWaiting = (photos: Asset[], decide: Decided) =>
   photos.find((photo) => decide(photo) === "waiting");

@@ -5,6 +5,7 @@ import {
   firstWaiting,
   isUndecided,
   leftToDecide,
+  nearestShown,
   nextUndecided,
   reviewBatches,
   reviewRows,
@@ -17,6 +18,24 @@ import {
 import { makeAsset } from "@/test/fixtures";
 
 const waiting = (id: number, overrides = {}) => makeAsset({ id, review: "waiting", ...overrides });
+
+describe("nearestShown", () => {
+  const photos = [1, 2, 3, 4].map((id) => waiting(id));
+  const without = (...ids: number[]) => photos.filter((photo) => !ids.includes(photo.id));
+
+  it("stays on a photo that's still there", () => {
+    expect(nearestShown(photos, photos, 2)?.id).toBe(2);
+  });
+
+  it("goes to the next one left, or back at the end", () => {
+    expect(nearestShown(photos, without(2, 3), 2)?.id).toBe(4);
+    expect(nearestShown(photos, without(4), 4)?.id).toBe(3);
+  });
+
+  it("has nowhere to go once nothing's left", () => {
+    expect(nearestShown(photos, [], 2)).toBeUndefined();
+  });
+});
 
 describe("decisionOf", () => {
   it("counts a deleted photo as removed, whatever its review says", () => {
