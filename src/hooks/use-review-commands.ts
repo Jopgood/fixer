@@ -65,7 +65,6 @@ export function useReviewCommands() {
   const markTicked = async (decision: ReviewDecision) => {
     const changing = ticked.filter((photo) => latestDecision(photo) !== decision);
     selectionStore.actions.untickAll();
-    if (changing.length === 0) return;
     const { pathname } = router.state.location;
     await save(changing, decision).catch((error: unknown) => {
       const missed = asSaved(changing).filter((photo) => decisionOf(photo) !== decision);
@@ -94,7 +93,8 @@ export function useReviewCommands() {
     label,
     shortcut,
     run: () => void (inGrid ? markTicked(value) : mark(value)).catch(reported),
-    enabled: inGrid ? ticked.length > 0 : current !== null,
+    // One by one, repeating a decision still moves on to the next photo.
+    enabled: inGrid ? ticked.some((photo) => latestDecision(photo) !== value) : current !== null,
   });
 
   const move = (label: string, shortcut: KeyCommand["shortcut"], to: Asset | undefined): KeyCommand => ({
