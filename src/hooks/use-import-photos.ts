@@ -1,4 +1,3 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 
@@ -10,12 +9,10 @@ import {
   type ImportReport,
   type Progress,
 } from "@/lib/api/library";
-import { reviewsQueryOptions } from "@/lib/api/reviews";
 import type { Source } from "@/lib/api/sources";
 import { added, progressDetail, reportDetail, reportTitle } from "@/lib/import-report";
 import { isToastShowing, showProgressToast } from "@/lib/progress-toast";
 import { reported } from "@/lib/query-client";
-import { isFromImport } from "@/lib/review";
 import { closeWithVault } from "@/lib/vault-toasts";
 import { activityStore } from "@/stores/activity-store";
 
@@ -26,8 +23,7 @@ async function withProgress(
   stop: () => Promise<void>,
   title: string,
   nothingNew: string,
-  /** Opens the review, if the new photos wait for one. */
-  review: (() => void) | null,
+  openReview: (id: string) => void,
 ) {
   let latest: Progress | null = null;
   let stopping = false;
@@ -62,7 +58,7 @@ async function withProgress(
       showResult(worthSaying ? reportTitle(report) : nothingNew, {
         description: reportDetail(report),
         closeButton: true,
-        action: review && report.imported > 0 && { label: "Review", onClick: review },
+        action: report.review && { label: "Review", onClick: () => openReview(report.review!) },
       }),
     );
   } catch {
@@ -79,15 +75,8 @@ export function useImportPhotos() {
   const syncSource = useSyncSource();
   const { mutateAsync: stop } = useStopImport();
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
 
-  const goToNewest = async () => {
-    const review = (await queryClient.fetchQuery(reviewsQueryOptions)).find(isFromImport);
-    await (review
-      ? navigate({ to: "/review/$reviewId", params: { reviewId: review.id } })
-      : navigate({ to: "/review" }));
-  };
-  const openReview = () => void goToNewest().catch(reported);
+  const openReview = (reviewId: string) => void navigate({ to: "/review/$reviewId", params: { reviewId } });
 
   return {
     importPhotos: (source: string, options: ImportOptions) =>
@@ -96,15 +85,15 @@ export function useImportPhotos() {
         stop,
         "Importing photos",
         "Nothing new to import",
-        options.review ? openReview : null,
+        openReview,
       ),
-    syncSource: ({ id, name, review }: Source, bringBack = false) =>
+    syncSource: ({ id, name }: Source, bringBack = false) =>
       withProgress(
         (onProgress) => syncSource.mutateAsync({ id, bringBack, onProgress }),
         stop,
         `Syncing ${name}`,
         `Nothing new in ${name}`,
-        review ? openReview : null,
+        openReview,
       ),
   };
 }

@@ -1,4 +1,4 @@
-import type { Asset, Decide, ReviewDecision } from "@/lib/api/assets";
+import type { Asset, Before, Decide, ReviewDecision } from "@/lib/api/assets";
 import type { OpenReview } from "@/lib/api/reviews";
 import { formatDate, formatDay, formatDayOfYear, formatWeekday, pluralize } from "@/lib/format";
 
@@ -156,10 +156,30 @@ export function tickedInRange(photos: Asset[], decide: Decided): Asset[] {
   return present.length > 0 ? present : photos;
 }
 
+/** The decisions that put these photos back as they are now. */
+export function stepBack(photos: Asset[], decide: Decided, unsaved: ReadonlyMap<number, Decide>): Decide[] {
+  /** Waiting here, a photo can still have a decision that another review counts. */
+  const before = ({ id, review, reviewedAt }: Asset): Before => {
+    const saving = unsaved.get(id);
+    const back = saving?.decision === "waiting" && saving.before.find((photo) => photo.id === id);
+    return back || { id, review, reviewedAt };
+  };
+  return [...new Set(photos.map(decide))].map((decision) => {
+    const same = photos.filter((photo) => decide(photo) === decision);
+    const ids = same.map((photo) => photo.id);
+    return decision === "waiting" ? { ids, decision, before: same.map(before) } : { ids, decision };
+  });
+}
+
 /** The part of a step that takes back only the photos in `ids`. */
 export function stepFor(step: Decide[], ids: ReadonlySet<number>): Decide[] {
   return step
-    .map((undoing) => ({ ...undoing, ids: undoing.ids.filter((id) => ids.has(id)) }))
+    .map((undoing): Decide => {
+      const left = undoing.ids.filter((id) => ids.has(id));
+      return undoing.decision === "waiting"
+        ? { ...undoing, ids: left, before: undoing.before.filter(({ id }) => ids.has(id)) }
+        : { ...undoing, ids: left };
+    })
     .filter((undoing) => undoing.ids.length > 0);
 }
 

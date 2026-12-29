@@ -75,6 +75,7 @@ fn handler<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + Sync
         commands::library::preview,
         commands::library::full_preview,
         commands::edits::edit_assets,
+        commands::edits::undecide_photos,
         commands::edits::review_suggestions,
         commands::deleted::delete_for_good,
         commands::deleted::get_recently_deleted,

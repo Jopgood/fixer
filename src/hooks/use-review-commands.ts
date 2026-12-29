@@ -1,6 +1,6 @@
 import { useRouter } from "@tanstack/react-router";
 
-import { useDecidePhotos, useEditAssets, type Asset, type ReviewDecision } from "@/lib/api/assets";
+import { useDecidePhotos, useEditAssets, type Asset } from "@/lib/api/assets";
 import type { Command, KeyCommand } from "@/lib/commands";
 import { reported } from "@/lib/query-client";
 import { firstWaiting, leftToDecide, nextUndecided, tickedTogether } from "@/lib/review";
@@ -12,7 +12,7 @@ import { selectionStore, useSelection } from "@/stores/selection-store";
 import { useReview } from "@/hooks/use-review";
 import { useReviewPhotos } from "@/hooks/use-review-photos";
 import { useReviewSearch, useUpdateReviewSearch } from "@/hooks/use-review-search";
-import { useSaveDecisions } from "@/hooks/use-save-decisions";
+import { useSaveDecisions, type Decision } from "@/hooks/use-save-decisions";
 import { useZoomCommands } from "@/hooks/use-zoom-commands";
 
 const VIEWS: { view: ReviewView; label: string }[] = [
@@ -43,7 +43,7 @@ export function useReviewCommands() {
   const zoom = useZoomCommands(current !== null);
   const at = current ? photos.indexOf(current) : -1;
 
-  const markChosen = async (decision: ReviewDecision) => {
+  const markChosen = async (decision: Decision) => {
     const changing = chosen.filter((photo) => latestDecision(photo) !== decision);
     selectionStore.actions.untickAll();
     const { pathname } = router.state.location;
@@ -57,7 +57,7 @@ export function useReviewCommands() {
     });
   };
 
-  const mark = async (decision: ReviewDecision) => {
+  const mark = async (decision: Decision) => {
     if (!current || !review) return;
     const { id } = current;
     const next = nextUndecided(photos, id, latestDecision);
@@ -70,7 +70,7 @@ export function useReviewCommands() {
     selectionStore.actions.lookAt(firstWaiting(asSaved(photos), savedDecision)?.id ?? id);
   };
 
-  const decision = (label: string, shortcut: KeyCommand["shortcut"], value: ReviewDecision): KeyCommand => ({
+  const decision = (label: string, shortcut: KeyCommand["shortcut"], value: Decision): KeyCommand => ({
     label,
     shortcut,
     run: () => void (inGrid ? markChosen(value) : mark(value)).catch(reported),

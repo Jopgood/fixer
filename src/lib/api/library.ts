@@ -80,6 +80,8 @@ export type ImportReport = {
   failed: string[];
   /** Someone stopped it before the end. What it had copied stays. */
   stopped: boolean;
+  /** The id of the review opened for what it copied. */
+  review: string | null;
 };
 
 const STOPPED_EARLY: ImportReport = {
@@ -92,6 +94,7 @@ const STOPPED_EARLY: ImportReport = {
   other: 0,
   failed: [],
   stopped: true,
+  review: null,
 };
 
 /** What to bring in from a folder (mirrors `ImportOptions` in Rust). Paths are relative to it. */

@@ -3,6 +3,7 @@
 use super::Library;
 use crate::dates;
 use crate::error::{Error, Result};
+use crate::index::Content;
 use crate::vault::review_record::{self, ReviewRecord};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
@@ -35,18 +36,29 @@ impl Library {
         if reviews.is_empty() {
             return Ok(Vec::new());
         }
-        let mut by_hash = HashMap::new();
-        let mut by_import: HashMap<String, Vec<i64>> = HashMap::new();
-        for photo in self.index.contents()? {
-            by_import.entry(photo.imported_at).or_default().push(photo.id);
-            by_hash.entry(photo.hash).or_insert(photo.id);
+        let photos = self.index.contents()?;
+        let mut by_hash: HashMap<&str, Vec<&Content>> = HashMap::new();
+        let mut by_import: HashMap<&str, Vec<i64>> = HashMap::new();
+        for photo in &photos {
+            by_import.entry(&photo.imported_at).or_default().push(photo.id);
+            by_hash.entry(&photo.hash).or_default().push(photo);
         }
+        // A copy that was in Recently Deleted before the review started was never part of it.
+        let there_at = |photo: &Content, started_at: &str| {
+            photo.deleted_at.as_deref().is_none_or(|deleted_at| deleted_at >= started_at)
+        };
         Ok(reviews
             .into_iter()
             .map(|review| {
                 let ids = match &review.photos {
-                    Some(hashes) => hashes.iter().filter_map(|hash| by_hash.get(hash).copied()).collect(),
-                    None => by_import.get(&review.started_at).cloned().unwrap_or_default(),
+                    Some(hashes) => hashes
+                        .iter()
+                        .filter_map(|hash| by_hash.get(hash.as_str()))
+                        .flatten()
+                        .filter(|photo| there_at(photo, &review.started_at))
+                        .map(|photo| photo.id)
+                        .collect(),
+                    None => by_import.get(review.started_at.as_str()).cloned().unwrap_or_default(),
                 };
                 OpenReview {
                     id: review.id,
@@ -97,12 +109,12 @@ impl Library {
         review_record::set_finished(&self.vault.path, id, finished)
     }
 
-    /// Open the review of what the import at `imported_at` brought in.
-    pub(super) fn review_import(&self, name: String, imported_at: &str) -> Result<()> {
+    /// Open the review of what the import at `imported_at` brought in. Returns its id.
+    pub(super) fn review_import(&self, name: String, imported_at: &str) -> Result<String> {
         let _editing = self.lock_edits();
         let started_at = imported_at.to_string();
-        review_record::add(&self.vault.path, ReviewRecord { name, started_at, ..Default::default() })?;
-        Ok(())
+        let record = ReviewRecord { name, started_at, ..Default::default() };
+        Ok(review_record::add(&self.vault.path, record)?.id)
     }
 }
 
@@ -112,7 +124,7 @@ mod tests {
     use super::super::test_support::{copy_fixture, new_library, reopen_without_index};
     use super::*;
     use crate::vault::edit::Edit;
-    use crate::vault::review::Decision;
+    use crate::vault::review::{Before, Decision, Review};
 
     fn library_with_photos() -> (tempfile::TempDir, Library, Vec<i64>) {
         let (tmp, library) = new_library();
@@ -169,5 +181,54 @@ mod tests {
 
         assert!(library.set_review_finished("../kit", true).is_err());
         assert!(library.start_review(NewReview::default()).is_err());
+    }
+
+    #[test]
+    fn every_copy_of_a_photo_is_in_the_review_but_one_deleted_before() {
+        let (_tmp, library, ids) = library_with_photos();
+        let photos = library.assets().unwrap();
+        for name in ["copy.jpg", "deleted.jpg"] {
+            let path = library.vault().path.join(&photos[0].path);
+            std::fs::copy(&path, path.with_file_name(name)).unwrap();
+        }
+        library.sync(|_, _| {}).unwrap();
+        let named = |name: &str| {
+            library.assets().unwrap().into_iter().find(|a| a.original_filename == name).unwrap().id
+        };
+        let (copy, deleted) = (named("copy.jpg"), named("deleted.jpg"));
+        library.edit_assets(&[deleted], &Edit::Deleted(true)).unwrap();
+        let path = library.photo(deleted).unwrap();
+        library.update_sidecar(&path, |s| s.deleted_at = "2026-08-14T10:30:00Z".into()).unwrap();
+
+        let wanted: Vec<i64> = ids.iter().copied().chain([copy]).collect();
+        let mut started =
+            library.start_review(NewReview { ids: wanted.clone(), ..Default::default() }).unwrap().ids;
+        started.sort();
+        assert_eq!(started, wanted);
+
+        library.edit_assets(&[copy], &Edit::Review(Decision::Removed)).unwrap();
+        assert!(library.open_reviews().unwrap()[0].ids.contains(&copy));
+    }
+
+    #[test]
+    fn taking_a_decision_back_leaves_the_one_another_review_counts() {
+        let (_tmp, library, ids) = library_with_photos();
+        let id = ids[0];
+        let earlier = "2026-08-14T10:30:00Z";
+        library.edit_assets(&[id], &Edit::Review(Decision::Kept)).unwrap();
+        library.update_sidecar(&library.photo(id).unwrap(), |s| s.reviewed_at = earlier.into()).unwrap();
+
+        library.edit_assets(&[id], &Edit::Review(Decision::Removed)).unwrap();
+        let before = Before { id, review: Some(Review::Reviewed), reviewed_at: Some(earlier.into()) };
+        let photo = library.undecide_photos(&[before]).unwrap().remove(0);
+        assert_eq!(
+            (photo.review.as_deref(), photo.reviewed_at.as_deref()),
+            (Some("reviewed"), Some(earlier))
+        );
+        assert_eq!(photo.deleted_at, None);
+
+        let photo =
+            library.undecide_photos(&[Before { id, review: None, reviewed_at: None }]).unwrap().remove(0);
+        assert_eq!((photo.review, photo.reviewed_at), (None, None));
     }
 }

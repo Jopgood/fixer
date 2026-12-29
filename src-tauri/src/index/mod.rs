@@ -89,6 +89,7 @@ pub struct Content {
     pub id: i64,
     pub hash: String,
     pub imported_at: String,
+    pub deleted_at: Option<String>,
 }
 
 pub struct Index {
@@ -206,9 +207,10 @@ impl Index {
     /// Every photo, with any in Recently Deleted last.
     pub fn contents(&self) -> Result<Vec<Content>> {
         let conn = self.conn();
-        let mut stmt =
-            conn.prepare("SELECT id, hash, imported_at FROM assets ORDER BY deleted_at IS NOT NULL, id")?;
-        let read = |r: &Row| Ok(Content { id: r.get(0)?, hash: r.get(1)?, imported_at: r.get(2)? });
+        let mut stmt = conn.prepare("SELECT id, hash, imported_at, deleted_at FROM assets ORDER BY id")?;
+        let read = |r: &Row| {
+            Ok(Content { id: r.get(0)?, hash: r.get(1)?, imported_at: r.get(2)?, deleted_at: r.get(3)? })
+        };
         let contents = stmt.query_map([], read)?.collect::<rusqlite::Result<_>>()?;
         Ok(contents)
     }

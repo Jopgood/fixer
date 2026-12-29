@@ -20,6 +20,7 @@ test("reportTitle says when an import was stopped", () => {
     other: 0,
     failed: [],
     stopped: true,
+    review: null,
   };
   expect(reportTitle(report)).toBe("Stopped with 3 photos added");
   expect(reportTitle({ ...report, stopped: false })).toBe("Imported 2 photos");

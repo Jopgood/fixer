@@ -19,11 +19,11 @@ export function useReview() {
   const savedDecision = useCallback((photo: Asset) => decisionOf(photo, startedAt), [startedAt]);
   /** Counts decisions before they're saved: many at once take a while. */
   const latestDecision = useCallback(
-    (photo: Asset) => unsaved.get(photo.id) ?? savedDecision(photo),
+    (photo: Asset) => unsaved.get(photo.id)?.decision ?? savedDecision(photo),
     [unsaved, savedDecision],
   );
   const countsOf = ({ photos, startedAt }: Review) =>
-    countDecisions(photos, (photo) => unsaved.get(photo.id) ?? decisionOf(photo, startedAt));
+    countDecisions(photos, (photo) => unsaved.get(photo.id)?.decision ?? decisionOf(photo, startedAt));
 
   const current =
     review?.photos.find((photo) => photo.id === focusedId) ??
@@ -31,5 +31,5 @@ export function useReview() {
     review?.photos[0] ??
     null;
 
-  return { reviews, review, current, savedDecision, latestDecision, countsOf };
+  return { reviews, review, current, savedDecision, latestDecision, unsaved, countsOf };
 }

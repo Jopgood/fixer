@@ -63,6 +63,8 @@ pub struct ImportReport {
     pub failed: Vec<String>,
     /// Asked to stop before it had finished. What it had copied by then stays.
     pub stopped: bool,
+    /// The review opened for what it copied.
+    pub review: Option<String>,
     /// Stopped while it waited for another import, so it never began.
     #[serde(skip)]
     pub never_began: bool,
@@ -125,7 +127,7 @@ impl Library {
         };
         let (new, latest) = self.find_new(photos, &folder, source.as_ref(), options, &mut report, go_on)?;
 
-        let mut review = match &source {
+        let review = match &source {
             Some(source) => source.review.then(|| source.name.clone()),
             None => options.review.then(|| {
                 let name = folder.file_name().unwrap_or(folder.as_os_str());
@@ -173,10 +175,12 @@ impl Library {
             match self.copy_in(photo, &import.source, &dir, &vault, &import.imported_at) {
                 Ok(()) => {
                     import.report.imported += 1;
-                    if let Some(name) = review.take()
-                        && let Err(e) = self.review_import(name, &import.imported_at)
-                    {
-                        eprintln!("opening a review of an import: {e}");
+                    // Tried again with the next photo if it can't be written.
+                    if let (Some(name), None) = (&review, &import.report.review) {
+                        match self.review_import(name.clone(), &import.imported_at) {
+                            Ok(id) => import.report.review = Some(id),
+                            Err(e) => eprintln!("opening a review of an import: {e}"),
+                        }
                     }
                 }
                 Err(e) => import.report.failed.push(format!("{label}: {e}")),
@@ -517,13 +521,15 @@ mod tests {
         library.edit_assets(&[old], &Edit::Deleted(true)).unwrap();
 
         let options = ImportOptions { review: true, bring_back: true, ..Default::default() };
-        assert_eq!(library.import(&source, &options, |_, _| {}).unwrap().restored, 1);
+        let report = library.import(&source, &options, |_, _| {}).unwrap();
+        assert_eq!(report.restored, 1);
         let new: Vec<i64> = library.assets().unwrap().iter().map(|a| a.id).filter(|&id| id != old).collect();
         assert_eq!(new.len(), 2);
         library.edit_assets(&new[..1], &Edit::Review(Decision::Removed)).unwrap();
 
         library.rebuild().unwrap();
         let review = library.open_reviews().unwrap().remove(0);
+        assert_eq!(report.review.as_ref(), Some(&review.id));
         let photos = library.assets().unwrap();
         let in_review: Vec<_> = photos.iter().filter(|a| review.ids.contains(&a.id)).collect();
         assert_eq!((review.name.as_str(), in_review.len()), ("scans", 2));
@@ -534,6 +540,27 @@ mod tests {
             .collect();
         decided.sort();
         assert_eq!(decided, [(None, false, false), (Some("reviewed"), true, true)]);
+    }
+
+    #[test]
+    fn a_review_that_cant_be_saved_is_tried_again_with_the_next_photo() {
+        let (tmp, library) = new_library();
+        let source = copy_fixture("scans", &tmp.path().join("scans"));
+        let reviews = library.vault().path.join(".fixer/reviews");
+        fs::write(&reviews, "in the way").unwrap();
+        let options = ImportOptions { review: true, ..Default::default() };
+        let report = library
+            .import(&source, &options, |done, total| {
+                // The second of the three, once all of them have been read.
+                if done == total / 2 + 2 {
+                    fs::remove_file(&reviews).unwrap();
+                }
+            })
+            .unwrap();
+        assert_eq!(report.imported, 3);
+        let open = library.open_reviews().unwrap();
+        assert_eq!((open.len(), open[0].ids.len()), (1, 3));
+        assert_eq!(report.review.as_ref(), Some(&open[0].id));
     }
 
     #[test]

@@ -1,10 +1,9 @@
-import type { Asset, ReviewDecision } from "@/lib/api/assets";
 import { dropIntoBin } from "@/lib/bin-animation";
 import type { Command } from "@/lib/commands";
 import { reported } from "@/lib/query-client";
 import { selectionStore } from "@/stores/selection-store";
 
-import { useSaveDecisions } from "@/hooks/use-save-decisions";
+import { useSaveDecisions, type Decided } from "@/hooks/use-save-decisions";
 import { useSimilarGroups } from "@/hooks/use-similar-groups";
 
 /** What can be done with the group of similar photos that's open. */
@@ -14,7 +13,7 @@ export function useSimilarCommands() {
   const all = group?.photos ?? [];
 
   /** Every photo in the group is decided at once, then it's on to the next group. */
-  const decide = (...decided: { photos: Asset[]; decision: ReviewDecision }[]) => {
+  const decide = (...decided: Decided[]) => {
     // Skipped photos can be skipped again, so going back to the first would never end.
     const next = groups[at + 1] ?? (deciding === "waiting" && at > 0 ? groups[0] : undefined);
     void save(...decided).catch(reported);

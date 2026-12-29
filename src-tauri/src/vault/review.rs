@@ -25,8 +25,16 @@ pub enum Decision {
     /// Into Recently Deleted.
     Removed,
     Skipped,
-    /// Takes back any of the others.
-    Waiting,
+}
+
+/// What a photo's sidecar said before a decision, for taking that decision back. Another open
+/// review may count the one before.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Before {
+    pub id: i64,
+    pub review: Option<Review>,
+    pub reviewed_at: Option<String>,
 }
 
 impl Review {
@@ -60,14 +68,19 @@ impl Sidecar {
         self.review = match decision {
             Decision::Kept | Decision::Removed => Some(Review::Reviewed),
             Decision::Skipped => Some(Review::Skipped),
-            Decision::Waiting => None,
         };
-        self.reviewed_at = if self.review.is_some() { dates::timestamp() } else { String::new() };
+        self.reviewed_at = dates::timestamp();
         if decision != Decision::Removed {
             self.deleted_at.clear();
         } else if self.deleted_at.is_empty() {
             self.deleted_at = dates::timestamp();
         }
+    }
+
+    pub fn undecide(&mut self, before: &Before) {
+        self.review = before.review.clone();
+        self.reviewed_at = before.reviewed_at.clone().unwrap_or_default();
+        self.deleted_at.clear();
     }
 }
 
@@ -82,15 +95,11 @@ mod tests {
         assert_eq!(sidecar.review, Some(Review::Reviewed));
         let removed_at = sidecar.deleted_at.clone();
         assert!(!removed_at.is_empty());
-        for (decision, review) in [
-            (Decision::Skipped, Some(Review::Skipped)),
-            (Decision::Kept, Some(Review::Reviewed)),
-            (Decision::Waiting, None),
-        ] {
+        for (decision, review) in [(Decision::Skipped, Review::Skipped), (Decision::Kept, Review::Reviewed)] {
             sidecar.decide(Decision::Removed);
             sidecar.decide(decision);
-            assert_eq!((sidecar.review.clone(), sidecar.deleted_at.as_str()), (review.clone(), ""));
-            assert_eq!(sidecar.reviewed_at.is_empty(), review.is_none());
+            assert_eq!((sidecar.review.clone(), sidecar.deleted_at.as_str()), (Some(review), ""));
+            assert!(!sidecar.reviewed_at.is_empty());
         }
     }
 

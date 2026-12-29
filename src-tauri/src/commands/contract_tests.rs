@@ -92,7 +92,8 @@ fn every_command_answers_the_page() {
             "videos",
             "other",
             "failed",
-            "stopped"
+            "stopped",
+            "review"
         ])
     );
     assert_eq!(report["imported"], 3);
@@ -305,6 +306,8 @@ fn every_command_answers_the_page() {
     assert_eq!(report, json!({ "deleted": 0, "failed": [] }));
     let edit = json!({ "kind": "review", "value": "skipped" });
     assert_eq!(page.ok("edit_assets", json!({ "ids": [id], "edit": edit }))[0]["review"], "skipped");
+    let before = json!([{ "id": id, "review": null, "reviewedAt": null }]);
+    assert_eq!(page.ok("undecide_photos", json!({ "photos": before }))[0]["review"], Value::Null);
     let edit = json!({ "kind": "deleted", "value": true });
     let removed = &page.ok("edit_assets", json!({ "ids": [id], "edit": edit }))[0];
     assert!(removed["deletedAt"].is_string());

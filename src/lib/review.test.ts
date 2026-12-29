@@ -13,6 +13,7 @@ import {
   rowAt,
   rowTopOf,
   startedText,
+  stepBack,
   stepFor,
   tickedInRange,
   tickedTogether,
@@ -212,13 +213,40 @@ describe("tickedInRange", () => {
   });
 });
 
+const undecided = (id: number) => ({ id, review: null, reviewedAt: null });
+
+describe("stepBack", () => {
+  const earlier = "2026-12-20T09:00:00Z";
+
+  it("goes back to each photo's decision, keeping one made before this review", () => {
+    const photos = [kept(1, { reviewedAt: earlier }), skipped(2), waiting(3), kept(4)];
+    expect(stepBack(photos, decide, new Map())).toEqual([
+      {
+        ids: [1, 3],
+        decision: "waiting",
+        before: [{ id: 1, review: "reviewed", reviewedAt: earlier }, undecided(3)],
+      },
+      { ids: [2], decision: "skipped" },
+      { ids: [4], decision: "kept" },
+    ]);
+  });
+
+  it("knows the one before while an undo is still being saved", () => {
+    const before = [{ id: 1, review: "reviewed", reviewedAt: earlier }];
+    const undo = { ids: [1], decision: "waiting" as const, before };
+    expect(stepBack([kept(1)], () => "waiting", new Map([[1, undo]]))).toEqual([undo]);
+  });
+});
+
 describe("stepFor", () => {
   it("takes back only the photos that were saved", () => {
     const step = [
-      { ids: [1, 2, 3], decision: "waiting" as const },
+      { ids: [1, 2, 3], decision: "waiting" as const, before: [1, 2, 3].map(undecided) },
       { ids: [4], decision: "skipped" as const },
     ];
-    expect(stepFor(step, new Set([1, 2]))).toEqual([{ ids: [1, 2], decision: "waiting" }]);
+    expect(stepFor(step, new Set([1, 2]))).toEqual([
+      { ids: [1, 2], decision: "waiting", before: [1, 2].map(undecided) },
+    ]);
     expect(stepFor(step, new Set())).toEqual([]);
   });
 });
