@@ -9,7 +9,7 @@ import { useSimilarGroups } from "@/hooks/use-similar-groups";
 
 /** What can be done with the group of similar photos that's open. */
 export function useSimilarCommands() {
-  const { deciding, groups, at, group, sharpest, ticked, unticked } = useSimilarGroups();
+  const { deciding, groups, at, group, ticked, unticked } = useSimilarGroups();
   const { save } = useSaveDecisions();
   const all = group?.photos ?? [];
 
@@ -46,15 +46,6 @@ export function useSimilarCommands() {
       label: `Keep ${ticked.length.toLocaleString()}, decide the rest later`,
       run: () => decide({ photos: ticked, decision: "kept" }, { photos: unticked, decision: "skipped" }),
       enabled: ticked.length > 0 && unticked.length > 0,
-    },
-    tickSharpest: {
-      label: "Only the sharpest",
-      run: () => {
-        if (!sharpest) return;
-        selectionStore.actions.untickAll();
-        selectionStore.actions.tick([sharpest.id], true);
-      },
-      enabled: sharpest !== undefined,
     },
     keepGroup: {
       label: `Keep all ${all.length.toLocaleString()}`,

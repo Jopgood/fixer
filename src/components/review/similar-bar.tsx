@@ -2,7 +2,7 @@ import { ReviewButton } from "@/components/review/review-button";
 import { useSimilarCommands } from "@/hooks/use-similar-commands";
 
 export function SimilarBar() {
-  const { leaveGroup, keepGroup, tickSharpest, keepTickedForNow, keepTicked } = useSimilarCommands();
+  const { leaveGroup, keepGroup, keepTickedForNow, keepTicked } = useSimilarCommands();
 
   return (
     <div
@@ -13,7 +13,6 @@ export function SimilarBar() {
     >
       <ReviewButton command={leaveGroup} variant="ghost" />
       {keepGroup.enabled && <ReviewButton command={keepGroup} variant="outline" />}
-      {tickSharpest.enabled && <ReviewButton command={tickSharpest} variant="outline" />}
       {keepTickedForNow.enabled && <ReviewButton command={keepTickedForNow} variant="outline" />}
       <ReviewButton command={keepTicked} />
     </div>
