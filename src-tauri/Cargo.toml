@@ -35,16 +35,17 @@ thiserror = "2"
 notify-debouncer-mini = "0.8"
 tauri-plugin-updater = "2.14.1"
 
-# ImageIO for EXIF and thumbnails, the Keychain for the API key, AppKit for trackpad taps, and
-# Foundation for iCloud's conflicts and the Trash. Elsewhere the core still builds, so its tests run on any machine; those
+# ImageIO for EXIF and thumbnails, Vision for how alike photos are, the Keychain for the API key, AppKit for
+# trackpad taps, and Foundation for iCloud's conflicts and the Trash. Elsewhere the core still builds, so its tests run on any machine; those
 # features report they are missing.
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
 objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSHapticFeedback"] }
 objc2-core-foundation = "0.3.2"
-objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSArray", "NSDate", "NSError", "NSFileManager", "NSFileVersion", "NSString", "NSURL"] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSArray", "NSData", "NSDate", "NSDictionary", "NSError", "NSFileManager", "NSFileVersion", "NSString", "NSURL"] }
 objc2-image-io = "0.3.2"
 objc2-core-graphics = "0.3.2"
+objc2-vision = { version = "0.3.2", default-features = false, features = ["std", "VNRequest", "VNRequestHandler", "VNObservation", "VNGenerateImageFeaturePrintRequest", "VNTypes", "VNDefines", "objc2-core-foundation", "objc2-core-graphics"] }
 security-framework = "3"
 libc = "0.2"
 

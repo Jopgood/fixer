@@ -1,5 +1,5 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { useCallback, useLayoutEffect, useMemo, useRef, type MouseEvent } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
 
 import { ReviewDay } from "@/components/review/review-day";
 import { ReviewFilters } from "@/components/review/review-filters";
@@ -10,18 +10,18 @@ import { useGridLayout } from "@/hooks/use-grid-layout";
 import { useReviewCommands } from "@/hooks/use-review-commands";
 import { useReviewGridAnchor } from "@/hooks/use-review-grid-anchor";
 import { useReviewPhotos } from "@/hooks/use-review-photos";
-import { useReviewSearch, useUpdateReviewSearch } from "@/hooks/use-review-search";
+import { useReviewSearch } from "@/hooks/use-review-search";
+import { useReviewTiles } from "@/hooks/use-review-tiles";
 import { useTauriEvent } from "@/hooks/use-tauri-event";
 import { useTileFocus } from "@/hooks/use-tile-focus";
-import { reviewRows, rowSize, rowsHeight, tickedInRange, tickedTogether } from "@/lib/review";
-import { rangeTo, selectionStore } from "@/stores/selection-store";
+import { reviewRows, rowSize, rowsHeight, tickedTogether } from "@/lib/review";
+import { selectionStore } from "@/stores/selection-store";
 
 /** The whole import by day, to keep, remove or skip many photos at once. */
 export function ReviewGrid() {
   const { photos, shown, latestDecision } = useReviewPhotos();
   const { tickAll } = useReviewCommands();
   const { decision } = useReviewSearch();
-  const updateSearch = useUpdateReviewSearch();
   const scrollRef = useRef<HTMLDivElement>(null);
   useTileFocus(scrollRef, shown);
   const { columns, rowHeight, measured } = useGridLayout(scrollRef);
@@ -56,27 +56,7 @@ export function ReviewGrid() {
     if (!(document.activeElement instanceof HTMLInputElement) && tickAll.enabled) tickAll.run();
   });
 
-  const tick = useCallback(
-    (id: number, ticked: boolean, event: MouseEvent) => {
-      const { tick } = selectionStore.actions;
-      if (!event.shiftKey) return tick([id], ticked);
-      const order = shown.map((photo) => photo.id);
-      const range = new Set(rangeTo(id, selectionStore.state.anchorId, order));
-      const inRange = tickedInRange(
-        shown.filter((photo) => range.has(photo.id)),
-        latestDecision,
-      );
-      tick([...inRange.map((photo) => photo.id), id], true);
-    },
-    [shown, latestDecision],
-  );
-  const open = useCallback(
-    (id: number) => {
-      selectionStore.actions.lookAt(id);
-      void updateSearch({ view: "one" });
-    },
-    [updateSearch],
-  );
+  const { tick, open } = useReviewTiles(shown);
 
   return (
     <>

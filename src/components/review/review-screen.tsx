@@ -5,6 +5,7 @@ import { OptionSelect } from "@/components/option-select";
 import { ReviewFinished } from "@/components/review/review-finished";
 import { ReviewGrid } from "@/components/review/review-grid";
 import { ReviewOneByOne } from "@/components/review/review-one-by-one";
+import { ReviewSimilar } from "@/components/review/review-similar";
 import { ReviewViewSwitch } from "@/components/review/review-view-switch";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -14,7 +15,7 @@ import { useReviewPhotos } from "@/hooks/use-review-photos";
 import { useReviewSearch } from "@/hooks/use-review-search";
 import { batchLabel, undecidedIn, type ReviewBatch } from "@/lib/review";
 
-/** One import, to keep, remove or skip its photos: many at once in a grid, or one by one. */
+/** One import, to keep, remove or skip its photos: many at once in a grid, one by one, or by those that look alike. */
 export function ReviewScreen({ batch }: { batch: ReviewBatch }) {
   useReviewHotkeys();
   const navigate = useNavigate();
@@ -39,7 +40,7 @@ export function ReviewScreen({ batch }: { batch: ReviewBatch }) {
               void navigate({
                 to: "/review/$importedAt",
                 params: { importedAt },
-                search: { view: view === "one" ? view : undefined },
+                search: ({ view, alike }) => ({ view, alike }),
               })
             }
             // Focused, it would take the next K, X or S for itself.
@@ -58,6 +59,8 @@ export function ReviewScreen({ batch }: { batch: ReviewBatch }) {
       />
       {view === "grid" ? (
         <ReviewGrid key={batch.importedAt} />
+      ) : view === "similar" ? (
+        <ReviewSimilar batch={batch} />
       ) : current ? (
         <ReviewOneByOne current={current} />
       ) : (

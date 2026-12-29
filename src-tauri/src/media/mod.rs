@@ -3,13 +3,19 @@
 
 #[cfg(target_os = "macos")]
 mod imageio;
+#[cfg(target_os = "macos")]
+mod look;
+#[cfg_attr(not(target_os = "macos"), allow(dead_code, reason = "used by look"))]
+mod sharpness;
 #[cfg(not(target_os = "macos"))]
 mod unsupported;
 
 #[cfg(target_os = "macos")]
 pub use imageio::{full_size, read, thumbnail};
+#[cfg(target_os = "macos")]
+pub use look::look;
 #[cfg(not(target_os = "macos"))]
-pub use unsupported::{full_size, read, thumbnail};
+pub use unsupported::{full_size, look, read, thumbnail};
 
 use std::path::Path;
 
@@ -58,6 +64,15 @@ pub struct Info {
     pub captured_at: Option<String>,
     pub camera: Option<String>,
     pub lens: Option<String>,
+}
+
+/// How a photo looks, for finding the ones like it and the sharpest of them.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Look {
+    /// A vector of length 1, nearer another's the more alike the two photos are.
+    pub likeness: Vec<f32>,
+    /// Only means something beside another photo of the same thing.
+    pub sharpness: f32,
 }
 
 /// `2026:10:19 20:12:00` → `2026-10-19T20:12:00`. Rejects the all-zero placeholder.

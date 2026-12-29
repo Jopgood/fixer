@@ -3,16 +3,16 @@ import type { ComponentProps } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
-import type { KeyCommand } from "@/lib/commands";
+import type { Command } from "@/lib/commands";
 import { cn } from "@/lib/utils";
 
-/** A decision's button, with its key on show: a review is mostly done from the keyboard. */
+/** A decision's button, with any key it has on show: a review is mostly done from the keyboard. */
 export function ReviewButton({
   command: { label, shortcut, run, enabled },
   variant,
   children,
   ...props
-}: Omit<ComponentProps<typeof Button>, "size" | "onClick" | "disabled"> & { command: KeyCommand }) {
+}: Omit<ComponentProps<typeof Button>, "size" | "onClick" | "disabled"> & { command: Command }) {
   const formatForDisplay = useFormatForDisplay();
 
   return (
@@ -20,7 +20,7 @@ export function ReviewButton({
       variant={variant}
       size="lg"
       className="h-10"
-      disabled={!enabled}
+      disabled={enabled === false}
       // Keeps the focus on the photo being decided, so the arrow keys carry on from it.
       onMouseDown={(event) => event.preventDefault()}
       onClick={(event) => {
@@ -32,12 +32,14 @@ export function ReviewButton({
     >
       {children}
       {label}
-      <Kbd
-        aria-hidden
-        className={cn(variant === undefined && "bg-primary-foreground/15 text-primary-foreground")}
-      >
-        {formatForDisplay(shortcut)}
-      </Kbd>
+      {shortcut && (
+        <Kbd
+          aria-hidden
+          className={cn(variant === undefined && "bg-primary-foreground/15 text-primary-foreground")}
+        >
+          {formatForDisplay(shortcut)}
+        </Kbd>
+      )}
     </Button>
   );
 }
