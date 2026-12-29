@@ -9,6 +9,7 @@ import {
   PlusIcon,
   SlidersHorizontalIcon,
   SparkleIcon,
+  SquareCheckIcon,
   Trash2Icon,
 } from "lucide-react";
 
@@ -49,6 +50,7 @@ import { vaultStore } from "@/stores/vault-store";
 const VIEW_LINKS = {
   all: { to: "/photos", Icon: ImagesIcon, iconClass: undefined },
   favourites: { to: "/favourites", Icon: HeartIcon, iconClass: undefined },
+  review: { to: "/review", Icon: SquareCheckIcon, iconClass: "in-data-[status=active]:text-primary!" },
   suggestions: { to: "/suggestions", Icon: SparkleIcon, iconClass: "text-primary!" },
 } as const;
 
@@ -71,7 +73,7 @@ export function AppSidebar() {
   const syncingId = useSyncingSourceId();
   const { newCollection, addSource } = useLibraryCommands();
   const formatForDisplay = useFormatForDisplay();
-  const viewCounts = { ...counts, suggestions: counts.waiting };
+  const viewCounts = { ...counts, review: counts.toReview, suggestions: counts.waiting };
 
   return (
     <Sidebar collapsible="none" className="bg-transparent pr-3">

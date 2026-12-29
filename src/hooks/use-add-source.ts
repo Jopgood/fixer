@@ -19,7 +19,16 @@ export function useAddSource() {
     const added =
       known ??
       (await saveSource
-        .mutateAsync({ id: "", name: fileName(path), path, from: "", to: "", automatic: false, leftOut: [] })
+        .mutateAsync({
+          id: "",
+          name: fileName(path),
+          path,
+          from: "",
+          to: "",
+          automatic: false,
+          review: true,
+          leftOut: [],
+        })
         .catch(reported));
     if (!added) return;
     if (!known) uiStore.actions.nameSource();

@@ -6,6 +6,7 @@ import { arrange, moveItem, type SidebarSection } from "@/lib/sidebar-order";
 const VIEWS = [
   { id: "all", name: "All photos" },
   { id: "favourites", name: "Favourites" },
+  { id: "review", name: "To review" },
   { id: "suggestions", name: "Suggestions" },
 ] as const;
 
@@ -14,7 +15,7 @@ export function useSidebarSections() {
   const saved = useSavedSidebarOrder();
   const change = useChangeSidebarOrder();
   const collections = useCollections();
-  const { waiting } = useLibraryCounts();
+  const { waiting, toReview } = useLibraryCounts();
 
   const section = <T extends { id: string; name: string }>(
     key: SidebarSection,
@@ -42,7 +43,9 @@ export function useSidebarSections() {
   };
 
   return {
-    views: section("views", [...VIEWS], (view) => view.id !== "suggestions" || waiting > 0),
+    views: section("views", [...VIEWS], ({ id }) =>
+      id === "suggestions" ? waiting > 0 : id === "review" ? toReview > 0 : true,
+    ),
     collections: section("collections", collections),
   };
 }

@@ -105,7 +105,7 @@ Fixer Vault/
 
 ## Out of scope for now — do not build
 
-- **Culling** (pick/reject flow, burst grouping, first-step modes) — on hold, logic not decided. Favourites _are_ in scope.
+- **First-step modes** (a batch opening on tagging or on review by its kind) and shortcut presets — on hold, not decided.
 - **Splitting imports into shoots** by time gap — on hold. For now one import = one batch; a source's syncs are split by day taken.
 - Video and Live Photos (skip on import, report the count), file conversion, sharing, sync services, iPhone app, faces, map view.
 

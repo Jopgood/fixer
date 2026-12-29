@@ -4,6 +4,7 @@
 use crate::dates;
 use crate::error::Result;
 use crate::tags;
+use crate::vault::review::Decision;
 use crate::vault::sidecar::Sidecar;
 use serde::Deserialize;
 
@@ -15,6 +16,7 @@ pub enum Edit {
     Favorite(bool),
     /// Into Recently Deleted, or back out. The file stays where it is either way.
     Deleted(bool),
+    Review(Decision),
     /// Display name only; the file keeps its name.
     Title(String),
     /// `dc:description`.
@@ -49,6 +51,7 @@ impl Sidecar {
             Edit::Deleted(true) if !self.deleted_at.is_empty() => {}
             Edit::Deleted(true) => self.deleted_at = dates::timestamp(),
             Edit::Deleted(false) => self.deleted_at.clear(),
+            Edit::Review(decision) => self.decide(*decision),
             Edit::Title(title) => self.title = title.trim().into(),
             Edit::Caption(caption) => self.caption = caption.trim().into(),
             Edit::Stock(stock) => self.stock = stock.trim().into(),
@@ -95,6 +98,7 @@ mod tests {
             edit(r#"{"kind":"removeFromCollection","value":"c1"}"#),
             Edit::RemoveFromCollection(_)
         ));
+        assert!(matches!(edit(r#"{"kind":"review","value":"kept"}"#), Edit::Review(Decision::Kept)));
         assert!(matches!(edit(r#"{"kind":"shotDate","value":"2026"}"#), Edit::ShotDate(d) if d == "2026"));
     }
 

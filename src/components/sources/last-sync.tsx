@@ -2,28 +2,45 @@ import { Link } from "@tanstack/react-router";
 
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
+import { useReview } from "@/hooks/use-review";
 import type { SourceState, SourceSync } from "@/lib/api/sources";
 import { pluralize } from "@/lib/format";
 import { added } from "@/lib/import-report";
+import { undecidedIn } from "@/lib/review";
 
 /** What the latest sync did, and what it skipped because it was deleted before. */
 export function LastSync({ sync, source }: { sync: SourceSync; source: SourceState }) {
+  const { batches } = useReview();
+  const batch = batches.find(({ importedAt }) => importedAt === sync.importedAt);
+  const toReview = batch ? undecidedIn(batch) : 0;
+
   return (
     <section aria-label="Last sync" className="flex flex-col gap-3 rounded-lg border bg-card p-4">
-      <div>
-        <h2 className="text-sm font-semibold">{pluralize(added(sync), "photo")} added</h2>
-        {sync.stopped && (
-          <p className="text-muted-foreground">Stopped before the end. The next sync carries on from here.</p>
-        )}
-        {sync.duplicates > 0 && (
-          <p className="text-muted-foreground">
-            {sync.duplicates.toLocaleString()} {sync.duplicates === 1 ? "was" : "were"} already here.
-          </p>
-        )}
-        {sync.failed.length > 0 && (
-          <p className="text-destructive">
-            {pluralize(sync.failed.length, "photo")} couldn’t be copied: {sync.failed[0]}
-          </p>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 className="text-sm font-semibold">{pluralize(added(sync), "photo")} added</h2>
+          {sync.stopped && (
+            <p className="text-muted-foreground">
+              Stopped before the end. The next sync carries on from here.
+            </p>
+          )}
+          {sync.duplicates > 0 && (
+            <p className="text-muted-foreground">
+              {sync.duplicates.toLocaleString()} {sync.duplicates === 1 ? "was" : "were"} already here.
+            </p>
+          )}
+          {sync.failed.length > 0 && (
+            <p className="text-destructive">
+              {pluralize(sync.failed.length, "photo")} couldn’t be copied: {sync.failed[0]}
+            </p>
+          )}
+        </div>
+        {toReview > 0 && (
+          <Button size="sm" asChild>
+            <Link to="/review/$importedAt" params={{ importedAt: sync.importedAt }}>
+              Review the {toReview === batch?.photos.length ? "new" : "remaining"} {toReview.toLocaleString()}
+            </Link>
+          </Button>
         )}
       </div>
       {sync.deleted > 0 && (

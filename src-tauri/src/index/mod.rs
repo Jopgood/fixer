@@ -11,13 +11,14 @@ pub use source_files::{ByNameAndTime, SourceFile};
 
 use crate::error::Result;
 use crate::media::Info;
+use crate::vault::review::Review;
 use rusqlite::{Connection, OptionalExtension, Row, named_params};
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 /// Bump when the assets table changes: an older one is dropped and rebuilt from the vault.
-const SCHEMA_VERSION: i32 = 10;
+const SCHEMA_VERSION: i32 = 11;
 
 const SCHEMA: &str = "
     DROP TABLE IF EXISTS assets;
@@ -30,6 +31,8 @@ const SCHEMA: &str = "
       favorite INTEGER NOT NULL DEFAULT 0,
       -- set while the photo is in Recently Deleted
       deleted_at TEXT,
+      -- unset for a photo that was never up for review
+      review TEXT,
       width INTEGER, height INTEGER,
       captured_at TEXT, camera TEXT, lens TEXT,
       stock TEXT,
@@ -58,18 +61,18 @@ const SCHEMA: &str = "
       captured_at TEXT);";
 
 const UPSERT: &str = "
-    INSERT INTO assets (path, hash, original_filename, imported_at, favorite, deleted_at, width, height,
+    INSERT INTO assets (path, hash, original_filename, imported_at, favorite, deleted_at, review, width, height,
                         captured_at, camera, lens, stock, on_film, roll_id, shot_date, date_source,
                         set_shot_date, set_camera, set_lens, rating, title, tags, collections,
                         caption, suggestions, stamp)
-    VALUES (:path, :hash, :original_filename, :imported_at, :favorite, :deleted_at, :width, :height,
+    VALUES (:path, :hash, :original_filename, :imported_at, :favorite, :deleted_at, :review, :width, :height,
             :captured_at, :camera, :lens, :stock, :on_film, :roll_id, :shot_date, :date_source,
             :set_shot_date, :set_camera, :set_lens, :rating, :title, :tags, :collections,
             :caption, :suggestions, :stamp)
     ON CONFLICT(path) DO UPDATE SET
       hash = excluded.hash, original_filename = excluded.original_filename,
       imported_at = excluded.imported_at, favorite = excluded.favorite,
-      deleted_at = excluded.deleted_at,
+      deleted_at = excluded.deleted_at, review = excluded.review,
       width = excluded.width, height = excluded.height, captured_at = excluded.captured_at,
       camera = excluded.camera, lens = excluded.lens, stock = excluded.stock,
       on_film = excluded.on_film, roll_id = excluded.roll_id, shot_date = excluded.shot_date,
@@ -266,6 +269,7 @@ fn upsert(conn: &Connection, row: &IndexRow) -> Result<()> {
             ":imported_at": sidecar.imported_at,
             ":favorite": sidecar.favorite,
             ":deleted_at": non_empty(&sidecar.deleted_at),
+            ":review": sidecar.review.as_ref().map(Review::as_str),
             ":width": info.width,
             ":height": info.height,
             ":captured_at": info.captured_at,
@@ -304,6 +308,7 @@ fn asset(row: &Row, cache: &Cache) -> rusqlite::Result<Asset> {
         favorite: row.get("favorite")?,
         imported_at: row.get("imported_at")?,
         deleted_at: row.get("deleted_at")?,
+        review: row.get("review")?,
         captured_at: from_file("captured_at")?,
         camera: from_file("camera")?,
         lens: from_file("lens")?,

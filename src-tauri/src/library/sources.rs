@@ -295,6 +295,18 @@ mod tests {
     }
 
     #[test]
+    fn a_source_says_whether_its_photos_wait_for_review() {
+        for review in [true, false] {
+            let (_tmp, library, card) = new_card();
+            let id = keep(&library, Source { name: "Card".into(), path: card, review, ..Default::default() });
+            let options = ImportOptions { review: !review, ..Default::default() };
+            library.sync_source(&id, options, |_, _| {}).unwrap();
+            let assets = library.assets().unwrap();
+            assert!(assets.iter().all(|a| (a.review.as_deref() == Some("waiting")) == review));
+        }
+    }
+
+    #[test]
     fn a_sync_makes_a_folder_a_day_and_adds_to_its_own() {
         let (_tmp, library, card) = new_card();
         // Already there, and not this source's to add to.

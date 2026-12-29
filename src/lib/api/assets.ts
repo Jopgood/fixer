@@ -3,12 +3,15 @@ import {
   queryOptions,
   useIsMutating,
   useMutation,
+  useMutationState,
   useQueryClient,
   useSuspenseQuery,
   type QueryClient,
 } from "@tanstack/react-query";
 
 type DateSource = "set" | "exif" | "unknown";
+
+export type ReviewDecision = "kept" | "removed" | "skipped" | "waiting";
 
 export type Suggestion = {
   kind: "tag" | "caption" | "place";
@@ -49,6 +52,8 @@ export type Asset = {
   importedAt: string;
   /** When it went to Recently Deleted; null for a photo in the library. */
   deletedAt: string | null;
+  /** Null for a photo that was never put up for review. */
+  review: string | null;
 };
 
 /** A change to one or more photos' sidecars (mirrors `Edit` in Rust). */
@@ -57,6 +62,7 @@ export type AssetEdit =
   | { kind: "favorite"; value: boolean }
   /** Into Recently Deleted, or back out of it. */
   | { kind: "deleted"; value: boolean }
+  | { kind: "review"; value: ReviewDecision }
   | { kind: "title"; value: string }
   | { kind: "caption"; value: string }
   | { kind: "place"; value: string }
@@ -82,6 +88,11 @@ const recentlyDeleted = (assets: Asset[]) =>
 /** Every photo in the library. The vault route loads them before rendering. */
 export function useAssets() {
   return useSuspenseQuery({ ...assetsQueryOptions, select: inLibrary }).data;
+}
+
+/** The library and Recently Deleted together. */
+export function useAllAssets() {
+  return useSuspenseQuery(assetsQueryOptions).data;
 }
 
 /** Every photo in Recently Deleted, the last one deleted first. */
@@ -126,6 +137,37 @@ export function useEditAssets() {
       invoke<Asset[]>("edit_assets", { ids, edit }),
     onSuccess: (updated) => replaceCachedAssets(queryClient, updated),
   });
+}
+
+const DECISIONS = [...PHOTO_EDITS, "review"];
+
+type Decide = { ids: number[]; decision: ReviewDecision };
+
+/** One at a time, so an undo can't overtake the decision it undoes. */
+export function useDecidePhotos() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationKey: DECISIONS,
+    scope: { id: "photo-review" },
+    mutationFn: ({ ids, decision }: Decide) =>
+      invoke<Asset[]>("edit_assets", {
+        ids,
+        edit: { kind: "review", value: decision } satisfies AssetEdit,
+      }),
+    onSuccess: (updated) => replaceCachedAssets(queryClient, updated),
+    // It stops at the first photo that fails, with the ones before it saved.
+    onError: () => queryClient.invalidateQueries({ queryKey: assetsQueryOptions.queryKey }),
+  });
+}
+
+/** The latest decision still being saved for each photo; the cached photo doesn't have it yet. */
+export function useUnsavedDecisions(): Map<number, ReviewDecision> {
+  const saving = useMutationState({
+    filters: { mutationKey: DECISIONS, status: "pending" },
+    select: ({ state }) => state.variables as Decide,
+  });
+  return new Map(saving.flatMap(({ ids, decision }) => ids.map((id) => [id, decision] as const)));
 }
 
 /**

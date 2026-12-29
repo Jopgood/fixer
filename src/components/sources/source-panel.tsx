@@ -58,6 +58,20 @@ export function SourcePanel({ source, syncs }: { source: SourceState; syncs: Sou
           </ToggleGroupItem>
         </ToggleGroup>
       </Field>
+      <Field orientation="horizontal">
+        <FieldContent>
+          <FieldLabel htmlFor="review-new" className="text-xs">
+            Review new photos
+          </FieldLabel>
+          <FieldDescription className="text-xs">Photos it brings in wait in To review.</FieldDescription>
+        </FieldContent>
+        <Switch
+          id="review-new"
+          size="sm"
+          checked={source.review}
+          onCheckedChange={(review) => void save({ review }).catch(() => {})}
+        />
+      </Field>
       {source.leftOut.length > 0 && (
         <p className="text-muted-foreground">
           {pluralize(source.leftOut.length, "photo")} you left out.{" "}

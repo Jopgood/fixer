@@ -8,6 +8,7 @@ pub mod files;
 pub mod history;
 pub mod kit;
 pub mod recently_deleted;
+pub mod review;
 pub mod roll;
 pub mod sidebar;
 pub mod sidecar;

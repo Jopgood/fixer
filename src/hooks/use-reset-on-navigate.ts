@@ -1,6 +1,7 @@
 import { useLocation } from "@tanstack/react-router";
 import { useEffect } from "react";
 
+import { reviewStore } from "@/stores/review-store";
 import { selectionStore } from "@/stores/selection-store";
 import { uiStore } from "@/stores/ui-store";
 
@@ -10,6 +11,7 @@ export function useResetOnNavigate() {
 
   useEffect(() => {
     selectionStore.actions.clear();
+    reviewStore.actions.clear();
     uiStore.actions.setLoupe(false);
     uiStore.actions.closeSearch();
     uiStore.actions.setFilterMenuOpen(false);

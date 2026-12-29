@@ -100,6 +100,8 @@ export type ImportOptions = {
   photos?: string[];
   /** Of those, the ones to bring back though they were deleted before. */
   bringBackPhotos?: string[];
+  /** New photos wait to be reviewed. A source's own setting wins. */
+  review?: boolean;
 };
 
 /** Reload what an import changes. */
