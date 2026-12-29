@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { formatDate, formatDateRange, formatDay, formatRelativeTime, pluralize } from "@/lib/format";
+import {
+  formatDate,
+  formatDateRange,
+  formatDay,
+  formatRelativeTime,
+  formatSize,
+  pluralize,
+} from "@/lib/format";
 
 describe("formatDate", () => {
   it("shows partial dates at the precision given", () => {
@@ -51,4 +58,16 @@ describe("formatDay", () => {
     expect(formatDay(new Date(2026, 11, 24).toISOString(), now)).toBe("24 December");
     expect(formatDay(new Date(2025, 11, 24).toISOString(), now)).toBe("24 December 2025");
   });
+});
+
+it("formatSize keeps sizes short", () => {
+  expect([0, 300_000, 999_999, 151_000_000, 999_600_000, 2_900_000_000, 246e9].map(formatSize)).toEqual([
+    "0 MB",
+    "300 KB",
+    "1000 KB",
+    "151 MB",
+    "1 GB",
+    "2.9 GB",
+    "246 GB",
+  ]);
 });

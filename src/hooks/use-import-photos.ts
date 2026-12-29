@@ -21,8 +21,7 @@ const IMPORT_TOAST = "import";
 async function withProgress(
   start: (onProgress: (progress: Progress) => void) => Promise<ImportReport>,
   stop: () => Promise<void>,
-  title: string,
-  nothingNew: string,
+  { title, nothingNew, linked = false }: { title: string; nothingNew: string; linked?: boolean },
   openReview: (id: string) => void,
 ) {
   let latest: Progress | null = null;
@@ -30,7 +29,7 @@ async function withProgress(
   const show = () =>
     showProgressToast(IMPORT_TOAST, {
       title,
-      detail: progressDetail(latest),
+      detail: progressDetail(latest, linked),
       progress: latest,
       action: {
         label: stopping ? "Stopping…" : "Stop",
@@ -55,7 +54,7 @@ async function withProgress(
     const showResult = added(report) ? toast.success : report.failed.length ? toast.error : toast;
     const worthSaying = added(report) || report.failed.length || report.stopped;
     closeWithVault(
-      showResult(worthSaying ? reportTitle(report) : nothingNew, {
+      showResult(worthSaying ? reportTitle(report, linked) : nothingNew, {
         description: reportDetail(report),
         closeButton: true,
         action: report.review && { label: "Review", onClick: () => openReview(report.review!) },
@@ -69,7 +68,7 @@ async function withProgress(
   }
 }
 
-/** Copy photos into the vault, with progress across the top and in a toast. */
+/** Copy photos into the vault, or link them, with progress across the top and in a toast. */
 export function useImportPhotos() {
   const importFolder = useImportFolder();
   const syncSource = useSyncSource();
@@ -83,16 +82,27 @@ export function useImportPhotos() {
       withProgress(
         (onProgress) => importFolder.mutateAsync({ source, options, onProgress }),
         stop,
-        "Importing photos",
-        "Nothing new to import",
+        { title: "Importing photos", nothingNew: "Nothing new to import" },
         openReview,
       ),
-    syncSource: ({ id, name }: Source, bringBack = false) =>
+    /** The first sync of a folder just linked, of the photos chosen from it. */
+    linkPhotos: ({ id, name, path }: Source, options: ImportOptions, wasLinked: boolean) =>
+      withProgress(
+        (onProgress) =>
+          importFolder.mutateAsync({ source: path, options: { ...options, sourceId: id }, onProgress }),
+        stop,
+        {
+          title: `Linking ${name}`,
+          nothingNew: wasLinked ? `${name} linked. Tags and ratings restored.` : `${name} linked`,
+          linked: true,
+        },
+        openReview,
+      ),
+    syncSource: ({ id, name, linked }: Source, bringBack = false) =>
       withProgress(
         (onProgress) => syncSource.mutateAsync({ id, bringBack, onProgress }),
         stop,
-        `Syncing ${name}`,
-        `Nothing new in ${name}`,
+        { title: `Syncing ${name}`, nothingNew: `No new photos in ${name}`, linked },
         openReview,
       ),
   };

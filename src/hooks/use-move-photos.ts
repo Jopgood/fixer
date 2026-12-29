@@ -13,7 +13,7 @@ import { useViewAssets } from "@/hooks/use-view-assets";
 /** Move the selected photos into Recently Deleted, or back out of it. */
 export function useMovePhotos() {
   const { visible } = useViewAssets();
-  const { focused, ids } = useSelectedPhotos();
+  const { focused, ids, targets } = useSelectedPhotos();
   const { mutateAsync } = useEditAssets();
 
   const setDeleted = (photos: number[], value: boolean) =>
@@ -33,11 +33,18 @@ export function useMovePhotos() {
 
   return {
     remove: () => {
+      const linked = targets.filter(({ link }) => link).length;
       focusNeighbour();
       setDeleted(ids, true)
         .then(() =>
           closeWithVault(
             toast(`Moved ${pluralize(ids.length, "photo")} to Recently Deleted`, {
+              description:
+                linked > 0
+                  ? linked === ids.length
+                    ? "Original files are not deleted."
+                    : "Linked original files are not deleted."
+                  : undefined,
               action: { label: "Undo", onClick: () => void setDeleted(ids, false).catch(reported) },
             }),
           ),

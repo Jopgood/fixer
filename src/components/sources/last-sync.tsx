@@ -21,7 +21,7 @@ export function LastSync({ sync, source }: { sync: SourceSync; source: SourceSta
           <h2 className="text-sm font-semibold">{pluralize(added(sync), "photo")} added</h2>
           {sync.stopped && (
             <p className="text-muted-foreground">
-              Stopped before the end. The next sync carries on from here.
+              Stopped before the end. The next sync continues from here.
             </p>
           )}
           {sync.duplicates > 0 && (
@@ -31,7 +31,7 @@ export function LastSync({ sync, source }: { sync: SourceSync; source: SourceSta
           )}
           {sync.failed.length > 0 && (
             <p className="text-destructive">
-              {pluralize(sync.failed.length, "photo")} couldn’t be copied: {sync.failed[0]}
+              {pluralize(sync.failed.length, "photo")} couldn’t be added: {sync.failed[0]}
             </p>
           )}
         </div>

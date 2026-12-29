@@ -4,6 +4,7 @@ use crate::error::Result;
 use crate::index::Asset;
 use crate::library::{FolderScan, ImportOptions, ImportReport, SourcePreview, SourceState, Sync};
 use crate::state::AppState;
+use crate::vault::linked;
 use crate::vault::source::Source;
 use std::path::Path;
 use tauri::{AppHandle, Runtime, State};
@@ -46,6 +47,11 @@ pub async fn folder_thumb(state: State<'_, AppState>, path: String) -> Result<St
         Ok(library.folder_thumb(Path::new(&path))?.to_string_lossy().into_owned())
     })
     .await
+}
+
+#[tauri::command]
+pub async fn is_on_memory_card(state: State<'_, AppState>, path: String) -> Result<bool> {
+    on_library(&state, move |_| Ok(linked::is_on_memory_card(Path::new(&path)))).await
 }
 
 #[tauri::command]

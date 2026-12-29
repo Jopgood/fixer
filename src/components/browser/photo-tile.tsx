@@ -1,6 +1,7 @@
 import { HeartIcon } from "lucide-react";
 import { memo, type MouseEvent } from "react";
 
+import { OriginalMark } from "@/components/browser/original-mark";
 import type { Asset } from "@/lib/api/assets";
 import { photoMenuTarget } from "@/lib/context-menu";
 import { displayName } from "@/lib/format";
@@ -48,6 +49,7 @@ export const PhotoTile = memo(function PhotoTile({ asset, caption, onSelect, onO
             className="block size-full object-cover"
           />
         )}
+        {asset.link && <OriginalMark asset={asset} />}
       </div>
       <div
         title={asset.title ? `${asset.title} (${asset.originalFilename})` : asset.originalFilename}

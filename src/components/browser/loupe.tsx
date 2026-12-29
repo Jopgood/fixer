@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
+import { NoPreview } from "@/components/browser/no-preview";
 import { fullPreviewQueryOptions, previewQueryOptions, type Asset } from "@/lib/api/assets";
 import { displayName } from "@/lib/format";
 import { fileSrc } from "@/lib/tauri";
@@ -58,6 +59,7 @@ export function Loupe({ asset, className }: { asset: Asset; className?: string }
           isZoomed(zoom) && "cursor-grab active:cursor-grabbing",
         )}
       >
+        {!src && asset.link && <NoPreview asset={asset} />}
         {src && (
           <img
             src={src}

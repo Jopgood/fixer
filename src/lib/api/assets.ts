@@ -23,6 +23,17 @@ export type Suggestion = {
   created: string;
 };
 
+/** Where a photo left in its own folder is (mirrors `Link` in Rust). */
+export type Link = {
+  /** The source it's linked from. */
+  source: string;
+  /** Relative to the source's folder. */
+  path: string;
+  /** As last seen, while its source was connected. */
+  original: "here" | "onlineOnly" | "missing";
+  size: number;
+};
+
 /** One photo, as the index knows it (mirrors `index::Asset` in Rust). */
 export type Asset = {
   id: number;
@@ -56,6 +67,8 @@ export type Asset = {
   /** What a review last decided; null before any has. */
   review: string | null;
   reviewedAt: string | null;
+  /** Null for a photo whose file is in the vault. */
+  link: Link | null;
 };
 
 /** A change to one or more photos' sidecars (mirrors `Edit` in Rust). */
@@ -205,5 +218,19 @@ export function fullPreviewQueryOptions(id: number) {
     queryKey: ["full-preview", id],
     queryFn: () => invoke<string>("full_preview", { id }),
     meta: { quiet: true },
+  });
+}
+
+/** Fetch a linked original its cloud service keeps online, and make its preview. */
+export function useDownloadOriginal() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (id: number) => invoke<Asset[]>("download_original", { id }),
+    onSuccess: (updated, id) => {
+      replaceCachedAssets(queryClient, updated);
+      void queryClient.resetQueries({ queryKey: previewQueryOptions(id).queryKey });
+      void queryClient.resetQueries({ queryKey: fullPreviewQueryOptions(id).queryKey });
+    },
   });
 }

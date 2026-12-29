@@ -5,6 +5,7 @@ import { BrowserTopbar } from "@/components/browser/browser-topbar";
 import { AddedPhotos } from "@/components/sources/added-photos";
 import { ConnectedDot } from "@/components/sources/connected-dot";
 import { LastSync } from "@/components/sources/last-sync";
+import { LinkedNotices } from "@/components/sources/linked-notices";
 import { SourcePreview } from "@/components/sources/source-preview";
 import { SourcePanel } from "@/components/sources/source-panel";
 import { SyncProgress } from "@/components/sources/sync-progress";
@@ -12,8 +13,9 @@ import { useElementSize } from "@/hooks/use-element-size";
 import { useAssets, type Asset } from "@/lib/api/assets";
 import { useSyncingSourceId } from "@/lib/api/library";
 import { syncsQueryOptions, type SourceState } from "@/lib/api/sources";
-import { isCard } from "@/lib/folder-photos";
+import { isDisk } from "@/lib/folder-photos";
 import { thumbColumns } from "@/lib/grid";
+import { totalSize } from "@/lib/originals";
 
 /** One source: what it has brought in, and its rules. */
 export function SourceScreen({ source }: { source: SourceState }) {
@@ -29,6 +31,7 @@ export function SourceScreen({ source }: { source: SourceState }) {
     for (const asset of assets) groups.get(asset.importedAt)?.push(asset);
     return [...groups].filter(([, brought]) => brought.length > 0);
   }, [assets, syncs]);
+  const linked = useMemo(() => assets.filter(({ link }) => link?.source === source.id), [assets, source.id]);
   const latest = syncs?.[0];
 
   return (
@@ -40,7 +43,7 @@ export function SourceScreen({ source }: { source: SourceState }) {
               <ConnectedDot />
               <span aria-hidden>Connected</span>
             </>
-          ) : isCard(source.path) ? (
+          ) : isDisk(source.path) && !source.linked ? (
             "Not plugged in"
           ) : (
             "Not connected"
@@ -50,7 +53,8 @@ export function SourceScreen({ source }: { source: SourceState }) {
       <div className="flex min-h-0 flex-1">
         <div className="min-h-0 min-w-0 flex-1 overflow-y-auto p-5">
           <div ref={listRef} className="flex min-h-full flex-col gap-6.5">
-            {syncing && <SyncProgress />}
+            {syncing && <SyncProgress linked={source.linked} />}
+            {source.linked && !syncing && <LinkedNotices source={source} assets={linked} />}
             {latest && <LastSync sync={latest} source={source} />}
             {size && syncs && !syncing && (
               <SourcePreview
@@ -71,7 +75,7 @@ export function SourceScreen({ source }: { source: SourceState }) {
               ))}
           </div>
         </div>
-        <SourcePanel source={source} syncs={syncs ?? []} />
+        <SourcePanel source={source} syncs={syncs ?? []} linkedSize={totalSize(linked)} />
       </div>
     </div>
   );

@@ -4,20 +4,20 @@ import { pluralize } from "@/lib/format";
 /** How many photos the vault has that it didn't before. */
 export const added = (report: ImportReport) => report.imported + report.restored;
 
-export function reportTitle(report: ImportReport): string {
+export function reportTitle(report: ImportReport, linked = false): string {
   if (report.stopped) return `Stopped with ${pluralize(added(report), "photo")} added`;
   return report.restored && !report.imported
     ? `Brought back ${pluralize(report.restored, "photo")}`
-    : `Imported ${pluralize(report.imported, "photo")}`;
+    : `${linked ? "Linked" : "Imported"} ${pluralize(report.imported, "photo")}`;
 }
 
-/** How far an import is. Each photo counts twice: once looked at, once copied. */
-export function progressDetail(progress: Progress | null): string {
+/** How far an import is. Each photo counts twice: once looked at, once copied or linked. */
+export function progressDetail(progress: Progress | null, linked = false): string {
   if (!progress?.total) return "Finding photos…";
   const photos = progress.total / 2;
   return progress.done <= photos
     ? `Looking for new photos: ${progress.done.toLocaleString()} of ${photos.toLocaleString()}`
-    : `Copying new photos: ${(progress.total - progress.done).toLocaleString()} to go`;
+    : `${linked ? "Making previews" : "Copying new photos"}: ${(progress.total - progress.done).toLocaleString()} to go`;
 }
 
 /** What else happened, for the line under the title. */

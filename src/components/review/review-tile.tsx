@@ -2,6 +2,7 @@ import { CheckIcon, Maximize2Icon } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { memo, type MouseEvent } from "react";
 
+import { OriginalMark } from "@/components/browser/original-mark";
 import { Button } from "@/components/ui/button";
 import { previewQueryOptions, type Asset, type ReviewDecision } from "@/lib/api/assets";
 import { displayName } from "@/lib/format";
@@ -52,7 +53,7 @@ export const ReviewTile = memo(function ReviewTile({
       >
         <span
           className={cn(
-            "block aspect-[3/2] overflow-hidden rounded bg-muted outline-offset-2 outline-primary group-focus-visible/tick:ring-[3px] group-focus-visible/tick:ring-ring/50",
+            "relative block aspect-[3/2] overflow-hidden rounded bg-muted outline-offset-2 outline-primary group-focus-visible/tick:ring-[3px] group-focus-visible/tick:ring-ring/50",
             ticked && "outline-2",
           )}
         >
@@ -66,6 +67,7 @@ export const ReviewTile = memo(function ReviewTile({
               className={cn("block size-full object-cover", decision === "removed" && "opacity-35")}
             />
           )}
+          {photo.link && <OriginalMark asset={photo} />}
         </span>
         <span className="flex h-[19px] items-center justify-between gap-1.5 pt-[5px] text-[11px] text-muted-foreground">
           <span title={photo.originalFilename} className="truncate font-mono">

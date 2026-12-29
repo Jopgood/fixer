@@ -6,9 +6,11 @@ import {
   useQuery,
   useQueryClient,
   useSuspenseQuery,
+  type QueryClient,
 } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { assetsQueryOptions } from "@/lib/api/assets";
 import type { ImportReport, Progress } from "@/lib/api/library";
 import { withEvents } from "@/lib/tauri";
 
@@ -29,6 +31,10 @@ export type Source = {
   review: boolean;
   /** Photos a sync leaves alone. */
   leftOut: LeftOut[];
+  /** Its photos stay in the folder instead of being copied. Can't change once saved. */
+  linked: boolean;
+  /** Set by the backend when a linked source is taken out and its photos' tags are kept. */
+  disconnected: boolean;
 };
 
 export type SourceState = Source & {
@@ -46,6 +52,9 @@ export type FolderPhoto = {
   path: string;
   takenAt: string | null;
   status: "new" | "inVault" | "recentlyDeleted" | "deletedForGood";
+  size: number;
+  /** A cloud service keeps it elsewhere, so reading it means downloading it. */
+  onlineOnly: boolean;
 };
 
 export type FolderScan = {
@@ -55,6 +64,9 @@ export type FolderScan = {
   videos: number;
   /** When the newest photo in the last import from here was taken. */
   lastImport: string | null;
+  /** Linking it brings back photos that were linked before. */
+  wasLinked: boolean;
+  memoryCard: boolean;
 };
 
 export type SourcePreview = {
@@ -94,6 +106,11 @@ function readFolder<T>(
     signal.throwIfAborted();
     return read();
   });
+}
+
+/** Photos on a camera's card are always copied, never linked. */
+export function isOnMemoryCard(path: string) {
+  return invoke<boolean>("is_on_memory_card", { path });
 }
 
 /** What's in a folder now: read again each time a screen opens on it, until it's left. */
@@ -149,8 +166,16 @@ export function useSaveSource() {
   return useMutation({
     scope: SAVE_SOURCE,
     mutationFn: (source: Source) => invoke<SourceState>("save_source", { source }),
-    onSuccess: () => queryClient.invalidateQueries(sourcesQueryOptions),
+    onSuccess: ({ linked }) => reloadSources(queryClient, linked),
   });
+}
+
+/** Linking and disconnecting put photos in the library or take them out. */
+function reloadSources(queryClient: QueryClient, photos: boolean) {
+  return Promise.all([
+    queryClient.invalidateQueries(sourcesQueryOptions),
+    photos && queryClient.invalidateQueries({ queryKey: assetsQueryOptions.queryKey }),
+  ]);
 }
 
 /** Change some of a saved source. Changes made in quick succession add up. */
@@ -174,13 +199,16 @@ export function useUpdateSource(id: string) {
   });
 }
 
-/** Forget a source. The photos it brought in stay. */
+/**
+ * Take a source out of Fixer. Photos it copied stay; ones it linked go. `erase` also throws
+ * away the linked photos' sidecars.
+ */
 export function useRemoveSource() {
   const queryClient = useQueryClient();
 
   return useMutation({
     scope: SAVE_SOURCE,
-    mutationFn: (id: string) => invoke<void>("remove_source", { id }),
-    onSuccess: () => queryClient.invalidateQueries(sourcesQueryOptions),
+    mutationFn: (args: { id: string; erase: boolean }) => invoke<void>("remove_source", args),
+    onSuccess: () => reloadSources(queryClient, true),
   });
 }

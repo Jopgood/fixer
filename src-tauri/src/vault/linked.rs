@@ -121,6 +121,16 @@ pub fn move_sidecar(from: &Path, to: &Path) -> Result<()> {
     }
 }
 
+/// Whether a folder is on a camera's card: another disk with the `DCIM` folder cameras make.
+pub fn is_on_memory_card(folder: &Path) -> bool {
+    volume(folder).is_some_and(|volume| volume.join("DCIM").is_dir())
+}
+
+fn volume(path: &Path) -> Option<PathBuf> {
+    let name = path.strip_prefix("/Volumes").ok()?.components().next()?;
+    Some(Path::new("/Volumes").join(name))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -153,5 +163,13 @@ mod tests {
         fs::write(&a, "again").unwrap();
         assert!(move_sidecar(&a, &b).is_err());
         assert_eq!(fs::read_to_string(&b).unwrap(), "a");
+    }
+
+    #[test]
+    fn only_other_disks_can_be_cards() {
+        let volume = |path| volume(Path::new(path));
+        assert_eq!(volume("/Volumes/EOS/DCIM/100"), Some("/Volumes/EOS".into()));
+        assert_eq!(volume("/Users/me/Pictures/DCIM"), None);
+        assert_eq!(volume("/Volumes"), None);
     }
 }

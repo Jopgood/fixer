@@ -13,11 +13,20 @@ import { useImportPhotos } from "@/hooks/use-import-photos";
 import { useSourceCommands } from "@/hooks/use-source-commands";
 import { useUpdateSource, type SourceState, type SourceSync } from "@/lib/api/sources";
 import { homePath, placeNoun } from "@/lib/folder-photos";
-import { formatDayAndTime, pluralize } from "@/lib/format";
+import { formatDayAndTime, formatSize, pluralize } from "@/lib/format";
 import { added } from "@/lib/import-report";
 
 /** A source's rules, and the button that syncs it. */
-export function SourcePanel({ source, syncs }: { source: SourceState; syncs: SourceSync[] }) {
+export function SourcePanel({
+  source,
+  syncs,
+  linkedSize,
+}: {
+  source: SourceState;
+  syncs: SourceSync[];
+  /** What its linked originals add up to, in bytes. */
+  linkedSize: number;
+}) {
   const { sync, remove } = useSourceCommands()(source);
   const { syncSource } = useImportPhotos();
   const { mutateAsync: save } = useUpdateSource(source.id);
@@ -33,8 +42,13 @@ export function SourcePanel({ source, syncs }: { source: SourceState; syncs: Sou
           onSave={(name) => void save({ name }).catch(() => {})}
         />
         <p className="font-mono text-[11px] wrap-anywhere text-muted-foreground">{homePath(source.path)}</p>
+      </div>
+      <div className="flex flex-col gap-1">
+        <h2 className="font-semibold">{source.linked ? "Left where they are" : "Copied into your vault"}</h2>
         <p className="text-muted-foreground">
-          Copied into your vault. Emptying the {placeNoun(source.path)} never removes anything here.
+          {source.linked
+            ? `${formatSize(linkedSize)} in this folder. Tags and ratings are saved in your vault. These photos are not backed up by Fixer.`
+            : `Deleting files from this ${placeNoun(source.path)} does not affect your vault.`}
         </p>
       </div>
       <DateRangeFields value={source} onSave={save} />
@@ -63,7 +77,7 @@ export function SourcePanel({ source, syncs }: { source: SourceState; syncs: Sou
           <FieldLabel htmlFor="review-new" className="text-xs">
             Review new photos
           </FieldLabel>
-          <FieldDescription className="text-xs">Photos it brings in wait in To review.</FieldDescription>
+          <FieldDescription className="text-xs">Add new photos to To review.</FieldDescription>
         </FieldContent>
         <Switch
           id="review-new"
@@ -132,7 +146,11 @@ export function SourcePanel({ source, syncs }: { source: SourceState; syncs: Sou
         <Button variant="outline" size="sm" onClick={remove.run}>
           {remove.label}
         </Button>
-        <p className="text-muted-foreground">Keeps every photo it brought in.</p>
+        <p className="text-muted-foreground">
+          {source.linked
+            ? "Removes these photos from Fixer. Original files are not deleted."
+            : "Imported photos stay in your vault."}
+        </p>
       </div>
     </aside>
   );

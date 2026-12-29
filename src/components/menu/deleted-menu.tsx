@@ -6,12 +6,12 @@ import { pluralize } from "@/lib/format";
 /** For the photos selected in Recently Deleted. */
 export function DeletedMenu() {
   const { many, ids } = useSelectedPhotos();
-  const { restore, deleteForGood } = useDeletedCommands();
+  const { restore, deleteForGood, deleteOriginal } = useDeletedCommands();
 
   return (
     <MenuCommands
       heading={many ? pluralize(ids.length, "photo") : undefined}
-      sections={[[restore], [deleteForGood]]}
+      sections={[[restore], [deleteForGood, deleteOriginal]]}
     />
   );
 }

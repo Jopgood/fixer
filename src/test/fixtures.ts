@@ -30,6 +30,7 @@ export function makeAsset(overrides: Partial<Asset> = {}): Asset {
     deletedAt: null,
     review: null,
     reviewedAt: null,
+    link: null,
     ...overrides,
   };
 }

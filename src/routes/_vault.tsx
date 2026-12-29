@@ -7,6 +7,8 @@ import { CommandMenu } from "@/components/app/command-menu";
 import { SuggestConfirmDialog } from "@/components/ai/suggest-confirm-dialog";
 import { PresentMode } from "@/components/present/present-mode";
 import { FinishReviewDialog } from "@/components/review/finish-review-dialog";
+import { AddSourceDialog } from "@/components/sources/add-source-dialog";
+import { DisconnectDialog } from "@/components/sources/disconnect-dialog";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { useEmbedPhotosInBackground } from "@/hooks/use-embed-photos-in-background";
 import { useResetOnNavigate } from "@/hooks/use-reset-on-navigate";
@@ -65,6 +67,8 @@ function VaultLayout() {
       <CommandMenu />
       <SuggestConfirmDialog />
       <FinishReviewDialog />
+      <AddSourceDialog />
+      <DisconnectDialog />
       <PresentMode />
     </SidebarProvider>
   );

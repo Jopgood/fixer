@@ -7,6 +7,7 @@ test("progressDetail looks through every photo, then counts down the new ones", 
   expect(progressDetail({ done: 0, total: 0 })).toBe("Finding photos…");
   expect(progressDetail({ done: 3, total: 20 })).toBe("Looking for new photos: 3 of 10");
   expect(progressDetail({ done: 17, total: 20 })).toBe("Copying new photos: 3 to go");
+  expect(progressDetail({ done: 17, total: 20 }, true)).toBe("Making previews: 3 to go");
 });
 
 test("reportTitle says when an import was stopped", () => {
@@ -24,4 +25,5 @@ test("reportTitle says when an import was stopped", () => {
   };
   expect(reportTitle(report)).toBe("Stopped with 3 photos added");
   expect(reportTitle({ ...report, stopped: false })).toBe("Imported 2 photos");
+  expect(reportTitle({ ...report, stopped: false }, true)).toBe("Linked 2 photos");
 });

@@ -1,6 +1,8 @@
 import { useCollections } from "@/lib/api/collections";
-import { revealInVault } from "@/lib/api/vault";
+import { useSources } from "@/lib/api/sources";
+import { revealInFinder, revealInVault } from "@/lib/api/vault";
 import type { Command } from "@/lib/commands";
+import { linkedSource, originalState } from "@/lib/originals";
 import { reported } from "@/lib/query-client";
 import { SHORTCUTS } from "@/lib/shortcuts";
 import { uiStore, useUi } from "@/stores/ui-store";
@@ -16,6 +18,7 @@ export function useSelectionCommands() {
   const { view } = useViewAssets();
   const { focused, many, targets, ids } = useEditTargets();
   const collections = useCollections();
+  const sources = useSources();
   const { edit } = useSelectionActions();
   const newCollection = useNewCollection();
   const suggest = useSuggestFlow();
@@ -65,9 +68,14 @@ export function useSelectionCommands() {
     reveal: {
       label: "Reveal in Finder",
       run: () => {
-        if (focused) void revealInVault(focused.path).catch(reported);
+        if (!focused) return;
+        const source = linkedSource(focused, sources);
+        const { link } = focused;
+        void (
+          link && source ? revealInFinder(`${source.path}/${link.path}`) : revealInVault(focused.path)
+        ).catch(reported);
       },
-      enabled: selected && !many,
+      enabled: selected && !many && !["offline", "missing"].includes(originalState(focused, sources)),
     },
   } satisfies Record<string, Command | { name: string; run: () => void }[]>;
 }

@@ -216,7 +216,11 @@ fn every_command_answers_the_page() {
     page.ok("stop_scan", json!({}));
     page.ok("stop_import", json!({}));
     let scan = page.ok("scan_folder", json!({ "path": card }));
-    assert_eq!(keys(&scan), set(&["path", "name", "photos", "videos", "lastImport", "wasLinked"]));
+    assert_eq!(page.ok("is_on_memory_card", json!({ "path": card })), json!(false));
+    assert_eq!(
+        keys(&scan),
+        set(&["path", "name", "photos", "videos", "lastImport", "wasLinked", "memoryCard"])
+    );
     assert_eq!(keys(&scan["photos"][0]), set(&["path", "takenAt", "status", "size", "onlineOnly"]));
     assert_eq!(scan["photos"][0]["status"], "new");
     let thumb = json!({ "path": card.join("01.jpg") });

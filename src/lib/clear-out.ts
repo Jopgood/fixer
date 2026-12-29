@@ -2,7 +2,9 @@ import type { Asset } from "@/lib/api/assets";
 
 const DAY_MS = 86_400_000;
 
-/** The photos in Recently Deleted that clearing out after `days` would take now. */
+/** What clearing out after `days` would take from Recently Deleted now. It never takes linked photos. */
 export function dueForClearing(deleted: Asset[], days: number, now = Date.now()): Asset[] {
-  return deleted.filter(({ deletedAt }) => deletedAt && Date.parse(deletedAt) < now - days * DAY_MS);
+  return deleted.filter(
+    ({ deletedAt, link }) => !link && deletedAt && Date.parse(deletedAt) < now - days * DAY_MS,
+  );
 }

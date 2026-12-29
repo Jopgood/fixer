@@ -94,9 +94,9 @@ export function leaveOut(leftOut: LeftOut[], photos: FolderPhoto[], chosen: bool
 export const fileName = (path: string) => path.slice(path.lastIndexOf("/") + 1);
 
 /** A whole disk, such as a camera's card, or a folder on one. */
-export const isCard = (path: string) => /^\/Volumes\/[^/]+\/?$/.test(path);
+export const isDisk = (path: string) => /^\/Volumes\/[^/]+\/?$/.test(path);
 
-export const placeNoun = (path: string) => (isCard(path) ? "card" : "folder");
+export const placeNoun = (path: string) => (isDisk(path) ? "disk" : "folder");
 
 /** With the home folder as `~`. */
 export const homePath = (path: string) => path.replace(/^\/Users\/[^/]+/, "~");

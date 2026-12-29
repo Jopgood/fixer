@@ -45,6 +45,7 @@ pub struct FolderScan {
     pub last_import: Option<String>,
     /// It was linked before, and linking it again brings back its tags and ratings.
     pub was_linked: bool,
+    pub memory_card: bool,
 }
 
 #[derive(Serialize)]
@@ -101,7 +102,8 @@ impl Library {
         let last_import = imports.into_iter().filter(|i| i.source == folder).filter_map(|i| i.latest).max();
         let name = folder.file_name().unwrap_or_default().to_string_lossy().into_owned();
         let was_linked = source::was_linked(&self.vault.path, &folder)?;
-        Ok(FolderScan { path: folder, name, photos, videos, last_import, was_linked })
+        let memory_card = linked::is_on_memory_card(&folder);
+        Ok(FolderScan { path: folder, name, photos, videos, last_import, was_linked, memory_card })
     }
 
     /// The first `count` photos a sync could bring in, looking at the newest files first and no
@@ -224,6 +226,9 @@ impl Library {
         // One that isn't connected keeps the path it was saved with.
         if source.path.is_dir() {
             source.path = self.outside_vault(&source.path)?;
+        }
+        if source.linked && source.id.is_empty() && linked::is_on_memory_card(&source.path) {
+            return Err(Error::invalid("Photos on memory cards are always copied."));
         }
         let source = {
             let _editing = self.lock_edits();

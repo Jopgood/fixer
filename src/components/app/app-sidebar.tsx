@@ -137,7 +137,7 @@ export function AppSidebar() {
               {sources.map((source) => (
                 <SidebarNavItem key={source.id} menu={<SourceMenu source={source} />}>
                   <Link to="/sources/$sourceId" params={{ sourceId: source.id }}>
-                    <SourceIcon path={source.path} />
+                    <SourceIcon path={source.path} linked={source.linked} />
                     <span className={cn("flex-1 truncate", !source.connected && "text-muted-foreground")}>
                       {source.name}
                     </span>

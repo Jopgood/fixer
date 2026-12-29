@@ -92,6 +92,7 @@ fn handler<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + Sync
         commands::sources::preview_source,
         commands::sources::stop_scan,
         commands::sources::folder_thumb,
+        commands::sources::is_on_memory_card,
         commands::sources::list_sources,
         commands::sources::save_source,
         commands::sources::remove_source,
