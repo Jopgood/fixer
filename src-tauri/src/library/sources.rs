@@ -295,14 +295,16 @@ mod tests {
     }
 
     #[test]
-    fn a_source_says_whether_its_photos_wait_for_review() {
+    fn a_source_says_whether_a_sync_opens_a_review() {
         for review in [true, false] {
             let (_tmp, library, card) = new_card();
             let id = keep(&library, Source { name: "Card".into(), path: card, review, ..Default::default() });
             let options = ImportOptions { review: !review, ..Default::default() };
             library.sync_source(&id, options, |_, _| {}).unwrap();
             let assets = library.assets().unwrap();
-            assert!(assets.iter().all(|a| (a.review.as_deref() == Some("waiting")) == review));
+            let reviews: Vec<_> =
+                library.open_reviews().unwrap().into_iter().map(|r| (r.name, r.ids.len())).collect();
+            assert_eq!(reviews, if review { vec![("Card".into(), assets.len())] } else { vec![] });
         }
     }
 

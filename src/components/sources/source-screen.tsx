@@ -61,7 +61,13 @@ export function SourceScreen({ source }: { source: SourceState }) {
             )}
             {size &&
               byImport.map(([at, brought]) => (
-                <AddedPhotos key={at} at={at} assets={brought} columns={thumbColumns(size.width)} />
+                <AddedPhotos
+                  key={at}
+                  sourceName={source.name}
+                  at={at}
+                  assets={brought}
+                  columns={thumbColumns(size.width)}
+                />
               ))}
           </div>
         </div>

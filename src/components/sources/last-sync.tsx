@@ -6,13 +6,13 @@ import { useReview } from "@/hooks/use-review";
 import type { SourceState, SourceSync } from "@/lib/api/sources";
 import { pluralize } from "@/lib/format";
 import { added } from "@/lib/import-report";
-import { undecidedIn } from "@/lib/review";
+import { isFromImport, undecidedIn } from "@/lib/review";
 
 /** What the latest sync did, and what it skipped because it was deleted before. */
 export function LastSync({ sync, source }: { sync: SourceSync; source: SourceState }) {
-  const { batches } = useReview();
-  const batch = batches.find(({ importedAt }) => importedAt === sync.importedAt);
-  const toReview = batch ? undecidedIn(batch) : 0;
+  const { reviews, countsOf } = useReview();
+  const review = reviews.find((open) => isFromImport(open) && open.startedAt === sync.importedAt);
+  const toReview = review ? undecidedIn(countsOf(review)) : 0;
 
   return (
     <section aria-label="Last sync" className="flex flex-col gap-3 rounded-lg border bg-card p-4">
@@ -35,10 +35,10 @@ export function LastSync({ sync, source }: { sync: SourceSync; source: SourceSta
             </p>
           )}
         </div>
-        {toReview > 0 && (
+        {review && toReview > 0 && (
           <Button size="sm" asChild>
-            <Link to="/review/$importedAt" params={{ importedAt: sync.importedAt }}>
-              Review the {toReview === batch?.photos.length ? "new" : "remaining"} {toReview.toLocaleString()}
+            <Link to="/review/$reviewId" params={{ reviewId: review.id }}>
+              Review the {toReview === review.photos.length ? "new" : "remaining"} {toReview.toLocaleString()}
             </Link>
           </Button>
         )}

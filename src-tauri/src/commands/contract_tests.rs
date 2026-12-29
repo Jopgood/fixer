@@ -92,7 +92,8 @@ fn every_command_answers_the_page() {
             "videos",
             "other",
             "failed",
-            "stopped"
+            "stopped",
+            "review"
         ])
     );
     assert_eq!(report["imported"], 3);
@@ -110,6 +111,7 @@ fn every_command_answers_the_page() {
             "importedAt",
             "deletedAt",
             "review",
+            "reviewedAt",
             "capturedAt",
             "camera",
             "lens",
@@ -184,6 +186,14 @@ fn every_command_answers_the_page() {
     assert_eq!(keys(&saved), set(&["id", "name", "kind", "from", "to"]));
     assert_eq!(saved["name"], "Press");
     assert_eq!(page.ok("list_collections", json!({})), json!([saved]));
+
+    let new = json!({ "name": "Press", "startedFrom": "Collections", "backTo": "/photos", "ids": ids });
+    let review = page.ok("start_review", json!({ "review": new }));
+    assert_eq!(keys(&review), set(&["id", "name", "startedAt", "startedFrom", "backTo", "ids"]));
+    assert_eq!(review["ids"].as_array().unwrap().len(), ids.len());
+    assert_eq!(page.ok("list_reviews", json!({})), json!([review]));
+    page.ok("set_review_finished", json!({ "id": review["id"], "finished": true }));
+    assert_eq!(page.ok("list_reviews", json!({})), json!([]));
 
     let kit = page.ok("get_kit", json!({}));
     assert_eq!(keys(&kit), set(&["stocks", "cameras", "lenses"]));
@@ -296,6 +306,8 @@ fn every_command_answers_the_page() {
     assert_eq!(report, json!({ "deleted": 0, "failed": [] }));
     let edit = json!({ "kind": "review", "value": "skipped" });
     assert_eq!(page.ok("edit_assets", json!({ "ids": [id], "edit": edit }))[0]["review"], "skipped");
+    let before = json!([{ "id": id, "review": null, "reviewedAt": null }]);
+    assert_eq!(page.ok("undecide_photos", json!({ "photos": before }))[0]["review"], Value::Null);
     let edit = json!({ "kind": "deleted", "value": true });
     let removed = &page.ok("edit_assets", json!({ "ids": [id], "edit": edit }))[0];
     assert!(removed["deletedAt"].is_string());

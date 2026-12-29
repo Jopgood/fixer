@@ -16,11 +16,11 @@ struct Record {
     id: String,
 }
 
-/// Settle conflict copies of roll, collection and source records: the one changed last becomes
-/// `<id>.json`. Returns how many were settled.
+/// Settle conflict copies of roll, collection, source and review records: the one changed last
+/// becomes `<id>.json`. Returns how many were settled.
 pub fn settle_records(vault: &Path) -> Result<usize> {
     let mut settled = 0;
-    for kind in ["rolls", "collections", "sources"] {
+    for kind in ["rolls", "collections", "sources", "reviews"] {
         let dir = vault.join(FIXER_DIR).join(kind);
         let Ok(entries) = fs::read_dir(&dir) else { continue };
         for entry in entries {
@@ -88,13 +88,13 @@ pub fn keep_version(vault: &Path, file: &Path, version: &Path, changed: SystemTi
     files::write_atomic(&dest, &bytes)
 }
 
-/// A file in `.fixer/` that people's edits change: a roll, a collection, a source, the kit
-/// lists, the sidebar order or when Recently Deleted clears.
+/// A file in `.fixer/` that people's edits change: a roll, a collection, a source, a
+/// review, the kit lists, the sidebar order or when Recently Deleted clears.
 pub fn is_editable_record(vault: &Path, path: &Path) -> bool {
     let Ok(relative) = path.strip_prefix(vault.join(FIXER_DIR)) else { return false };
     match relative.parent().and_then(Path::to_str) {
         Some("") => matches!(relative.to_str(), Some("kit.json" | "sidebar.json" | "recently-deleted.json")),
-        Some("rolls" | "collections" | "sources") => files::is_record(path),
+        Some("rolls" | "collections" | "sources" | "reviews") => files::is_record(path),
         _ => false,
     }
 }

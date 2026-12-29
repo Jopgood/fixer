@@ -9,6 +9,7 @@ pub mod history;
 pub mod kit;
 pub mod recently_deleted;
 pub mod review;
+pub mod review_record;
 pub mod roll;
 pub mod sidebar;
 pub mod sidecar;

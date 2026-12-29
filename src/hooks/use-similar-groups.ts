@@ -5,6 +5,7 @@ import type { Asset } from "@/lib/api/assets";
 import { similarPhotosQueryOptions } from "@/lib/api/similar";
 import { firstWaiting } from "@/lib/review";
 import { ALIKE_LEVELS, sharpestOf, similarGroups, type SimilarGroup } from "@/lib/similar";
+import { useSelection } from "@/stores/selection-store";
 
 import { useReview } from "@/hooks/use-review";
 import { useReviewPhotos } from "@/hooks/use-review-photos";
@@ -14,17 +15,18 @@ const NONE: SimilarGroup[] = [];
 
 /** The open review's photos still to decide, with those that look alike together, and the group it's at. */
 export function useSimilarGroups() {
-  const { batch, current } = useReview();
+  const { review, current } = useReview();
   const { photos, ticked, latestDecision } = useReviewPhotos();
   const { view, alike } = useReviewSearch();
+  const focusedId = useSelection((s) => s.focusedId);
   const ids = useMemo(() => photos.map((photo) => photo.id), [photos]);
-  const open = batch !== null && view === "similar";
+  const open = review !== null && view === "similar";
   const { data: similar, isError, refetch } = useQuery({ ...similarPhotosQueryOptions(ids), enabled: open });
 
   /** Skipped photos only once they're all that's left, and the person has gone back to them. */
   const deciding = firstWaiting(photos, latestDecision)
     ? "waiting"
-    : current && latestDecision(current) === "skipped"
+    : current && current.id === focusedId && latestDecision(current) === "skipped"
       ? "skipped"
       : null;
 

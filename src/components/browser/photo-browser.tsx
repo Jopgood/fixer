@@ -8,14 +8,17 @@ import { Loupe } from "@/components/browser/loupe";
 import { PhotoGrid } from "@/components/browser/photo-grid";
 import { SmartSearchBanner } from "@/components/browser/smart-search-banner";
 import { SuggestBanner } from "@/components/browser/suggest-banner";
+import { StartReviewButton } from "@/components/review/start-review-button";
 import { CommandContextMenu } from "@/components/menu/command-context-menu";
 import { PhotoMenu } from "@/components/menu/photo-menu";
 import { DetailPanel } from "@/components/detail/detail-panel";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { useBrowseSearch } from "@/hooks/use-browse-search";
 import { useBrowserHotkeys } from "@/hooks/use-browser-hotkeys";
+import { useCurrentView } from "@/hooks/use-current-view";
 import { useDetailPanel } from "@/hooks/use-detail-panel";
 import { useEditTargets } from "@/hooks/use-edit-targets";
+import { useStartReviewCommands } from "@/hooks/use-start-review-commands";
 import { useViewAssets } from "@/hooks/use-view-assets";
 import { photoMenuTarget } from "@/lib/context-menu";
 import type { QuickFilterId } from "@/lib/quick-filters";
@@ -57,6 +60,8 @@ export function PhotoBrowser({
   const { visible } = useViewAssets();
   const { focused } = useEditTargets();
   const { quick } = useBrowseSearch();
+  const startReview = useStartReviewCommands();
+  const view = useCurrentView();
   const loupe = useUi((s) => s.loupe);
   const { open: detailOpen, setOpen: setDetailOpen } = useDetailPanel();
   const pathname = useLocation({ select: (location) => location.pathname });
@@ -79,7 +84,9 @@ export function PhotoBrowser({
       className="min-h-0 min-w-0 flex-1 flex-col [&_[data-slot=sidebar-gap]]:transition-none"
       style={{ "--sidebar-width": "308px" } as React.CSSProperties}
     >
-      <BrowserTopbar crumbs={crumbs} />
+      <BrowserTopbar crumbs={crumbs}>
+        {view?.kind !== "deleted" && <StartReviewButton command={startReview.inView} />}
+      </BrowserTopbar>
       <FilterBar quickFilters={quickFilters} />
       {/* Clip rather than hide: focusing a field while the panel slides in would scroll a hidden overflow. */}
       <div className="relative flex min-h-0 flex-1 overflow-clip">

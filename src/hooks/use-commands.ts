@@ -3,7 +3,6 @@ import { useNavigate, useParams } from "@tanstack/react-router";
 import { useCollections } from "@/lib/api/collections";
 import { useSources } from "@/lib/api/sources";
 import type { Command, CommandGroup } from "@/lib/commands";
-import { batchLabel, undecidedIn } from "@/lib/review";
 import { SHORTCUTS } from "@/lib/shortcuts";
 
 import { useFilters } from "@/hooks/use-filters";
@@ -17,11 +16,13 @@ import { useCheckForUpdates } from "@/hooks/use-check-for-updates";
 import { useCheckVault } from "@/hooks/use-check-vault";
 import { useRebuild } from "@/hooks/use-rebuild";
 import { useRestart } from "@/hooks/use-restart";
+import { useFinishReview } from "@/hooks/use-finish-review";
 import { useReview } from "@/hooks/use-review";
 import { useReviewCommands } from "@/hooks/use-review-commands";
 import { useSimilarCommands } from "@/hooks/use-similar-commands";
 import { useSelectionCommands } from "@/hooks/use-selection-commands";
 import { useSourceCommands } from "@/hooks/use-source-commands";
+import { useStartReviewCommands } from "@/hooks/use-start-review-commands";
 import { useViewAssets } from "@/hooks/use-view-assets";
 
 /**
@@ -42,7 +43,9 @@ export function useCommands(): CommandGroup[] {
   const keyed = useKeyCommands();
   const deleted = useDeletedCommands();
   const filters = useFilters();
-  const { batches } = useReview();
+  const { reviews: open, review: openReview } = useReview();
+  const { done } = useFinishReview();
+  const startReview = useStartReviewCommands();
   const { zoom: reviewZoom, views: reviewViews, ...review } = useReviewCommands();
   const similar = useSimilarCommands();
   const { importFolder, addSource, stopImport, newCollection } = useLibraryCommands();
@@ -51,6 +54,22 @@ export function useCommands(): CommandGroup[] {
   const closeVault = useCloseVault();
   const checkForUpdates = useCheckForUpdates();
   const { canRestart, restart } = useRestart();
+
+  const reviews: Command[] = [
+    {
+      label: "Finish this review",
+      run: () => openReview && done(openReview),
+      enabled: openReview !== null,
+    },
+    startReview.selection,
+    startReview.inViewNamed,
+    ...open
+      .filter((other) => other !== openReview)
+      .map(({ id, name }) => ({
+        label: `Continue review: ${name}`,
+        run: () => void navigate({ to: "/review/$reviewId", params: { reviewId: id } }),
+      })),
+  ];
 
   const selection: Command[] = focused
     ? [
@@ -103,12 +122,7 @@ export function useCommands(): CommandGroup[] {
   const goTo: Command[] = [
     { label: "Go to All photos", run: () => void navigate({ to: "/photos" }) },
     { label: "Go to Favourites", run: () => void navigate({ to: "/favourites" }) },
-    ...batches
-      .filter((batch) => undecidedIn(batch) > 0)
-      .map((batch) => ({
-        label: `Review ${batchLabel(batch)}`,
-        run: () => void navigate({ to: "/review/$importedAt", params: { importedAt: batch.importedAt } }),
-      })),
+    { label: "Go to To review", run: () => void navigate({ to: "/review" }) },
     { label: "Open Suggestions", run: () => void navigate({ to: "/suggestions" }) },
     ...sources.map((source) => sourceCommands(source).goTo),
     ...collections.map(goToCollection),
@@ -120,7 +134,13 @@ export function useCommands(): CommandGroup[] {
   return [
     {
       heading: "Review",
-      commands: [...Object.values(similar), ...Object.values(review), ...reviewViews, ...reviewZoom],
+      commands: [
+        ...Object.values(similar),
+        ...Object.values(review),
+        ...reviewViews,
+        ...reviewZoom,
+        ...reviews,
+      ],
     },
     { heading: "Selection", commands: selection },
     { heading: "View", commands: [...keyed.viewing, clearFilters] },

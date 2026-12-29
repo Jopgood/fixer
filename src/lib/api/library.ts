@@ -9,6 +9,7 @@ import {
 } from "@tanstack/react-query";
 
 import { assetsQueryOptions } from "@/lib/api/assets";
+import { reviewsQueryOptions } from "@/lib/api/reviews";
 import { FOLDER_SCAN, SYNCS, sourcesQueryOptions, useSourcesSaved } from "@/lib/api/sources";
 import { reloadVault } from "@/lib/api/vault";
 import { withEvents } from "@/lib/tauri";
@@ -79,6 +80,8 @@ export type ImportReport = {
   failed: string[];
   /** Someone stopped it before the end. What it had copied stays. */
   stopped: boolean;
+  /** The id of the review opened for what it copied. */
+  review: string | null;
 };
 
 const STOPPED_EARLY: ImportReport = {
@@ -91,6 +94,7 @@ const STOPPED_EARLY: ImportReport = {
   other: 0,
   failed: [],
   stopped: true,
+  review: null,
 };
 
 /** What to bring in from a folder (mirrors `ImportOptions` in Rust). Paths are relative to it. */
@@ -107,7 +111,7 @@ export type ImportOptions = {
 /** Reload what an import changes. */
 export function reloadImported(queryClient: QueryClient) {
   return Promise.all(
-    [assetsQueryOptions.queryKey, SYNCS, FOLDER_SCAN].map((queryKey) =>
+    [assetsQueryOptions.queryKey, reviewsQueryOptions.queryKey, SYNCS, FOLDER_SCAN].map((queryKey) =>
       queryClient.invalidateQueries({ queryKey }),
     ),
   );

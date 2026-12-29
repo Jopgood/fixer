@@ -8,6 +8,7 @@ pub mod deleted;
 pub mod edits;
 pub mod kit;
 pub mod library;
+pub mod reviews;
 pub mod search;
 pub mod sidebar;
 pub mod similar;

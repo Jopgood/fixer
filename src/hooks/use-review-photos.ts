@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 
-import type { Asset, ReviewDecision } from "@/lib/api/assets";
+import type { Asset } from "@/lib/api/assets";
+import { countDecisions } from "@/lib/review";
 import { useSelection } from "@/stores/selection-store";
 
 import { useReview } from "@/hooks/use-review";
@@ -10,17 +11,13 @@ const NO_PHOTOS: Asset[] = [];
 
 /** The open review's photos: how many were decided which way, those its grid shows and those ticked or ringed. */
 export function useReviewPhotos() {
-  const { batch, latestDecision } = useReview();
+  const { review, latestDecision } = useReview();
   const { view, decision } = useReviewSearch();
   const pickedIds = useSelection((s) => s.pickedIds);
   const ringedId = useSelection((s) => s.ringedId);
-  const photos = batch?.photos ?? NO_PHOTOS;
+  const photos = review?.photos ?? NO_PHOTOS;
 
-  const counts = useMemo(() => {
-    const counts: Record<ReviewDecision, number> = { kept: 0, removed: 0, skipped: 0, waiting: 0 };
-    for (const photo of photos) counts[latestDecision(photo)] += 1;
-    return counts;
-  }, [photos, latestDecision]);
+  const counts = useMemo(() => countDecisions(photos, latestDecision), [photos, latestDecision]);
 
   const shown = useMemo(
     () =>

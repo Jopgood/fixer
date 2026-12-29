@@ -1,18 +1,21 @@
 import { useQueryClient } from "@tanstack/react-query";
 
-import { assetsQueryOptions, useDecidePhotos, type Asset, type ReviewDecision } from "@/lib/api/assets";
-import { decisionOf, stepFor } from "@/lib/review";
+import { assetsQueryOptions, useDecidePhotos, type Asset, type Decide } from "@/lib/api/assets";
+import { stepBack, stepFor } from "@/lib/review";
 import { reviewStore, type ReviewStep } from "@/stores/review-store";
 import { selectionStore } from "@/stores/selection-store";
 
 import { useReview } from "@/hooks/use-review";
+
+export type Decision = Exclude<Decide["decision"], "waiting">;
+export type Decided = { photos: Asset[]; decision: Decision };
 
 const idsOf = (photos: Asset[]) => photos.map((photo) => photo.id);
 
 /** Saves what was decided about some photos as one step to undo. */
 export function useSaveDecisions() {
   const queryClient = useQueryClient();
-  const { latestDecision } = useReview();
+  const { latestDecision, savedDecision, unsaved } = useReview();
   const { mutateAsync: decide } = useDecidePhotos();
 
   /** These photos as last saved, for once a save has ended. */
@@ -23,13 +26,10 @@ export function useSaveDecisions() {
     return photos.map((photo) => saved.get(photo.id) ?? photo);
   };
 
-  const save = async (...decided: { photos: Asset[]; decision: ReviewDecision }[]) => {
+  const save = async (...decided: Decided[]) => {
     const changes = decided.filter(({ photos }) => photos.length > 0);
     const chosen = changes.flatMap(({ photos }) => photos);
-    const step: ReviewStep = [...new Set(chosen.map(latestDecision))].map((before) => ({
-      ids: idsOf(chosen.filter((photo) => latestDecision(photo) === before)),
-      decision: before,
-    }));
+    const step: ReviewStep = stepBack(chosen, latestDecision, unsaved);
     reviewStore.actions.add(step);
     selectionStore.actions.tick(idsOf(chosen), false);
 
@@ -39,7 +39,7 @@ export function useSaveDecisions() {
     const failed = results.find((result) => result.status === "rejected");
     if (!failed) return;
     const saved = changes.flatMap(({ photos, decision }) =>
-      asSaved(photos).filter((photo) => decisionOf(photo) === decision),
+      asSaved(photos).filter((photo) => savedDecision(photo) === decision),
     );
     reviewStore.actions.trim(step, stepFor(step, new Set(idsOf(saved))));
     throw failed.reason;

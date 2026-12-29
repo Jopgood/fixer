@@ -4,6 +4,7 @@ use super::Library;
 use crate::error::Result;
 use crate::index::Asset;
 use crate::vault::edit::Edit;
+use crate::vault::review::Before;
 use crate::vault::suggestion::Pick;
 
 impl Library {
@@ -14,6 +15,15 @@ impl Library {
             self.update_sidecar(&self.photo(id)?, |sidecar| sidecar.apply(edit))?;
         }
         self.index.get(ids, &self.cache)
+    }
+
+    /// Take back what a review decided, leaving each photo as it was before.
+    pub fn undecide_photos(&self, photos: &[Before]) -> Result<Vec<Asset>> {
+        for before in photos {
+            self.update_sidecar(&self.photo(before.id)?, |sidecar| sidecar.undecide(before))?;
+        }
+        let ids: Vec<i64> = photos.iter().map(|before| before.id).collect();
+        self.index.get(&ids, &self.cache)
     }
 
     /// Accept or reject the waiting suggestions `pick` matches on every photo in `ids`.

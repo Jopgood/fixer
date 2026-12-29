@@ -40,6 +40,7 @@ import { useLibraryCommands } from "@/hooks/use-library-commands";
 import { useLibraryCounts } from "@/hooks/use-library-counts";
 import { useSidebarSections } from "@/hooks/use-sidebar-sections";
 import { useSyncingSourceId } from "@/lib/api/library";
+import { useOpenReviews } from "@/lib/api/reviews";
 import { useSources } from "@/lib/api/sources";
 import type { Command } from "@/lib/commands";
 import { SHORTCUTS } from "@/lib/shortcuts";
@@ -69,11 +70,12 @@ export function AppSidebar() {
   const vault = useSelector(vaultStore, (s) => s.vault);
   const { views, collections } = useSidebarSections();
   const counts = useLibraryCounts();
+  const openReviews = useOpenReviews();
   const sources = useSources();
   const syncingId = useSyncingSourceId();
   const { newCollection, addSource } = useLibraryCommands();
   const formatForDisplay = useFormatForDisplay();
-  const viewCounts = { ...counts, review: counts.toReview, suggestions: counts.waiting };
+  const viewCounts = { ...counts, review: openReviews.length, suggestions: counts.waiting };
 
   return (
     <Sidebar collapsible="none" className="bg-transparent pr-3">

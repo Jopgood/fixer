@@ -20,7 +20,7 @@ import { Route as VaultBrowseFavouritesRouteImport } from './routes/_vault/_brow
 import { Route as VaultBrowsePhotosRouteImport } from './routes/_vault/_browse/photos'
 import { Route as VaultBrowseSuggestionsRouteImport } from './routes/_vault/_browse/suggestions'
 import { Route as VaultReviewIndexRouteImport } from './routes/_vault/review.index'
-import { Route as VaultReviewImportedAtRouteImport } from './routes/_vault/review.$importedAt'
+import { Route as VaultReviewReviewIdRouteImport } from './routes/_vault/review.$reviewId'
 import { Route as VaultBrowseCollectionsCollectionIdRouteImport } from './routes/_vault/_browse/collections.$collectionId'
 import { Route as VaultSourcesSourceIdIndexRouteImport } from './routes/_vault/sources.$sourceId.index'
 import { Route as VaultSourcesSourceIdDeletedRouteImport } from './routes/_vault/sources.$sourceId.deleted'
@@ -78,9 +78,9 @@ const VaultReviewIndexRoute = VaultReviewIndexRouteImport.update({
   path: '/review/',
   getParentRoute: () => VaultRoute,
 } as any)
-const VaultReviewImportedAtRoute = VaultReviewImportedAtRouteImport.update({
-  id: '/review/$importedAt',
-  path: '/review/$importedAt',
+const VaultReviewReviewIdRoute = VaultReviewReviewIdRouteImport.update({
+  id: '/review/$reviewId',
+  path: '/review/$reviewId',
   getParentRoute: () => VaultRoute,
 } as any)
 const VaultBrowseCollectionsCollectionIdRoute =
@@ -111,7 +111,7 @@ export interface FileRoutesByFullPath {
   '/favourites': typeof VaultBrowseFavouritesRoute
   '/photos': typeof VaultBrowsePhotosRoute
   '/suggestions': typeof VaultBrowseSuggestionsRoute
-  '/review/$importedAt': typeof VaultReviewImportedAtRoute
+  '/review/$reviewId': typeof VaultReviewReviewIdRoute
   '/review/': typeof VaultReviewIndexRoute
   '/collections/$collectionId': typeof VaultBrowseCollectionsCollectionIdRoute
   '/sources/$sourceId/deleted': typeof VaultSourcesSourceIdDeletedRoute
@@ -126,7 +126,7 @@ export interface FileRoutesByTo {
   '/favourites': typeof VaultBrowseFavouritesRoute
   '/photos': typeof VaultBrowsePhotosRoute
   '/suggestions': typeof VaultBrowseSuggestionsRoute
-  '/review/$importedAt': typeof VaultReviewImportedAtRoute
+  '/review/$reviewId': typeof VaultReviewReviewIdRoute
   '/review': typeof VaultReviewIndexRoute
   '/collections/$collectionId': typeof VaultBrowseCollectionsCollectionIdRoute
   '/sources/$sourceId/deleted': typeof VaultSourcesSourceIdDeletedRoute
@@ -144,7 +144,7 @@ export interface FileRoutesById {
   '/_vault/_browse/favourites': typeof VaultBrowseFavouritesRoute
   '/_vault/_browse/photos': typeof VaultBrowsePhotosRoute
   '/_vault/_browse/suggestions': typeof VaultBrowseSuggestionsRoute
-  '/_vault/review/$importedAt': typeof VaultReviewImportedAtRoute
+  '/_vault/review/$reviewId': typeof VaultReviewReviewIdRoute
   '/_vault/review/': typeof VaultReviewIndexRoute
   '/_vault/_browse/collections/$collectionId': typeof VaultBrowseCollectionsCollectionIdRoute
   '/_vault/sources/$sourceId/deleted': typeof VaultSourcesSourceIdDeletedRoute
@@ -161,7 +161,7 @@ export interface FileRouteTypes {
     | '/favourites'
     | '/photos'
     | '/suggestions'
-    | '/review/$importedAt'
+    | '/review/$reviewId'
     | '/review/'
     | '/collections/$collectionId'
     | '/sources/$sourceId/deleted'
@@ -176,7 +176,7 @@ export interface FileRouteTypes {
     | '/favourites'
     | '/photos'
     | '/suggestions'
-    | '/review/$importedAt'
+    | '/review/$reviewId'
     | '/review'
     | '/collections/$collectionId'
     | '/sources/$sourceId/deleted'
@@ -193,7 +193,7 @@ export interface FileRouteTypes {
     | '/_vault/_browse/favourites'
     | '/_vault/_browse/photos'
     | '/_vault/_browse/suggestions'
-    | '/_vault/review/$importedAt'
+    | '/_vault/review/$reviewId'
     | '/_vault/review/'
     | '/_vault/_browse/collections/$collectionId'
     | '/_vault/sources/$sourceId/deleted'
@@ -284,11 +284,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VaultReviewIndexRouteImport
       parentRoute: typeof VaultRoute
     }
-    '/_vault/review/$importedAt': {
-      id: '/_vault/review/$importedAt'
-      path: '/review/$importedAt'
-      fullPath: '/review/$importedAt'
-      preLoaderRoute: typeof VaultReviewImportedAtRouteImport
+    '/_vault/review/$reviewId': {
+      id: '/_vault/review/$reviewId'
+      path: '/review/$reviewId'
+      fullPath: '/review/$reviewId'
+      preLoaderRoute: typeof VaultReviewReviewIdRouteImport
       parentRoute: typeof VaultRoute
     }
     '/_vault/_browse/collections/$collectionId': {
@@ -340,7 +340,7 @@ interface VaultRouteChildren {
   VaultImportRoute: typeof VaultImportRoute
   VaultKitRoute: typeof VaultKitRoute
   VaultSettingsRoute: typeof VaultSettingsRoute
-  VaultReviewImportedAtRoute: typeof VaultReviewImportedAtRoute
+  VaultReviewReviewIdRoute: typeof VaultReviewReviewIdRoute
   VaultReviewIndexRoute: typeof VaultReviewIndexRoute
   VaultSourcesSourceIdDeletedRoute: typeof VaultSourcesSourceIdDeletedRoute
   VaultSourcesSourceIdIndexRoute: typeof VaultSourcesSourceIdIndexRoute
@@ -352,7 +352,7 @@ const VaultRouteChildren: VaultRouteChildren = {
   VaultImportRoute: VaultImportRoute,
   VaultKitRoute: VaultKitRoute,
   VaultSettingsRoute: VaultSettingsRoute,
-  VaultReviewImportedAtRoute: VaultReviewImportedAtRoute,
+  VaultReviewReviewIdRoute: VaultReviewReviewIdRoute,
   VaultReviewIndexRoute: VaultReviewIndexRoute,
   VaultSourcesSourceIdDeletedRoute: VaultSourcesSourceIdDeletedRoute,
   VaultSourcesSourceIdIndexRoute: VaultSourcesSourceIdIndexRoute,

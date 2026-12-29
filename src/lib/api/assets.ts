@@ -53,8 +53,9 @@ export type Asset = {
   importedAt: string;
   /** When it went to Recently Deleted; null for a photo in the library. */
   deletedAt: string | null;
-  /** Null for a photo that was never put up for review. */
+  /** What a review last decided; null before any has. */
   review: string | null;
+  reviewedAt: string | null;
 };
 
 /** A change to one or more photos' sidecars (mirrors `Edit` in Rust). */
@@ -63,7 +64,7 @@ export type AssetEdit =
   | { kind: "favorite"; value: boolean }
   /** Into Recently Deleted, or back out of it. */
   | { kind: "deleted"; value: boolean }
-  | { kind: "review"; value: ReviewDecision }
+  | { kind: "review"; value: Exclude<ReviewDecision, "waiting"> }
   | { kind: "title"; value: string }
   | { kind: "caption"; value: string }
   | { kind: "place"; value: string }
@@ -142,7 +143,14 @@ export function useEditAssets() {
 
 const DECISIONS = [...PHOTO_EDITS, "review"];
 
-export type Decide = { ids: number[]; decision: ReviewDecision };
+/** What a photo's sidecar said before a decision (mirrors `Before` in Rust). */
+export type Before = Pick<Asset, "id" | "review" | "reviewedAt">;
+
+export type Decide = { ids: number[] } & (
+  | { decision: Exclude<ReviewDecision, "waiting"> }
+  /** Takes a decision back. */
+  | { decision: "waiting"; before: Before[] }
+);
 
 /** One at a time, so an undo can't overtake the decision it undoes. */
 export function useDecidePhotos() {
@@ -151,11 +159,13 @@ export function useDecidePhotos() {
   return useMutation({
     mutationKey: DECISIONS,
     scope: { id: "photo-review" },
-    mutationFn: ({ ids, decision }: Decide) =>
-      invoke<Asset[]>("edit_assets", {
-        ids,
-        edit: { kind: "review", value: decision } satisfies AssetEdit,
-      }),
+    mutationFn: (decide: Decide) =>
+      decide.decision === "waiting"
+        ? invoke<Asset[]>("undecide_photos", { photos: decide.before })
+        : invoke<Asset[]>("edit_assets", {
+            ids: decide.ids,
+            edit: { kind: "review", value: decide.decision } satisfies AssetEdit,
+          }),
     onSuccess: (updated) => replaceCachedAssets(queryClient, updated),
     // It stops at the first photo that fails, with the ones before it saved.
     onError: () => queryClient.invalidateQueries({ queryKey: assetsQueryOptions.queryKey }),
@@ -163,13 +173,13 @@ export function useDecidePhotos() {
 }
 
 /** The latest decision still being saved for each photo; the cached photo doesn't have it yet. */
-export function useUnsavedDecisions(): Map<number, ReviewDecision> {
+export function useUnsavedDecisions(): Map<number, Decide> {
   const saving = useMutationState({
     filters: { mutationKey: DECISIONS, status: "pending" },
     select: ({ state }) => state.variables as Decide,
   });
   return useMemo(
-    () => new Map(saving.flatMap(({ ids, decision }) => ids.map((id) => [id, decision] as const))),
+    () => new Map(saving.flatMap((decide) => decide.ids.map((id) => [id, decide] as const))),
     [saving],
   );
 }

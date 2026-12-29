@@ -1,4 +1,5 @@
 import { Loupe } from "@/components/browser/loupe";
+import { AllDecided } from "@/components/review/all-decided";
 import { Filmstrip } from "@/components/review/filmstrip";
 import { ReviewControls } from "@/components/review/review-controls";
 import { ReviewFootnote } from "@/components/review/review-footnote";
@@ -10,7 +11,7 @@ import { useReviewPhotos } from "@/hooks/use-review-photos";
 import type { Asset } from "@/lib/api/assets";
 import { nextUndecided } from "@/lib/review";
 
-/** One photo large, with the rest of the import in a strip below. */
+/** One photo large, with the rest of the review in a strip below. */
 export function ReviewOneByOne({ current }: { current: Asset }) {
   const { photos, latestDecision } = useReviewPhotos();
   const { keepRest } = useReviewCommands();
@@ -24,6 +25,7 @@ export function ReviewOneByOne({ current }: { current: Asset }) {
         </span>
         <span className="mr-auto truncate font-mono text-[11px]">{current.originalFilename}</span>
         <ReviewTally />
+        <AllDecided />
       </div>
       <Loupe key={current.id} asset={current} />
       <ReviewControls favourite={current.favorite} />

@@ -1,7 +1,9 @@
 import { DetailHeading } from "@/components/detail/detail-heading";
 import { PhotoFacts } from "@/components/detail/photo-facts";
 import { PhotoFields } from "@/components/detail/photo-fields";
+import { StartReviewButton } from "@/components/review/start-review-button";
 import { Separator } from "@/components/ui/separator";
+import { useStartReviewCommands } from "@/hooks/use-start-review-commands";
 import type { Asset } from "@/lib/api/assets";
 import { pluralize } from "@/lib/format";
 
@@ -14,11 +16,13 @@ function shared(assets: Asset[], values: (asset: Asset) => string[]) {
 /** Several photos picked together: shows what they share; edits apply to all. */
 export function ManyDetail({ assets }: { assets: Asset[] }) {
   const [first] = assets;
+  const { selection } = useStartReviewCommands();
   if (!first) return null;
 
   return (
     <>
       <DetailHeading>{pluralize(assets.length, "photo")}</DetailHeading>
+      <StartReviewButton command={selection} className="self-start" />
       <PhotoFields
         rating={assets.every((asset) => asset.rating === first.rating) ? first.rating : 0}
         tags={shared(assets, (asset) => asset.tags)}

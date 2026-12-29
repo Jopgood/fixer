@@ -34,6 +34,12 @@ export function formatDay(iso: string, now = new Date()): string {
   const daysAgo = Math.round((midnight(now) - midnight(date)) / 86_400_000);
   if (daysAgo === 0) return "Today";
   if (daysAgo === 1) return "Yesterday";
+  return formatDayOfYear(iso, now);
+}
+
+/** Like `formatDay`, for text that's still read tomorrow: `24 December`. */
+export function formatDayOfYear(iso: string, now = new Date()): string {
+  const date = new Date(iso);
   return date.toLocaleDateString("en-GB", {
     day: "numeric",
     month: "long",

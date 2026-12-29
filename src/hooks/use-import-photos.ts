@@ -23,8 +23,7 @@ async function withProgress(
   stop: () => Promise<void>,
   title: string,
   nothingNew: string,
-  /** Opens the review, if the new photos wait for one. */
-  review: (() => void) | null,
+  openReview: (id: string) => void,
 ) {
   let latest: Progress | null = null;
   let stopping = false;
@@ -59,7 +58,7 @@ async function withProgress(
       showResult(worthSaying ? reportTitle(report) : nothingNew, {
         description: reportDetail(report),
         closeButton: true,
-        action: review && report.imported > 0 && { label: "Review", onClick: review },
+        action: report.review && { label: "Review", onClick: () => openReview(report.review!) },
       }),
     );
   } catch {
@@ -76,7 +75,8 @@ export function useImportPhotos() {
   const syncSource = useSyncSource();
   const { mutateAsync: stop } = useStopImport();
   const navigate = useNavigate();
-  const openReview = () => void navigate({ to: "/review" });
+
+  const openReview = (reviewId: string) => void navigate({ to: "/review/$reviewId", params: { reviewId } });
 
   return {
     importPhotos: (source: string, options: ImportOptions) =>
@@ -85,15 +85,15 @@ export function useImportPhotos() {
         stop,
         "Importing photos",
         "Nothing new to import",
-        options.review ? openReview : null,
+        openReview,
       ),
-    syncSource: ({ id, name, review }: Source, bringBack = false) =>
+    syncSource: ({ id, name }: Source, bringBack = false) =>
       withProgress(
         (onProgress) => syncSource.mutateAsync({ id, bringBack, onProgress }),
         stop,
         `Syncing ${name}`,
         `Nothing new in ${name}`,
-        review ? openReview : null,
+        openReview,
       ),
   };
 }

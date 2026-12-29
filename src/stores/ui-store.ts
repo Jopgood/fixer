@@ -20,6 +20,8 @@ type UiState = {
   suggestRequest: { ids: number[]; again: boolean; estimate: SuggestEstimate } | null;
   /** Photos waiting for the person to confirm that they go to the Mac's Trash. */
   deleteForGoodRequest: number[] | null;
+  /** The review waiting for the person to confirm finishing it with photos undecided. */
+  finishReviewRequest: string | null;
   /**
    * A field to focus as soon as it is on screen. A request rather than a
    * call, because the field may not exist yet (a new collection's name).
@@ -46,6 +48,7 @@ const initialUi: UiState = {
   presenting: null,
   suggestRequest: null,
   deleteForGoodRequest: null,
+  finishReviewRequest: null,
   focusRequest: null,
   photoMenuRequest: null,
   searchOpen: false,
@@ -76,6 +79,8 @@ export const uiStore = createStore(initialUi, ({ setState }) => ({
   dismissSuggestRequest: () => setState((s) => ({ ...s, suggestRequest: null })),
   askToDeleteForGood: (ids: number[]) => setState((s) => ({ ...s, deleteForGoodRequest: ids })),
   dismissDeleteForGood: () => setState((s) => ({ ...s, deleteForGoodRequest: null })),
+  askToFinishReview: (id: string) => setState((s) => ({ ...s, finishReviewRequest: id })),
+  dismissFinishReview: () => setState((s) => ({ ...s, finishReviewRequest: null })),
   /** For the detail panel's fields, so it opens the panel. */
   requestFocus: (target: Exclude<FocusTarget, "search" | "source-name">) =>
     setState((s) => ({ ...s, focusRequest: target, detailOpen: true })),

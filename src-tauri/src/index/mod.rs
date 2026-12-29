@@ -18,7 +18,7 @@ use std::path::Path;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 /// Bump when the assets table changes: an older one is dropped and rebuilt from the vault.
-const SCHEMA_VERSION: i32 = 12;
+const SCHEMA_VERSION: i32 = 13;
 
 const SCHEMA: &str = "
     DROP TABLE IF EXISTS assets;
@@ -31,8 +31,8 @@ const SCHEMA: &str = "
       favorite INTEGER NOT NULL DEFAULT 0,
       -- set while the photo is in Recently Deleted
       deleted_at TEXT,
-      -- unset for a photo that was never up for review
-      review TEXT,
+      -- unset for a photo nobody has decided about in a review
+      review TEXT, reviewed_at TEXT,
       width INTEGER, height INTEGER,
       captured_at TEXT, camera TEXT, lens TEXT,
       stock TEXT,
@@ -64,18 +64,18 @@ const SCHEMA: &str = "
       captured_at TEXT);";
 
 const UPSERT: &str = "
-    INSERT INTO assets (path, hash, original_filename, imported_at, favorite, deleted_at, review, width, height,
-                        captured_at, camera, lens, stock, on_film, roll_id, shot_date, date_source,
+    INSERT INTO assets (path, hash, original_filename, imported_at, favorite, deleted_at, review, reviewed_at,
+                        width, height, captured_at, camera, lens, stock, on_film, roll_id, shot_date, date_source,
                         set_shot_date, set_camera, set_lens, rating, title, tags, collections,
                         caption, suggestions, stamp)
-    VALUES (:path, :hash, :original_filename, :imported_at, :favorite, :deleted_at, :review, :width, :height,
-            :captured_at, :camera, :lens, :stock, :on_film, :roll_id, :shot_date, :date_source,
+    VALUES (:path, :hash, :original_filename, :imported_at, :favorite, :deleted_at, :review, :reviewed_at,
+            :width, :height, :captured_at, :camera, :lens, :stock, :on_film, :roll_id, :shot_date, :date_source,
             :set_shot_date, :set_camera, :set_lens, :rating, :title, :tags, :collections,
             :caption, :suggestions, :stamp)
     ON CONFLICT(path) DO UPDATE SET
       hash = excluded.hash, original_filename = excluded.original_filename,
       imported_at = excluded.imported_at, favorite = excluded.favorite,
-      deleted_at = excluded.deleted_at, review = excluded.review,
+      deleted_at = excluded.deleted_at, review = excluded.review, reviewed_at = excluded.reviewed_at,
       width = excluded.width, height = excluded.height, captured_at = excluded.captured_at,
       camera = excluded.camera, lens = excluded.lens, stock = excluded.stock,
       on_film = excluded.on_film, roll_id = excluded.roll_id, shot_date = excluded.shot_date,
@@ -83,6 +83,14 @@ const UPSERT: &str = "
       set_camera = excluded.set_camera, set_lens = excluded.set_lens, rating = excluded.rating,
       title = excluded.title, tags = excluded.tags, collections = excluded.collections,
       caption = excluded.caption, suggestions = excluded.suggestions, stamp = excluded.stamp";
+
+/// Which photo a row is of, however often the index is rebuilt.
+pub struct Content {
+    pub id: i64,
+    pub hash: String,
+    pub imported_at: String,
+    pub deleted_at: Option<String>,
+}
 
 pub struct Index {
     conn: Mutex<Connection>,
@@ -194,6 +202,23 @@ impl Index {
             rolls.entry(roll).or_default().push(path);
         }
         Ok(rolls)
+    }
+
+    /// Every photo, with any in Recently Deleted last.
+    pub fn contents(&self) -> Result<Vec<Content>> {
+        let conn = self.conn();
+        let mut stmt = conn.prepare("SELECT id, hash, imported_at, deleted_at FROM assets ORDER BY id")?;
+        let read = |r: &Row| {
+            Ok(Content { id: r.get(0)?, hash: r.get(1)?, imported_at: r.get(2)?, deleted_at: r.get(3)? })
+        };
+        let contents = stmt.query_map([], read)?.collect::<rusqlite::Result<_>>()?;
+        Ok(contents)
+    }
+
+    /// Whether any photo was imported at this time.
+    pub fn has_import(&self, imported_at: &str) -> Result<bool> {
+        let query = "SELECT EXISTS (SELECT 1 FROM assets WHERE imported_at = ?1)";
+        Ok(self.conn().query_row(query, [imported_at], |r| r.get(0))?)
     }
 
     /// Every photo, oldest shot first, then in path order.
@@ -309,6 +334,7 @@ fn upsert(conn: &Connection, row: &IndexRow) -> Result<()> {
             ":favorite": sidecar.favorite,
             ":deleted_at": non_empty(&sidecar.deleted_at),
             ":review": sidecar.review.as_ref().map(Review::as_str),
+            ":reviewed_at": non_empty(&sidecar.reviewed_at),
             ":width": info.width,
             ":height": info.height,
             ":captured_at": info.captured_at,
@@ -348,6 +374,7 @@ fn asset(row: &Row, cache: &Cache) -> rusqlite::Result<Asset> {
         imported_at: row.get("imported_at")?,
         deleted_at: row.get("deleted_at")?,
         review: row.get("review")?,
+        reviewed_at: row.get("reviewed_at")?,
         captured_at: from_file("captured_at")?,
         camera: from_file("camera")?,
         lens: from_file("lens")?,
