@@ -47,7 +47,7 @@ export function SourcePanel({
         <h2 className="font-semibold">{source.linked ? "Left where they are" : "Copied into your vault"}</h2>
         <p className="text-muted-foreground">
           {source.linked
-            ? `${formatSize(linkedSize)} in this folder. Tags and ratings are saved in your vault. These photos are not backed up by Fixer.`
+            ? `${linkedSize > 0 ? `${formatSize(linkedSize)} in this folder. ` : ""}Tags and ratings are saved in your vault. These photos are not backed up by Fixer.`
             : `Deleting files from this ${placeNoun(source.path)} does not affect your vault.`}
         </p>
       </div>

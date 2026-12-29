@@ -1,7 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 
 import { useSaveNewSource } from "@/hooks/use-save-new-source";
-import { isOnMemoryCard, useSources } from "@/lib/api/sources";
+import { checkNewFolder, useSources } from "@/lib/api/sources";
 import { reported } from "@/lib/query-client";
 import { pickFolder } from "@/lib/tauri";
 import { uiStore } from "@/stores/ui-store";
@@ -18,8 +18,9 @@ export function useAddSource() {
     const known = sources.find((source) => source.path === path);
     if (known) return navigate({ to: "/sources/$sourceId", params: { sourceId: known.id } });
     try {
-      if (await isOnMemoryCard(path)) await saveNewSource(path, false);
-      else uiStore.actions.askToAddSource(path);
+      const { memoryCard, wasLinked } = await checkNewFolder(path);
+      if (memoryCard) await saveNewSource(path, false);
+      else uiStore.actions.askToAddSource({ path, wasLinked });
     } catch {
       reported();
     }

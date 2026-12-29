@@ -241,8 +241,8 @@ fn missing(file: &Path) -> Error {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::library::ImportOptions;
     use crate::library::test_support::*;
+    use crate::library::{ImportOptions, NewReview};
     use crate::vault::recently_deleted::RecentlyDeleted;
 
     struct Drive {
@@ -443,7 +443,12 @@ mod tests {
     fn disconnecting_hides_photos_and_linking_again_brings_them_back() {
         let drive = Drive::new();
         drive.edit("01.jpg", Edit::Rating(4));
+        let ids = vec![drive.photo("01.jpg").id];
+        drive.library.start_review(NewReview { ids, ..Default::default() }).unwrap();
+        assert!(!drive.library.new_folder(&drive.path).unwrap().was_linked);
         drive.library.remove_source(&drive.id, false).unwrap();
+        assert!(drive.library.open_reviews().unwrap().is_empty());
+        assert!(drive.library.new_folder(&drive.path).unwrap().was_linked);
         assert!(drive.library.assets().unwrap().is_empty());
         assert!(drive.library.sources().unwrap().is_empty());
         drive.library.sync(|_, _| {}).unwrap();
@@ -451,6 +456,7 @@ mod tests {
 
         assert_eq!(link(&drive.library, &drive.path), drive.id);
         assert_eq!(drive.photo("01.jpg").rating, 4);
+        assert_eq!(drive.library.open_reviews().unwrap().len(), 1);
         assert_eq!(drive.sync().imported, 0);
     }
 

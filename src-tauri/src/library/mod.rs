@@ -19,7 +19,7 @@ pub use deleted::DeleteReport;
 pub use import::{ImportOptions, ImportReport, SETTLES_IN};
 pub use reviews::{NewReview, OpenReview};
 pub use similar::Similar;
-pub use sources::{FolderScan, SourcePreview, SourceState, Sync};
+pub use sources::{FolderScan, NewFolder, SourcePreview, SourceState, Sync};
 pub use suggest::{SuggestEstimate, SuggestReport, suggest};
 pub use sync::SyncReport;
 

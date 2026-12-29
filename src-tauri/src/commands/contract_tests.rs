@@ -216,7 +216,10 @@ fn every_command_answers_the_page() {
     page.ok("stop_scan", json!({}));
     page.ok("stop_import", json!({}));
     let scan = page.ok("scan_folder", json!({ "path": card }));
-    assert_eq!(page.ok("is_on_memory_card", json!({ "path": card })), json!(false));
+    assert_eq!(
+        page.ok("new_folder", json!({ "path": card })),
+        json!({ "wasLinked": false, "memoryCard": false })
+    );
     assert_eq!(
         keys(&scan),
         set(&["path", "name", "photos", "videos", "lastImport", "wasLinked", "memoryCard"])

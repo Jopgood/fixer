@@ -12,6 +12,7 @@ import { useState } from "react";
 
 import { assetsQueryOptions } from "@/lib/api/assets";
 import type { ImportReport, Progress } from "@/lib/api/library";
+import { reviewsQueryOptions } from "@/lib/api/reviews";
 import { withEvents } from "@/lib/tauri";
 
 export type LeftOut = { path: string; takenAt: string | null };
@@ -108,9 +109,9 @@ function readFolder<T>(
   });
 }
 
-/** Photos on a camera's card are always copied, never linked. */
-export function isOnMemoryCard(path: string) {
-  return invoke<boolean>("is_on_memory_card", { path });
+/** What decides how a folder can be added. Photos on a camera's card are always copied. */
+export function checkNewFolder(path: string) {
+  return invoke<Pick<FolderScan, "wasLinked" | "memoryCard">>("new_folder", { path });
 }
 
 /** What's in a folder now: read again each time a screen opens on it, until it's left. */
@@ -175,6 +176,7 @@ function reloadSources(queryClient: QueryClient, photos: boolean) {
   return Promise.all([
     queryClient.invalidateQueries(sourcesQueryOptions),
     photos && queryClient.invalidateQueries({ queryKey: assetsQueryOptions.queryKey }),
+    photos && queryClient.invalidateQueries({ queryKey: reviewsQueryOptions.queryKey }),
   ]);
 }
 

@@ -31,6 +31,8 @@ pub struct NewReview {
 }
 
 impl Library {
+    /// Every review with a photo in the library. One whose photos were all taken out with
+    /// their source stays unfinished, and is back once they are.
     pub fn open_reviews(&self) -> Result<Vec<OpenReview>> {
         let reviews = review_record::load_open(&self.vault.path)?;
         if reviews.is_empty() {
@@ -69,6 +71,7 @@ impl Library {
                     ids,
                 }
             })
+            .filter(|review| !review.ids.is_empty())
             .collect())
     }
 

@@ -1,10 +1,11 @@
 import { useNavigate } from "@tanstack/react-router";
-import { CloudIcon, LinkIcon } from "lucide-react";
+import { CloudIcon } from "lucide-react";
 import { useCallback, useMemo, useRef, useState } from "react";
 
 import { DateRangeFields, type DateRange } from "@/components/sources/date-range-fields";
 import { KeepAsSource, type Keeping } from "@/components/sources/keep-as-source";
 import { PhotoDay } from "@/components/sources/photo-day";
+import { PreviouslyLinked } from "@/components/sources/previously-linked";
 import { StorageChoice } from "@/components/sources/storage-choice";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -169,13 +170,7 @@ export function ImportPicker({ scan }: { scan: FolderScan }) {
             linkNote={`Uses about ${formatSize(chosen.length * PREVIEW_BYTES)} for previews. Originals are not backed up by Fixer.`}
           />
         )}
-        {linked && wasLinked && (
-          <Alert>
-            <LinkIcon />
-            <AlertTitle>Previously linked folder</AlertTitle>
-            <AlertDescription>Saved tags and ratings will be restored.</AlertDescription>
-          </Alert>
-        )}
+        {linked && wasLinked && <PreviouslyLinked />}
         {onlineOnly > 0 && (
           <Alert>
             <CloudIcon />

@@ -23,7 +23,7 @@ type UiState = {
   /** The review waiting for the person to confirm finishing it with photos undecided. */
   finishReviewRequest: string | null;
   /** The folder waiting for the person to say whether its photos are copied or linked. */
-  addSourceRequest: string | null;
+  addSourceRequest: { path: string; wasLinked: boolean } | null;
   /** The linked source waiting for the person to confirm disconnecting it. */
   disconnectRequest: string | null;
   /** The linked photo waiting for the person to confirm deleting its original. */
@@ -90,7 +90,8 @@ export const uiStore = createStore(initialUi, ({ setState }) => ({
   dismissDeleteForGood: () => setState((s) => ({ ...s, deleteForGoodRequest: null })),
   askToFinishReview: (id: string) => setState((s) => ({ ...s, finishReviewRequest: id })),
   dismissFinishReview: () => setState((s) => ({ ...s, finishReviewRequest: null })),
-  askToAddSource: (path: string) => setState((s) => ({ ...s, addSourceRequest: path })),
+  askToAddSource: (addSourceRequest: { path: string; wasLinked: boolean }) =>
+    setState((s) => ({ ...s, addSourceRequest })),
   dismissAddSource: () => setState((s) => ({ ...s, addSourceRequest: null })),
   askToDisconnect: (sourceId: string) => setState((s) => ({ ...s, disconnectRequest: sourceId })),
   dismissDisconnect: () => setState((s) => ({ ...s, disconnectRequest: null })),

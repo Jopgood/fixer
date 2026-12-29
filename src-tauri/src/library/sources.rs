@@ -48,6 +48,14 @@ pub struct FolderScan {
     pub memory_card: bool,
 }
 
+/// What decides how a folder can be added as a source.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NewFolder {
+    pub was_linked: bool,
+    pub memory_card: bool,
+}
+
 #[derive(Serialize)]
 pub struct SourcePreview {
     pub photos: Vec<FolderPhoto>,
@@ -104,6 +112,15 @@ impl Library {
         let was_linked = source::was_linked(&self.vault.path, &folder)?;
         let memory_card = linked::is_on_memory_card(&folder);
         Ok(FolderScan { path: folder, name, photos, videos, last_import, was_linked, memory_card })
+    }
+
+    /// The parts of `scan_folder` known without looking at the photos.
+    pub fn new_folder(&self, folder: &Path) -> Result<NewFolder> {
+        let folder = self.outside_vault(folder)?;
+        Ok(NewFolder {
+            was_linked: source::was_linked(&self.vault.path, &folder)?,
+            memory_card: linked::is_on_memory_card(&folder),
+        })
     }
 
     /// The first `count` photos a sync could bring in, looking at the newest files first and no

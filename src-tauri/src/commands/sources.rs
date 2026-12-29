@@ -2,9 +2,8 @@ use super::library::{IMPORT_PROGRESS, emit_progress};
 use super::on_library;
 use crate::error::Result;
 use crate::index::Asset;
-use crate::library::{FolderScan, ImportOptions, ImportReport, SourcePreview, SourceState, Sync};
+use crate::library::{FolderScan, ImportOptions, ImportReport, NewFolder, SourcePreview, SourceState, Sync};
 use crate::state::AppState;
-use crate::vault::linked;
 use crate::vault::source::Source;
 use std::path::Path;
 use tauri::{AppHandle, Runtime, State};
@@ -50,8 +49,8 @@ pub async fn folder_thumb(state: State<'_, AppState>, path: String) -> Result<St
 }
 
 #[tauri::command]
-pub async fn is_on_memory_card(state: State<'_, AppState>, path: String) -> Result<bool> {
-    on_library(&state, move |_| Ok(linked::is_on_memory_card(Path::new(&path)))).await
+pub async fn new_folder(state: State<'_, AppState>, path: String) -> Result<NewFolder> {
+    on_library(&state, move |library| library.new_folder(Path::new(&path))).await
 }
 
 #[tauri::command]

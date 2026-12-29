@@ -1,6 +1,7 @@
 import { HotkeysProvider } from "@tanstack/react-hotkeys";
 import { useState } from "react";
 
+import { PreviouslyLinked } from "@/components/sources/previously-linked";
 import { StorageChoice } from "@/components/sources/storage-choice";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,36 +19,38 @@ import { uiStore, useUi } from "@/stores/ui-store";
 
 /** Asked when adding a folder that could be copied or linked: it can't be changed afterwards. */
 export function AddSourceDialog() {
-  const path = useUi((s) => s.addSourceRequest);
-  const shown = useLastValue(path) ?? "";
+  const request = useUi((s) => s.addSourceRequest);
+  const { path, wasLinked } = useLastValue(request) ?? { path: "", wasLinked: false };
   const { saveNewSource, saving } = useSaveNewSource();
-  const [linked, setLinked] = useState(false);
+  const [choice, setChoice] = useState<boolean | null>(null);
+  const linked = choice ?? wasLinked;
 
   const close = () => {
     uiStore.actions.dismissAddSource();
-    setLinked(false);
+    setChoice(null);
   };
 
   const add = async () => {
-    if (path && (await saveNewSource(path, linked))) close();
+    if (request && (await saveNewSource(path, linked))) close();
   };
 
   return (
-    <Dialog open={path !== null} onOpenChange={(open) => !open && close()}>
+    <Dialog open={request !== null} onOpenChange={(open) => !open && close()}>
       <DialogContent className="sm:max-w-sm">
         <HotkeysProvider scope="add-source" exclusive>
           <DialogHeader>
-            <DialogTitle>Add {fileName(shown)}</DialogTitle>
+            <DialogTitle>Add {fileName(path)}</DialogTitle>
             <DialogDescription className="font-mono text-[11px] wrap-anywhere">
-              {homePath(shown)}
+              {homePath(path)}
             </DialogDescription>
           </DialogHeader>
           <StorageChoice
             linked={linked}
-            onChange={setLinked}
+            onChange={setChoice}
             copyNote="Each sync copies new photos into the vault."
             linkNote="Only previews, tags and ratings are saved. Originals are not backed up by Fixer."
           />
+          {linked && wasLinked && <PreviouslyLinked />}
           <DialogFooter>
             <Button variant="outline" onClick={close}>
               Cancel
