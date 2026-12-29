@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { selectionStore } from "@/stores/selection-store";
+import { rangeTo, selectionStore } from "@/stores/selection-store";
 
 const { actions } = selectionStore;
 const picked = () => [...selectionStore.state.pickedIds];
@@ -71,16 +71,25 @@ describe("selectionStore", () => {
     expect(picked()).toEqual([13]);
   });
 
-  it("⇧-click on a tick box adds the range to what's ticked", () => {
-    actions.tick([10], true);
-    actions.tick([14], true);
-    actions.tickTo(12, order);
-    expect(picked().sort()).toEqual([10, 12, 13, 14]);
+  it("looking at one photo leaves the ticks", () => {
+    actions.tick([12, 13], true);
+    actions.lookAt(10);
+    expect(selectionStore.state).toMatchObject({ focusedId: 10, anchorId: 13 });
+    expect(picked()).toEqual([12, 13]);
   });
 
-  it("⇧-click with the last one ticked out of sight ticks just that one", () => {
+  it("a range starts from the last one ticked, unless it's out of sight", () => {
+    actions.tick([10, 12], true);
+    expect(rangeTo(14, selectionStore.state.anchorId, order)).toEqual([12, 13, 14]);
+    expect(rangeTo(14, selectionStore.state.anchorId, [13, 14])).toEqual([14]);
+  });
+
+  it("no range starts from a tick that's gone", () => {
     actions.tick([10], true);
-    actions.tickTo(12, [11, 12]);
-    expect(picked()).toEqual([10, 12]);
+    actions.untickAll();
+    expect(rangeTo(14, selectionStore.state.anchorId, order)).toEqual([14]);
+    actions.tick([10], true);
+    actions.tick([10], false);
+    expect(rangeTo(14, selectionStore.state.anchorId, order)).toEqual([14]);
   });
 });

@@ -8,14 +8,13 @@ import { ReviewTile } from "@/components/review/review-tile";
 import { Empty, EmptyDescription } from "@/components/ui/empty";
 import { useGridLayout } from "@/hooks/use-grid-layout";
 import { useReviewCommands } from "@/hooks/use-review-commands";
+import { useReviewGridAnchor } from "@/hooks/use-review-grid-anchor";
 import { useReviewPhotos } from "@/hooks/use-review-photos";
 import { useReviewSearch, useUpdateReviewSearch } from "@/hooks/use-review-search";
 import { useTauriEvent } from "@/hooks/use-tauri-event";
 import { useTileFocus } from "@/hooks/use-tile-focus";
-import { reviewRows, tickedTogether } from "@/lib/review";
-import { selectionStore } from "@/stores/selection-store";
-
-const DAY_HEIGHT = 44;
+import { reviewRows, rowSize, rowsHeight, tickedInRange, tickedTogether } from "@/lib/review";
+import { rangeTo, selectionStore } from "@/stores/selection-store";
 
 /** The whole import by day, to keep, remove or skip many photos at once. */
 export function ReviewGrid() {
@@ -31,11 +30,11 @@ export function ReviewGrid() {
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scrollRef.current,
-    estimateSize: (index) => (rows[index]?.kind === "day" ? DAY_HEIGHT : rowHeight),
+    estimateSize: (index) => (rows[index] ? rowSize(rows[index], rowHeight) : rowHeight),
     getItemKey: useCallback((index: number) => rows[index]?.key ?? index, [rows]),
     overscan: 4,
   });
-  useLayoutEffect(() => virtualizer.measure(), [virtualizer, rowHeight]);
+  useReviewGridAnchor(virtualizer, rows, { columns, rowHeight });
 
   const placedFor = useRef<typeof decision | null>(null);
   useLayoutEffect(() => {
@@ -59,18 +58,21 @@ export function ReviewGrid() {
 
   const tick = useCallback(
     (id: number, ticked: boolean, event: MouseEvent) => {
-      if (event.shiftKey)
-        selectionStore.actions.tickTo(
-          id,
-          shown.map((photo) => photo.id),
-        );
-      else selectionStore.actions.tick([id], ticked);
+      const { tick } = selectionStore.actions;
+      if (!event.shiftKey) return tick([id], ticked);
+      const order = shown.map((photo) => photo.id);
+      const range = new Set(rangeTo(id, selectionStore.state.anchorId, order));
+      const inRange = tickedInRange(
+        shown.filter((photo) => range.has(photo.id)),
+        latestDecision,
+      );
+      tick([...inRange.map((photo) => photo.id), id], true);
     },
-    [shown],
+    [shown, latestDecision],
   );
   const open = useCallback(
     (id: number) => {
-      selectionStore.actions.focus(id);
+      selectionStore.actions.lookAt(id);
       void updateSearch({ view: "one" });
     },
     [updateSearch],
@@ -92,7 +94,7 @@ export function ReviewGrid() {
             </EmptyDescription>
           </Empty>
         ) : (
-          <div className="relative flex-none" style={{ height: virtualizer.getTotalSize() }}>
+          <div className="relative flex-none" style={{ height: rowsHeight(rows, rowHeight) }}>
             {virtualizer.getVirtualItems().map(({ key, index, start, size }) => {
               const row = rows[index];
               if (!row) return null;

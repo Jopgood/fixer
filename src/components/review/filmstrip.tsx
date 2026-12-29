@@ -1,9 +1,10 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useEffect, useRef } from "react";
 
+import { useReview } from "@/hooks/use-review";
 import type { Asset } from "@/lib/api/assets";
 import { displayName } from "@/lib/format";
-import { DECISION_LABELS, decisionOf } from "@/lib/review";
+import { DECISION_LABELS } from "@/lib/review";
 import { fileSrc } from "@/lib/tauri";
 import { cn } from "@/lib/utils";
 import { selectionStore } from "@/stores/selection-store";
@@ -12,6 +13,7 @@ const FRAME_WIDTH = 92;
 
 /** The whole import in a row, with what was decided under each photo. */
 export function Filmstrip({ photos, currentId }: { photos: Asset[]; currentId: number }) {
+  const { latestDecision } = useReview();
   const scrollRef = useRef<HTMLDivElement>(null);
   const virtualizer = useVirtualizer({
     horizontal: true,
@@ -34,7 +36,7 @@ export function Filmstrip({ photos, currentId }: { photos: Asset[]; currentId: n
         {virtualizer.getVirtualItems().map(({ index, start }) => {
           const photo = photos[index];
           if (!photo) return null;
-          const decision = decisionOf(photo);
+          const decision = latestDecision(photo);
           const current = photo.id === currentId;
           return (
             <button
@@ -42,7 +44,7 @@ export function Filmstrip({ photos, currentId }: { photos: Asset[]; currentId: n
               type="button"
               aria-current={current || undefined}
               aria-label={[displayName(photo), DECISION_LABELS[decision]].filter(Boolean).join(", ")}
-              onClick={() => selectionStore.actions.focus(photo.id)}
+              onClick={() => selectionStore.actions.lookAt(photo.id)}
               className="group absolute top-1 left-0 flex flex-col items-center gap-1.5 outline-none"
               style={{ width: FRAME_WIDTH, transform: `translateX(${start}px)` }}
             >

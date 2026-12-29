@@ -11,6 +11,11 @@ const initial: { steps: ReviewStep[] } = { steps: [] };
 export const reviewStore = createStore(initial, ({ setState }) => ({
   clear: () => setState(() => initial),
   add: (step: ReviewStep) => setState(({ steps }) => ({ steps: [...steps, step] })),
+  /** For one that failed partway: `saved` is the part there is to undo. */
+  trim: (step: ReviewStep, saved: ReviewStep) =>
+    setState(({ steps }) => ({
+      steps: steps.flatMap((other) => (other !== step ? [other] : saved.length > 0 ? [saved] : [])),
+    })),
   drop: (step: ReviewStep) => setState(({ steps }) => ({ steps: steps.filter((other) => other !== step) })),
 }));
 

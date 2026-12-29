@@ -59,7 +59,7 @@ export function ReviewScreen({ batch }: { batch: ReviewBatch }) {
       {view === "grid" ? (
         <ReviewGrid key={batch.importedAt} />
       ) : current ? (
-        <ReviewOneByOne batch={batch} current={current} />
+        <ReviewOneByOne current={current} />
       ) : (
         <ReviewFinished batch={batch} />
       )}

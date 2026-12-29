@@ -1,7 +1,6 @@
-import { useCallback, useMemo } from "react";
+import { useMemo } from "react";
 
-import { useUnsavedDecisions, type Asset, type ReviewDecision } from "@/lib/api/assets";
-import { decisionOf } from "@/lib/review";
+import type { Asset, ReviewDecision } from "@/lib/api/assets";
 import { useSelection } from "@/stores/selection-store";
 
 import { useReview } from "@/hooks/use-review";
@@ -9,15 +8,12 @@ import { useReviewSearch } from "@/hooks/use-review-search";
 
 const NO_PHOTOS: Asset[] = [];
 
-/** The open review's photos, with decisions counted before they're saved: many at once take a while. */
+/** The open review's photos: how many were decided which way, those on show and those ticked. */
 export function useReviewPhotos() {
-  const { batch } = useReview();
+  const { batch, latestDecision } = useReview();
   const { decision } = useReviewSearch();
-  const unsaved = useUnsavedDecisions();
   const pickedIds = useSelection((s) => s.pickedIds);
   const photos = batch?.photos ?? NO_PHOTOS;
-
-  const latestDecision = useCallback((photo: Asset) => unsaved.get(photo.id) ?? decisionOf(photo), [unsaved]);
 
   const counts = useMemo(() => {
     const counts: Record<ReviewDecision, number> = { kept: 0, removed: 0, skipped: 0, waiting: 0 };

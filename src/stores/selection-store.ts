@@ -14,7 +14,11 @@ const NONE: ReadonlySet<number> = new Set();
 const initialSelection: SelectionState = { focusedId: null, pickedIds: NONE, anchorId: null };
 
 /** Everything from the anchor to `id`, whichever comes first; just `id` without an anchor in the list. */
-function rangeTo(id: number, anchorId: number | null, orderedIds: readonly number[]): readonly number[] {
+export function rangeTo(
+  id: number,
+  anchorId: number | null,
+  orderedIds: readonly number[],
+): readonly number[] {
   const from = orderedIds.indexOf(anchorId ?? id);
   const to = orderedIds.indexOf(id);
   return from < 0 ? [id] : orderedIds.slice(Math.min(from, to), Math.max(from, to) + 1);
@@ -29,6 +33,9 @@ export const selectionStore = createStore(initialSelection, ({ setState }) => ({
 
   /** A plain click or an arrow key: just this one. */
   focus: (id: number) => setState(() => ({ focusedId: id, pickedIds: NONE, anchorId: id })),
+
+  /** What a review shows large: the ticks stay for when its grid is back. */
+  lookAt: (id: number | null) => setState((state) => ({ ...state, focusedId: id })),
 
   /** A right-click: keeps the picked photos when it lands on one, so its menu acts on them all. */
   focusForMenu: (id: number) =>
@@ -65,18 +72,10 @@ export const selectionStore = createStore(initialSelection, ({ setState }) => ({
         if (ticked) pickedIds.add(id);
         else pickedIds.delete(id);
       }
-      return { ...state, pickedIds, anchorId: ids.at(-1) ?? null };
+      return { ...state, pickedIds, anchorId: ticked ? (ids.at(-1) ?? null) : null };
     }),
 
-  /** ⇧-click on a tick box: ticks everything between the anchor and this one as well. */
-  tickTo: (id: number, orderedIds: readonly number[]) =>
-    setState((state) => ({
-      ...state,
-      pickedIds: new Set([...state.pickedIds, ...rangeTo(id, state.anchorId, orderedIds)]),
-      anchorId: id,
-    })),
-
-  untickAll: () => setState((state) => ({ ...state, pickedIds: NONE })),
+  untickAll: () => setState((state) => ({ ...state, pickedIds: NONE, anchorId: null })),
 
   /** ⌘A: every photo in view. */
   selectAll: (orderedIds: readonly number[]) =>

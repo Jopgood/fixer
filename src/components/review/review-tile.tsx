@@ -29,7 +29,11 @@ export const ReviewTile = memo(function ReviewTile({ photo, decision, onTick, on
         aria-checked={ticked}
         aria-label={[displayName(photo), label].filter(Boolean).join(", ")}
         data-tile
-        onClick={(event) => onTick(photo.id, !ticked, event)}
+        onClick={(event) => {
+          // WebKit leaves a clicked button unfocused, and the arrow keys carry on from the focus.
+          event.currentTarget.focus();
+          onTick(photo.id, !ticked, event);
+        }}
         className="group/tick block w-full text-left outline-none"
       >
         <span

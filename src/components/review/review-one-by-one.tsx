@@ -5,19 +5,15 @@ import { ReviewFootnote } from "@/components/review/review-footnote";
 import { Button } from "@/components/ui/button";
 import { usePrepareNextPreview } from "@/hooks/use-prepare-next-preview";
 import { useReviewCommands } from "@/hooks/use-review-commands";
+import { useReviewPhotos } from "@/hooks/use-review-photos";
 import type { Asset } from "@/lib/api/assets";
-import { nextUndecided, type ReviewBatch } from "@/lib/review";
+import { nextUndecided } from "@/lib/review";
 
 /** One photo large, with the rest of the import in a strip below. */
-export function ReviewOneByOne({
-  batch: { photos, counts },
-  current,
-}: {
-  batch: ReviewBatch;
-  current: Asset;
-}) {
+export function ReviewOneByOne({ current }: { current: Asset }) {
+  const { photos, counts, latestDecision } = useReviewPhotos();
   const { keepRest } = useReviewCommands();
-  usePrepareNextPreview(nextUndecided(photos, current.id));
+  usePrepareNextPreview(nextUndecided(photos, current.id, latestDecision));
 
   return (
     <>
