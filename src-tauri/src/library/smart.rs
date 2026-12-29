@@ -10,7 +10,9 @@ impl Library {
     pub fn embed_photos(&self, clip: &Clip, progress: impl Fn(usize, usize)) -> Result<usize> {
         let todo = self.index.unembedded()?;
         for (done, (_, path, hash)) in todo.iter().enumerate() {
-            self.cache.ensure_thumb(&self.vault.path.join(path), hash);
+            if let Ok(image) = self.image(&self.vault.path.join(path), hash) {
+                self.cache.ensure_thumb(&image, hash);
+            }
             // A photo that fails is tried again on the next run; remember failures if that gets slow.
             match self.cache.thumb(hash).map(|thumb| clip.embed_image(&thumb)) {
                 Some(Ok(vector)) => self.index.set_embedding(hash, &vector)?,

@@ -5,6 +5,7 @@
 mod deleted;
 mod edits;
 mod import;
+mod linked;
 mod reviews;
 mod rolls;
 mod similar;
@@ -93,13 +94,18 @@ impl Library {
     /// A screen-sized copy of a photo for the loupe, made the first time it's asked for.
     pub fn preview(&self, id: i64) -> Result<PathBuf> {
         let photo = self.photo(id)?;
-        self.cache.preview(&photo, &sidecar::read_or_new(&photo)?.hash)
+        let hash = sidecar::read_or_new(&photo)?.hash;
+        self.cache.preview(&self.image(&photo, &hash)?, &hash)
     }
 
     /// The photo at full size as a JPEG, for zooming in; made the first time it's asked for.
     pub fn full_preview(&self, id: i64) -> Result<PathBuf> {
         let photo = self.photo(id)?;
-        self.cache.full(&photo, &sidecar::read_or_new(&photo)?.hash)
+        let hash = sidecar::read_or_new(&photo)?.hash;
+        match self.cache.find_full(&hash) {
+            Some(full) => Ok(full),
+            None => self.cache.full(&self.readable(&photo)?, &hash),
+        }
     }
 
     pub fn collections(&self) -> Result<Vec<Collection>> {
@@ -170,6 +176,13 @@ impl Library {
         let stamp = self.stamp(photo);
         let path = relative_path(&self.vault.path, photo);
         let sidecar = sidecar::read_or_new(photo)?;
+        if self.link(photo).is_some() {
+            if let Some(preview) = self.cache.find_preview(&sidecar.hash) {
+                self.cache.ensure_thumb(&preview, &sidecar.hash);
+            }
+            let info = sidecar.linked_file.clone().unwrap_or_default().info;
+            return self.index.upsert(&IndexRow::new(path, sidecar, info, stamp));
+        }
         self.cache.ensure_thumb(photo, &sidecar.hash);
         // Reading a file iCloud has offloaded downloads all of it, so an unchanged photo's
         // details come from the index.

@@ -6,11 +6,13 @@ use crate::dates;
 use crate::error::{Error, Result};
 use crate::index::{ByNameAndTime, SourceFile};
 use crate::media::{self, Kind};
+use crate::trash;
 use crate::vault::history;
 use crate::vault::source::{self, Source};
-use crate::vault::{self, relative_path, walk_while};
+use crate::vault::{self, linked, relative_path, walk_while};
 use serde::Serialize;
 use std::cmp::Reverse;
+use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{MutexGuard, PoisonError};
@@ -41,6 +43,8 @@ pub struct FolderScan {
     pub videos: usize,
     /// When the newest photo in the last import from here was taken.
     pub last_import: Option<String>,
+    /// It was linked before, and linking it again brings back its tags and ratings.
+    pub was_linked: bool,
 }
 
 #[derive(Serialize)]
@@ -57,6 +61,9 @@ pub struct FolderPhoto {
     pub path: String,
     pub taken_at: Option<String>,
     pub status: PhotoStatus,
+    /// In bytes.
+    pub size: u64,
+    pub online_only: bool,
 }
 
 #[derive(Serialize, Clone, Copy, Debug, PartialEq)]
@@ -72,7 +79,8 @@ impl Library {
     /// The photos in `folder` and which of them the vault has or had, without reading any
     /// file whole. One seen by an import before is known by its hash. Any other is taken to be
     /// in the vault when the name, time and size all match, and is new if not: importing it
-    /// still checks the hash.
+    /// still checks the hash. One that's online only isn't downloaded, so is new unless its
+    /// hash is known.
     pub fn scan_folder(&self, folder: &Path, progress: impl Fn(usize, usize)) -> Result<FolderScan> {
         let stopping = self.locks.stop_scan.requested();
         let folder = self.outside_vault(folder)?;
@@ -92,7 +100,8 @@ impl Library {
         let imports = history::imports::<serde::de::IgnoredAny>(&self.vault.path)?;
         let last_import = imports.into_iter().filter(|i| i.source == folder).filter_map(|i| i.latest).max();
         let name = folder.file_name().unwrap_or_default().to_string_lossy().into_owned();
-        Ok(FolderScan { path: folder, name, photos, videos, last_import })
+        let was_linked = source::was_linked(&self.vault.path, &folder)?;
+        Ok(FolderScan { path: folder, name, photos, videos, last_import, was_linked })
     }
 
     /// The first `count` photos a sync could bring in, looking at the newest files first and no
@@ -108,9 +117,12 @@ impl Library {
         let mut files = walk_while(&source.path, || !stopping())?;
         files.retain(|file| media::kind(file) == Kind::Photo);
         files.sort_by_cached_key(|file| Reverse(vault::modified(file)));
+        let linked: HashSet<_> = self.index.linked(id)?.into_iter().map(|row| row.path).collect();
+        let is_linked = |photo: &FolderPhoto| linked.contains(&(linked::prefix(id) + &photo.path));
         let mut photos = Vec::new();
         self.look_through(&source.path, &files, stopping, progress, |photo| {
             if photo.status == PhotoStatus::New
+                && !is_linked(&photo)
                 && dates::in_range(photo.taken_at.as_deref(), &source.from, &source.to)
             {
                 photos.push(photo);
@@ -140,7 +152,7 @@ impl Library {
                 if !go_on || stopping() {
                     break;
                 }
-                let known = self.read_source_file(file)?;
+                let known = self.read_source_file(file, false)?;
                 let status = match &known.hash {
                     Some(hash) => match self.index.find_hash(hash)? {
                         Some((_, false)) => PhotoStatus::InVault,
@@ -154,6 +166,8 @@ impl Library {
                     path: relative_path(folder, file),
                     taken_at: known.captured_at.clone(),
                     status,
+                    size: fs::metadata(file).map_or(0, |meta| meta.len()),
+                    online_only: linked::is_online_only(file),
                 });
                 read.push((file.to_string_lossy().into_owned(), known));
                 done += 1;
@@ -182,7 +196,8 @@ impl Library {
         let wanted = size(file);
         let mut status = PhotoStatus::New;
         for (path, deleted) in same.into_iter().flatten() {
-            if size(&self.vault.path.join(path)) == wanted {
+            let photo = self.original(&self.vault.path.join(path));
+            if photo.is_ok_and(|photo| size(&photo) == wanted) {
                 if !deleted {
                     return PhotoStatus::InVault;
                 }
@@ -194,6 +209,9 @@ impl Library {
 
     /// A thumbnail of a photo outside the vault.
     pub fn folder_thumb(&self, photo: &Path) -> Result<PathBuf> {
+        if linked::is_online_only(photo) {
+            return Err(Error::invalid("This photo is online only."));
+        }
         self.cache.folder_thumb(photo, &vault::stamp(photo))
     }
 
@@ -207,13 +225,38 @@ impl Library {
         if source.path.is_dir() {
             source.path = self.outside_vault(&source.path)?;
         }
-        let _editing = self.lock_edits();
-        Ok(self.source_state(source::save(&self.vault.path, source)?))
+        let source = {
+            let _editing = self.lock_edits();
+            source::save(&self.vault.path, source)?
+        };
+        if source.linked {
+            self.index_linked(&source)?;
+        }
+        Ok(self.source_state(source))
     }
 
-    pub fn remove_source(&self, id: &str) -> Result<()> {
+    /// Take a source out of Fixer. Photos it copied stay. Ones it linked go, and their
+    /// sidecars are kept for when the folder is linked again, or moved to the Mac's Trash if
+    /// `erase` is set. The folder isn't touched.
+    pub fn remove_source(&self, id: &str, erase: bool) -> Result<()> {
+        let source = source::load(&self.vault.path, id)?;
+        if !source.linked {
+            let _editing = self.lock_edits();
+            return source::remove(&self.vault.path, id);
+        }
+        let _busy = self.lock();
         let _editing = self.lock_edits();
-        source::remove(&self.vault.path, id)
+        if erase {
+            let sidecars = linked::dir(&self.vault.path, id);
+            if sidecars.exists() {
+                trash::put(&sidecars)?;
+            }
+            source::remove(&self.vault.path, id)?;
+        } else {
+            source::save(&self.vault.path, Source { disconnected: true, ..source })?;
+        }
+        let photos: Vec<_> = self.index.linked(id)?.into_iter().map(|row| row.path).collect();
+        self.index.remove(&photos)
     }
 
     pub fn sync_source(
@@ -226,10 +269,10 @@ impl Library {
         self.import(&source.path, &ImportOptions { source_id: Some(source.id), ..options }, progress)
     }
 
-    fn connected_source(&self, id: &str) -> Result<Source> {
+    pub(super) fn connected_source(&self, id: &str) -> Result<Source> {
         let source = source::load(&self.vault.path, id)?;
         if !source.path.is_dir() {
-            return Err(Error::invalid(format!("“{}” isn't connected.", source.name)));
+            return Err(Error::invalid(format!("“{}” is not connected.", source.name)));
         }
         Ok(source)
     }
@@ -345,7 +388,7 @@ mod tests {
         assert_eq!(syncs.iter().map(|sync| sync.report.imported).sum::<usize>(), 5);
         assert_eq!(syncs.len(), 2);
 
-        library.remove_source(&id).unwrap();
+        library.remove_source(&id, false).unwrap();
         assert_eq!(paths(&library), all);
     }
 
@@ -362,7 +405,8 @@ mod tests {
             left_out,
             ..Default::default()
         };
-        let undated = library.read_source_file(&card.join("undated.jpg")).unwrap().captured_at.is_none();
+        let undated =
+            library.read_source_file(&card.join("undated.jpg"), false).unwrap().captured_at.is_none();
         let id = keep(&library, source);
         let report = sync(&library, &id);
         assert_eq!((report.imported, report.undated), (1, usize::from(undated)));

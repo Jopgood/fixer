@@ -6,6 +6,7 @@
 
 use crate::content_hash;
 use crate::error::{Error, Result};
+use crate::media::Info;
 use crate::tags;
 use crate::vault::files;
 use crate::vault::review::Review;
@@ -53,6 +54,16 @@ pub struct Sidecar {
     /// `dc:description`, the caption other apps show.
     pub caption: String,
     pub suggestions: Vec<Suggestion>,
+    /// Set once a linked photo has been read, so its details are known without the original.
+    pub linked_file: Option<LinkedFile>,
+}
+
+/// What a linked photo's file was when it was last read.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct LinkedFile {
+    /// `linked::file_stamp`; a different one means read it again.
+    pub stamp: String,
+    pub info: Info,
 }
 
 /// `DSC_4812.ARW` → `DSC_4812.ARW.xmp`: the full name, so `DSC_4812.JPG` gets its own.
@@ -93,6 +104,7 @@ pub fn read_file(xmp: &Path) -> Result<Option<Sidecar>> {
         collections: meta.property_array(NS, "Collections").map(|v| v.value).collect(),
         caption: localized("description"),
         suggestions: read_suggestions(&meta),
+        linked_file: read_linked_file(&meta),
     }))
 }
 
@@ -140,6 +152,10 @@ impl Sidecar {
             }
         }
         self.favorite |= theirs.favorite;
+        if theirs.linked_file.is_some() && (theirs_newer || self.linked_file.is_none()) {
+            self.linked_file = theirs.linked_file;
+            self.hash = theirs.hash;
+        }
         if theirs_newer {
             self.deleted_at = theirs.deleted_at;
             self.review = theirs.review;
@@ -196,6 +212,11 @@ fn write_fields(meta: &mut XmpMeta, sidecar: &Sidecar) -> Result<()> {
     meta.set_property_bool(NS, "Favorite", &XmpValue::new(sidecar.favorite))?;
 
     let review = sidecar.review.clone().map(String::from).unwrap_or_default();
+    let LinkedFile { stamp, info } = sidecar.linked_file.clone().unwrap_or_default();
+    let number = |value: Option<i64>| value.map(|value| value.to_string()).unwrap_or_default();
+    let (width, height) = (number(info.width), number(info.height));
+    let [captured_at, camera, lens] =
+        [info.captured_at, info.camera, info.lens].map(Option::unwrap_or_default);
     // Optional fields are left out of the file entirely when empty.
     let optional = [
         ("DeletedAt", &sidecar.deleted_at),
@@ -206,6 +227,12 @@ fn write_fields(meta: &mut XmpMeta, sidecar: &Sidecar) -> Result<()> {
         ("ShotDate", &sidecar.shot_date),
         ("Camera", &sidecar.camera),
         ("Lens", &sidecar.lens),
+        ("FileStamp", &stamp),
+        ("FileWidth", &width),
+        ("FileHeight", &height),
+        ("FileCapturedAt", &captured_at),
+        ("FileCamera", &camera),
+        ("FileLens", &lens),
     ];
     for (name, value) in optional {
         if value.is_empty() {
@@ -233,6 +260,21 @@ fn write_fields(meta: &mut XmpMeta, sidecar: &Sidecar) -> Result<()> {
         meta.append_array_item(NS, &XmpValue::from("Collections").set_is_array(true), &id.as_str().into())?;
     }
     Ok(())
+}
+
+fn read_linked_file(meta: &XmpMeta) -> Option<LinkedFile> {
+    let text = |name| meta.property(NS, name).map(|v| v.value);
+    let number = |name| text(name)?.parse().ok();
+    Some(LinkedFile {
+        stamp: text("FileStamp")?,
+        info: Info {
+            width: number("FileWidth"),
+            height: number("FileHeight"),
+            captured_at: text("FileCapturedAt"),
+            camera: text("FileCamera"),
+            lens: text("FileLens"),
+        },
+    })
 }
 
 /// Hierarchical keywords first; then any flat `dc:subject` keyword that isn't part of one.
@@ -313,6 +355,24 @@ fn write_suggestions(meta: &mut XmpMeta, list: &[Suggestion]) -> Result<()> {
 mod tests {
     use super::*;
     use crate::vault::suggestion::{Status, SuggestionKind};
+
+    #[test]
+    fn what_a_linked_file_says_survives_a_round_trip_and_a_merge() {
+        let tmp = tempfile::tempdir().unwrap();
+        let photo = tmp.path().join("a.jpg");
+        let info = Info { width: Some(6000), camera: Some("Nikon Z6".into()), ..Default::default() };
+        let read = Sidecar {
+            hash: "blake3:aa".into(),
+            linked_file: Some(LinkedFile { stamp: "10:20".into(), info }),
+            ..Default::default()
+        };
+        write(&photo, &read).unwrap();
+        assert_eq!(super::read(&photo).unwrap().unwrap().linked_file, read.linked_file);
+
+        let mut unread = Sidecar { hash: "unread:bb".into(), ..Default::default() };
+        unread.merge(read.clone(), false);
+        assert_eq!((unread.hash, unread.linked_file), (read.hash, read.linked_file));
+    }
 
     #[test]
     fn merging_a_conflict_copy() {

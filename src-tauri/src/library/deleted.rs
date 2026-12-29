@@ -11,6 +11,7 @@ use crate::vault::recently_deleted::{self, RecentlyDeleted};
 use crate::vault::sidecar;
 use crate::vault::{relative_path, versions};
 use serde::Serialize;
+use std::path::Path;
 
 /// Photos trashed between writing records, so that quitting part-way leaves few without one.
 const RECORD_EVERY: usize = 20;
@@ -34,10 +35,19 @@ impl Library {
     }
 
     /// Move photos and their sidecars to the Mac's Trash. Only ones in Recently Deleted go:
-    /// one restored in the meantime, here or on another Mac, stays.
+    /// one restored in the meantime, here or on another Mac, stays. Linked ones stay too, since
+    /// Fixer has no copy: `delete_original` takes one at a time.
     pub fn delete_for_good(&self, ids: &[i64]) -> Result<DeleteReport> {
         let _busy = self.lock();
-        self.trash(ids)
+        let is_linked = |id: &i64| self.photo(*id).is_ok_and(|photo| self.link(&photo).is_some());
+        self.trash(&ids.iter().copied().filter(|id| !is_linked(id)).collect::<Vec<_>>())
+    }
+
+    /// Move a linked photo's original and its sidecar to the Mac's Trash, if it's in Recently
+    /// Deleted.
+    pub fn delete_original(&self, id: i64) -> Result<DeleteReport> {
+        let _busy = self.lock();
+        self.trash(&[id])
     }
 
     /// Trash what has been in Recently Deleted longer than the setting allows. `busy` is held.
@@ -46,9 +56,11 @@ impl Library {
         let Some(cutoff) = dates::days_ago(days.get()) else { return Ok(0) };
         let mut old = Vec::new();
         for photo in self.index.deleted()? {
+            let file = self.vault.path.join(&photo.path);
             // A version iCloud kept may say it was restored.
             if photo.deleted_at < cutoff
-                && versions::unresolved(&sidecar::path_for(&self.vault.path.join(&photo.path))).is_empty()
+                && self.link(&file).is_none()
+                && versions::unresolved(&sidecar::path_for(&file)).is_empty()
             {
                 old.push(photo.id);
             }
@@ -69,6 +81,16 @@ impl Library {
         Ok(report)
     }
 
+    fn trash_file(&self, photo: &Path) -> Result<()> {
+        match self.link(photo) {
+            None => trash::put(photo),
+            Some((source, path)) => {
+                let original = self.connected_source(&source)?.path.join(path);
+                if original.exists() { trash::put(&original) } else { Ok(()) }
+            }
+        }
+    }
+
     fn trash_batch(&self, ids: &[i64], deleted_at: &str, report: &mut DeleteReport) -> Result<()> {
         let mut photos = Vec::new();
         let mut gone = Vec::new();
@@ -77,7 +99,7 @@ impl Library {
             // Held for the whole photo, so an edit can't write a sidecar for one that has gone.
             let _editing = self.lock_edits();
             let trashed = sidecar::read(&photo).and_then(|found| match found {
-                Some(found) if !found.deleted_at.is_empty() => trash::put(&photo).map(|()| Some(found)),
+                Some(found) if !found.deleted_at.is_empty() => self.trash_file(&photo).map(|()| Some(found)),
                 _ => self.reindex(&photo).map(|()| None),
             });
             match trashed {

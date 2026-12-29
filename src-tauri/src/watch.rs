@@ -209,10 +209,10 @@ pub fn settle_all<R: Runtime>(app: AppHandle<R>, library: Weak<Library>) {
     });
 }
 
-/// A file in `.fixer/` other than a set-aside conflict copy.
+/// A file in `.fixer/` other than a set-aside conflict copy or a linked photo's sidecar.
 fn is_record(fixer: &Path, path: &Path) -> bool {
-    path.strip_prefix(fixer)
-        .is_ok_and(|rest| rest.components().next() != Some(Component::Normal("conflicts".as_ref())))
+    let others = ["conflicts", "linked"].map(|dir| Some(Component::Normal(dir.as_ref())));
+    path.strip_prefix(fixer).is_ok_and(|rest| !others.contains(&rest.components().next()))
 }
 
 #[cfg(target_os = "macos")]

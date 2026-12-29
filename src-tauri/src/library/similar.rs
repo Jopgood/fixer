@@ -40,7 +40,7 @@ impl Library {
         let work = || -> Result<()> {
             while let Some((path, hash)) = todo.get(next.fetch_add(1, Ordering::Relaxed)) {
                 // One that can't be read is left out of the groups, and tried again next time.
-                match media::look(&self.vault.path.join(path)) {
+                match self.image(&self.vault.path.join(path), hash).and_then(|image| media::look(&image)) {
                     Ok(look) => self.index.set_look(hash, &look)?,
                     Err(e) => eprintln!("similar photos: {path}: {e}"),
                 }

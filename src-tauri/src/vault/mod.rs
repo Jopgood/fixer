@@ -7,6 +7,7 @@ pub mod edit;
 pub mod files;
 pub mod history;
 pub mod kit;
+pub mod linked;
 pub mod recently_deleted;
 pub mod review;
 pub mod review_record;
@@ -84,11 +85,12 @@ pub fn relative_path(root: &Path, file: &Path) -> String {
 
 /// Size and modified time, which change whenever the file does; "-" if it's missing.
 pub fn stamp(path: &Path) -> String {
+    stamp_of(path, |time| time.duration_since(UNIX_EPOCH).map_or(0, |time| time.as_nanos()))
+}
+
+fn stamp_of(path: &Path, since_epoch: impl Fn(SystemTime) -> u128) -> String {
     match fs::metadata(path) {
-        Ok(meta) => {
-            let time = meta.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok());
-            format!("{}:{}", meta.len(), time.map_or(0, |t| t.as_nanos()))
-        }
+        Ok(meta) => format!("{}:{}", meta.len(), meta.modified().map_or(0, since_epoch)),
         Err(_) => "-".into(),
     }
 }

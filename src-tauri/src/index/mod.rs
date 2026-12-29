@@ -5,12 +5,13 @@ mod asset;
 mod cache;
 mod source_files;
 
-pub use asset::{Asset, DeletedRow, IndexRow};
+pub use asset::{Asset, DeletedRow, IndexRow, Link, LinkedRow};
 pub use cache::Cache;
 pub use source_files::{ByNameAndTime, SourceFile};
 
 use crate::error::Result;
 use crate::media::{Info, Look};
+use crate::vault::linked::{self, Original};
 use crate::vault::review::Review;
 use rusqlite::{Connection, OptionalExtension, Row, named_params};
 use std::collections::HashMap;
@@ -18,7 +19,7 @@ use std::path::Path;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 /// Bump when the assets table changes: an older one is dropped and rebuilt from the vault.
-const SCHEMA_VERSION: i32 = 13;
+const SCHEMA_VERSION: i32 = 14;
 
 const SCHEMA: &str = "
     DROP TABLE IF EXISTS assets;
@@ -48,7 +49,9 @@ const SCHEMA: &str = "
       -- waiting suggestions as JSON; move to a table if the queue needs SQL
       caption TEXT, suggestions TEXT NOT NULL DEFAULT '[]',
       -- `vault::stamp` when the row was last read; a different one means read it again
-      stamp TEXT NOT NULL DEFAULT '');
+      stamp TEXT NOT NULL DEFAULT '',
+      -- For linked photos. The state and size are what this Mac last saw, so not in the sidecar.
+      file_stamp TEXT, original TEXT NOT NULL, original_size INTEGER);
     CREATE INDEX assets_hash ON assets(hash);
     -- Smart search's image vectors, by content hash so a rebuild keeps them.
     -- scanned whole in Rust; move to sqlite-vec if a library outgrows ~100k photos.
@@ -67,11 +70,11 @@ const UPSERT: &str = "
     INSERT INTO assets (path, hash, original_filename, imported_at, favorite, deleted_at, review, reviewed_at,
                         width, height, captured_at, camera, lens, stock, on_film, roll_id, shot_date, date_source,
                         set_shot_date, set_camera, set_lens, rating, title, tags, collections,
-                        caption, suggestions, stamp)
+                        caption, suggestions, stamp, file_stamp, original)
     VALUES (:path, :hash, :original_filename, :imported_at, :favorite, :deleted_at, :review, :reviewed_at,
             :width, :height, :captured_at, :camera, :lens, :stock, :on_film, :roll_id, :shot_date, :date_source,
             :set_shot_date, :set_camera, :set_lens, :rating, :title, :tags, :collections,
-            :caption, :suggestions, :stamp)
+            :caption, :suggestions, :stamp, :file_stamp, :original)
     ON CONFLICT(path) DO UPDATE SET
       hash = excluded.hash, original_filename = excluded.original_filename,
       imported_at = excluded.imported_at, favorite = excluded.favorite,
@@ -82,7 +85,8 @@ const UPSERT: &str = "
       date_source = excluded.date_source, set_shot_date = excluded.set_shot_date,
       set_camera = excluded.set_camera, set_lens = excluded.set_lens, rating = excluded.rating,
       title = excluded.title, tags = excluded.tags, collections = excluded.collections,
-      caption = excluded.caption, suggestions = excluded.suggestions, stamp = excluded.stamp";
+      caption = excluded.caption, suggestions = excluded.suggestions, stamp = excluded.stamp,
+      file_stamp = excluded.file_stamp";
 
 /// Which photo a row is of, however often the index is rebuilt.
 pub struct Content {
@@ -133,6 +137,42 @@ impl Index {
         for path in paths {
             stmt.execute([path])?;
         }
+        Ok(())
+    }
+
+    /// The photos a source has linked.
+    pub fn linked(&self, source_id: &str) -> Result<Vec<LinkedRow>> {
+        let conn = self.conn();
+        let mut stmt = conn.prepare(
+            "SELECT path, hash, file_stamp, captured_at, deleted_at IS NOT NULL, original, original_size
+             FROM assets WHERE substr(path, 1, length(?1)) = ?1",
+        )?;
+        let read = |r: &Row| {
+            Ok(LinkedRow {
+                path: r.get(0)?,
+                hash: r.get(1)?,
+                file_stamp: r.get(2)?,
+                captured_at: r.get(3)?,
+                deleted: r.get(4)?,
+                original: Original::parse(&r.get::<_, String>(5)?),
+                size: r.get(6)?,
+            })
+        };
+        let rows = stmt.query_map([linked::prefix(source_id)], read)?.collect::<rusqlite::Result<_>>()?;
+        Ok(rows)
+    }
+
+    /// `size` is kept as it was when it's `None`.
+    pub fn set_original(&self, path: &str, original: Original, size: Option<i64>) -> Result<()> {
+        let sql =
+            "UPDATE assets SET original = ?2, original_size = COALESCE(?3, original_size) WHERE path = ?1";
+        self.conn().execute(sql, (path, original.as_str(), size))?;
+        Ok(())
+    }
+
+    /// Follow a photo to its new path, keeping its id.
+    pub fn moved(&self, from: &str, to: &str) -> Result<()> {
+        self.conn().execute("UPDATE assets SET path = ?2 WHERE path = ?1", [from, to])?;
         Ok(())
     }
 
@@ -245,7 +285,8 @@ impl Index {
         let conn = self.conn();
         let mut stmt = conn.prepare(
             "SELECT id, path, hash FROM assets
-             WHERE deleted_at IS NULL AND hash NOT IN (SELECT hash FROM embeddings) ORDER BY id",
+             WHERE deleted_at IS NULL AND hash NOT LIKE 'unread:%'
+               AND hash NOT IN (SELECT hash FROM embeddings) ORDER BY id",
         )?;
         let rows = stmt
             .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
@@ -276,7 +317,8 @@ impl Index {
     pub fn without_look(&self, ids: &[i64]) -> Result<Vec<(String, String)>> {
         let conn = self.conn();
         let mut stmt = conn.prepare(
-            "SELECT path, hash FROM assets WHERE id = ?1 AND hash NOT IN (SELECT hash FROM looks)",
+            "SELECT path, hash FROM assets
+             WHERE id = ?1 AND hash NOT LIKE 'unread:%' AND hash NOT IN (SELECT hash FROM looks)",
         )?;
         let mut photos = Vec::new();
         for id in ids {
@@ -324,6 +366,7 @@ fn from_blob(bytes: &[u8]) -> Vec<f32> {
 fn upsert(conn: &Connection, row: &IndexRow) -> Result<()> {
     let (sidecar, info) = (&row.sidecar, &row.info);
     let pending: Vec<_> = sidecar.pending().collect();
+    let original = if linked::is_unread(&sidecar.hash) { Original::OnlineOnly } else { Original::Here };
     conn.execute(
         UPSERT,
         named_params! {
@@ -355,6 +398,8 @@ fn upsert(conn: &Connection, row: &IndexRow) -> Result<()> {
             ":caption": non_empty(&sidecar.caption),
             ":suggestions": serde_json::to_string(&pending)?,
             ":stamp": row.stamp,
+            ":file_stamp": sidecar.linked_file.as_ref().map(|file| &file.stamp),
+            ":original": original.as_str(),
         },
     )?;
     Ok(())
@@ -365,9 +410,20 @@ fn asset(row: &Row, cache: &Cache) -> rusqlite::Result<Asset> {
     let hash: String = row.get("hash")?;
     let on_film: bool = row.get("on_film")?;
     let from_file = |column| if on_film { Ok(None) } else { row.get(column) };
+    let path: String = row.get("path")?;
+    let link = match linked::split(Path::new(&path)) {
+        Some((source, file)) => Some(Link {
+            source: source.into(),
+            path: file.to_string_lossy().into_owned(),
+            original: Original::parse(&row.get::<_, String>("original")?),
+            size: row.get("original_size")?,
+        }),
+        None => None,
+    };
     Ok(Asset {
         id: row.get("id")?,
-        path: row.get("path")?,
+        link,
+        path,
         original_filename: row.get("original_filename")?,
         thumb: cache.thumb(&hash).map(|path| path.to_string_lossy().into_owned()),
         favorite: row.get("favorite")?,

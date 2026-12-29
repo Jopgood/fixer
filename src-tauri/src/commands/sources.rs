@@ -1,6 +1,7 @@
 use super::library::{IMPORT_PROGRESS, emit_progress};
 use super::on_library;
 use crate::error::Result;
+use crate::index::Asset;
 use crate::library::{FolderScan, ImportOptions, ImportReport, SourcePreview, SourceState, Sync};
 use crate::state::AppState;
 use crate::vault::source::Source;
@@ -58,8 +59,13 @@ pub async fn save_source(state: State<'_, AppState>, source: Source) -> Result<S
 }
 
 #[tauri::command]
-pub async fn remove_source(state: State<'_, AppState>, id: String) -> Result<()> {
-    on_library(&state, move |library| library.remove_source(&id)).await
+pub async fn remove_source(state: State<'_, AppState>, id: String, erase: bool) -> Result<()> {
+    on_library(&state, move |library| library.remove_source(&id, erase)).await
+}
+
+#[tauri::command]
+pub async fn download_original(state: State<'_, AppState>, id: i64) -> Result<Vec<Asset>> {
+    on_library(&state, move |library| library.download_original(id)).await
 }
 
 #[tauri::command]

@@ -1,5 +1,6 @@
 //! Sources: folders and cards outside the vault that Fixer goes back to for new photos.
-//! Each is a record in `.fixer/sources/<id>.json`. Syncing one only ever copies photos in.
+//! Each is a record in `.fixer/sources/<id>.json`. Syncing one copies photos in, or links them
+//! (`vault::linked`), and never changes the folder.
 
 use crate::dates;
 use crate::error::{Error, Result};
@@ -23,6 +24,11 @@ pub struct Source {
     pub review: bool,
     /// Photos the person chose not to import, which a sync leaves alone.
     pub left_out: Vec<LeftOut>,
+    /// Its photos are left where they are. Never changes once it's saved.
+    pub linked: bool,
+    /// A linked source that was taken out of Fixer, keeping its photos' sidecars. Linking the
+    /// same folder again brings them back.
+    pub disconnected: bool,
 }
 
 /// Cameras use the same filenames again, so the time tells a new photo from this one. Without a
@@ -35,14 +41,26 @@ pub struct LeftOut {
     pub taken_at: Option<String>,
 }
 
+impl Source {
+    fn can_relink(&self, path: &Path) -> bool {
+        self.linked && self.disconnected && self.path == path
+    }
+}
+
 fn dir(vault: &Path) -> PathBuf {
     vault.join(FIXER_DIR).join("sources")
 }
 
 /// Saves `source`, giving a new one (empty id) an id. Returns what was saved.
 pub fn save(vault: &Path, mut source: Source) -> Result<Source> {
+    let all: Vec<Source> = files::read_json_dir(&dir(vault))?;
     if source.id.is_empty() {
-        source.id = files::new_id();
+        source.id = match all.iter().find(|before| source.linked && before.can_relink(&source.path)) {
+            Some(before) => before.id.clone(),
+            None => files::new_id(),
+        };
+    } else if let Some(before) = all.iter().find(|before| before.id == source.id) {
+        source.linked = before.linked;
     }
     let record = record_path(vault, &source.id)?;
     source.name = source.name.trim().into();
@@ -52,7 +70,7 @@ pub fn save(vault: &Path, mut source: Source) -> Result<Source> {
     if !source.path.is_absolute() {
         return Err(Error::invalid("A source needs a folder."));
     }
-    let saved = load_all(vault)?;
+    let saved: Vec<_> = all.iter().filter(|other| !other.disconnected).collect();
     // Two Macs can each add the same folder. Both must stay editable.
     let moved = !saved.iter().any(|other| other.id == source.id && other.path == source.path);
     if moved && saved.iter().any(|other| other.path == source.path) {
@@ -72,11 +90,18 @@ pub fn remove(vault: &Path, id: &str) -> Result<()> {
     Ok(fs::remove_file(record_path(vault, id)?)?)
 }
 
-/// By name.
+/// By name, without the disconnected ones.
 pub fn load_all(vault: &Path) -> Result<Vec<Source>> {
     let mut sources: Vec<Source> = files::read_json_dir(&dir(vault))?;
+    sources.retain(|source| !source.disconnected);
     sources.sort_by_cached_key(|source| source.name.to_lowercase());
     Ok(sources)
+}
+
+/// Whether linking the folder at `path` would bring back photos linked before.
+pub fn was_linked(vault: &Path, path: &Path) -> Result<bool> {
+    let all: Vec<Source> = files::read_json_dir(&dir(vault))?;
+    Ok(all.iter().any(|source| source.can_relink(path)))
 }
 
 pub fn load(vault: &Path, id: &str) -> Result<Source> {
@@ -119,5 +144,31 @@ mod tests {
         remove(vault, &card.id).unwrap();
         assert!(load(vault, &card.id).is_err());
         assert!(remove(vault, "../../evil").is_err());
+    }
+
+    #[test]
+    fn linking_a_disconnected_folder_again_takes_over_its_record() {
+        let dir = tempfile::tempdir().unwrap();
+        let vault = dir.path();
+        let new = |linked| Source {
+            name: "Archive".into(),
+            path: "/Volumes/Archive".into(),
+            linked,
+            ..Default::default()
+        };
+        let first = save(vault, new(true)).unwrap();
+        assert!(save(vault, Source { linked: false, ..first.clone() }).unwrap().linked);
+        assert!(!was_linked(vault, &first.path).unwrap());
+
+        save(vault, Source { disconnected: true, ..first.clone() }).unwrap();
+        assert!(load_all(vault).unwrap().is_empty());
+        assert!(was_linked(vault, &first.path).unwrap());
+        let copied = save(vault, new(false)).unwrap();
+        assert_ne!(copied.id, first.id);
+        remove(vault, &copied.id).unwrap();
+
+        let again = save(vault, new(true)).unwrap();
+        assert_eq!(again.id, first.id);
+        assert_eq!(load_all(vault).unwrap(), [again]);
     }
 }
