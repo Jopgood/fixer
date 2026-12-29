@@ -1,27 +1,26 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 
 import { BrowserTopbar } from "@/components/browser/browser-topbar";
-import { Loupe } from "@/components/browser/loupe";
 import { OptionSelect } from "@/components/option-select";
-import { Filmstrip } from "@/components/review/filmstrip";
-import { ReviewControls } from "@/components/review/review-controls";
 import { ReviewFinished } from "@/components/review/review-finished";
+import { ReviewGrid } from "@/components/review/review-grid";
+import { ReviewOneByOne } from "@/components/review/review-one-by-one";
+import { ReviewViewSwitch } from "@/components/review/review-view-switch";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { usePrepareNextPreview } from "@/hooks/use-prepare-next-preview";
 import { useReview } from "@/hooks/use-review";
-import { useReviewCommands } from "@/hooks/use-review-commands";
 import { useReviewHotkeys } from "@/hooks/use-review-hotkeys";
-import { batchLabel, nextUndecided, undecidedIn, type ReviewBatch } from "@/lib/review";
+import { useReviewPhotos } from "@/hooks/use-review-photos";
+import { useReviewSearch } from "@/hooks/use-review-search";
+import { batchLabel, undecidedIn, type ReviewBatch } from "@/lib/review";
 
-/** One import, photo by photo: keep, remove or skip each. */
+/** One import, to keep, remove or skip its photos: many at once in a grid, or one by one. */
 export function ReviewScreen({ batch }: { batch: ReviewBatch }) {
   useReviewHotkeys();
   const navigate = useNavigate();
   const { batches, current } = useReview();
-  const { keepRest } = useReviewCommands();
-  const { photos, counts } = batch;
-  usePrepareNextPreview(current ? nextUndecided(photos, current.id) : undefined);
+  const { photos, counts } = useReviewPhotos();
+  const { view } = useReviewSearch();
 
   const choices = batches.filter((other) => other === batch || undecidedIn(other) > 0);
 
@@ -37,49 +36,30 @@ export function ReviewScreen({ batch }: { batch: ReviewBatch }) {
               label: `${batchLabel(choice)} (${undecidedIn(choice).toLocaleString()})`,
             }))}
             onValueChange={(importedAt) =>
-              void navigate({ to: "/review/$importedAt", params: { importedAt } })
+              void navigate({
+                to: "/review/$importedAt",
+                params: { importedAt },
+                search: { view: view === "one" ? view : undefined },
+              })
             }
             // Focused, it would take the next K, X or S for itself.
             onCloseAutoFocus={(event) => event.preventDefault()}
           />
         )}
+        <ReviewViewSwitch />
+        <Button variant="ghost" asChild>
+          <Link to="/photos">Done</Link>
+        </Button>
       </BrowserTopbar>
       <Progress
         aria-label="Reviewed"
         value={(100 * (photos.length - counts.waiting)) / photos.length}
         className="h-0.5 flex-none rounded-none bg-transparent"
       />
-      {current ? (
-        <>
-          <div className="flex flex-none items-center gap-4 px-5 pt-4 text-muted-foreground tabular-nums">
-            <span className="text-foreground">
-              {(photos.indexOf(current) + 1).toLocaleString()} of {photos.length.toLocaleString()}
-            </span>
-            <span className="mr-auto truncate font-mono text-[11px]">{current.originalFilename}</span>
-            <span>{counts.kept.toLocaleString()} kept</span>
-            <span>{counts.removed.toLocaleString()} removed</span>
-            <span>{counts.skipped.toLocaleString()} skipped</span>
-          </div>
-          <Loupe key={current.id} asset={current} />
-          <ReviewControls favourite={current.favorite} />
-          <div className="flex-none pt-4">
-            <Filmstrip photos={photos} currentId={current.id} />
-          </div>
-          <footer className="flex flex-none items-center justify-between gap-4 px-5 pt-1 pb-3 text-muted-foreground">
-            <p>
-              Removed photos go to{" "}
-              <Button variant="link" size="sm" className="h-auto p-0" asChild>
-                <Link to="/deleted">Recently Deleted</Link>
-              </Button>
-              . Stop whenever you like: Fixer picks up at the same photo.
-            </p>
-            {keepRest.enabled && (
-              <Button variant="ghost" size="sm" onClick={keepRest.run}>
-                {keepRest.label}
-              </Button>
-            )}
-          </footer>
-        </>
+      {view === "grid" ? (
+        <ReviewGrid key={batch.importedAt} />
+      ) : current ? (
+        <ReviewOneByOne current={current} />
       ) : (
         <ReviewFinished batch={batch} />
       )}

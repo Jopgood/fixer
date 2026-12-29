@@ -21,6 +21,8 @@ export function ReviewButton({
       size="lg"
       className="h-10"
       disabled={!enabled}
+      // Keeps the focus on the photo being decided, so the arrow keys carry on from it.
+      onMouseDown={(event) => event.preventDefault()}
       onClick={(event) => {
         run();
         // Or a key meant for the next photo, such as Space, would press this again.

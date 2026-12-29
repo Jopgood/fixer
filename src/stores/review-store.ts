@@ -1,9 +1,9 @@
 import { createStore, useSelector } from "@tanstack/react-store";
 
-import type { ReviewDecision } from "@/lib/api/assets";
+import type { Decide } from "@/lib/api/assets";
 
-/** One step of a review: the photos decided together, and what each was before. */
-export type ReviewStep = { ids: number[]; before: ReviewDecision };
+/** One step of a review, as the decisions that take it back: photos decided together may have differed before. */
+export type ReviewStep = Decide[];
 
 const initial: { steps: ReviewStep[] } = { steps: [] };
 
@@ -11,6 +11,11 @@ const initial: { steps: ReviewStep[] } = { steps: [] };
 export const reviewStore = createStore(initial, ({ setState }) => ({
   clear: () => setState(() => initial),
   add: (step: ReviewStep) => setState(({ steps }) => ({ steps: [...steps, step] })),
+  /** For one that failed partway: `saved` is the part there is to undo. */
+  trim: (step: ReviewStep, saved: ReviewStep) =>
+    setState(({ steps }) => ({
+      steps: steps.flatMap((other) => (other !== step ? [other] : saved.length > 0 ? [saved] : [])),
+    })),
   drop: (step: ReviewStep) => setState(({ steps }) => ({ steps: steps.filter((other) => other !== step) })),
 }));
 

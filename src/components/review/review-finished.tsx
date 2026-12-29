@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/empty";
 import { useReview } from "@/hooks/use-review";
 import { useReviewCommands } from "@/hooks/use-review-commands";
+import { useReviewPhotos } from "@/hooks/use-review-photos";
 import { pluralize } from "@/lib/format";
 import { batchLabel, undecidedIn, type ReviewBatch } from "@/lib/review";
 
@@ -19,7 +20,7 @@ import { batchLabel, undecidedIn, type ReviewBatch } from "@/lib/review";
 export function ReviewFinished({ batch }: { batch: ReviewBatch }) {
   const { batches } = useReview();
   const { goThroughSkipped, keepRest, undo } = useReviewCommands();
-  const { kept, removed, skipped } = batch.counts;
+  const { kept, removed, skipped } = useReviewPhotos().counts;
   const upNext = batches.find((other) => other !== batch && undecidedIn(other) > 0);
 
   return (
@@ -66,7 +67,11 @@ export function ReviewFinished({ batch }: { batch: ReviewBatch }) {
               </Button>
               {upNext && (
                 <Button asChild>
-                  <Link to="/review/$importedAt" params={{ importedAt: upNext.importedAt }}>
+                  <Link
+                    to="/review/$importedAt"
+                    params={{ importedAt: upNext.importedAt }}
+                    search={{ view: "one" }}
+                  >
                     Review {batchLabel(upNext)}
                   </Link>
                 </Button>

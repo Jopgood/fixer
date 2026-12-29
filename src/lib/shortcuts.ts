@@ -27,6 +27,7 @@ export const SHORTCUTS = {
   remove: "X",
   skip: "S",
   undoReview: "Z",
+  reviewView: "G",
   previous: "ArrowLeft",
   next: "ArrowRight",
   playPause: "Space",

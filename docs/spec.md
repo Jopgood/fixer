@@ -137,9 +137,11 @@ The core loop is import a folder, describe it once, then go through its photos w
 **Review and favourites**
 
 - Favourite (heart, F) works everywhere, for any photo, outside any workflow
-- New photos can be reviewed one import at a time, photo by photo: keep (K), remove (X) or skip (S), each moving on to the next, and undo (Z)
+- New photos can be reviewed one import at a time: keep (K), remove (X) or skip (S), and undo (Z)
+- The review opens as a grid grouped by day, where photos are ticked singly, by the day or all together and decided at once. With none ticked, the arrow keys go from photo to photo and a decision is about the one they are on. It can show only those to decide, kept, removed or skipped
+- One by one (G switches) shows each photo large, and each decision moves on to the next. Decisions carry across the two views
 - Removed photos go to Recently Deleted. Skipped ones stay in To review, to go back to at the end
-- A review can be stopped at any point and picks up at the same photo. The rest of an import can be kept in one go
+- A review can be stopped at any point and picks up where it was left. The rest of an import can be kept in one go
 - Each decision is saved in the photo’s sidecar
 - Bursts of near-identical photos are grouped so the person chooses the best of each group (next)
 
