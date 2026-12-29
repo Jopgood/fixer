@@ -19,6 +19,7 @@ import { useRebuild } from "@/hooks/use-rebuild";
 import { useRestart } from "@/hooks/use-restart";
 import { useReview } from "@/hooks/use-review";
 import { useReviewCommands } from "@/hooks/use-review-commands";
+import { useSimilarCommands } from "@/hooks/use-similar-commands";
 import { useSelectionCommands } from "@/hooks/use-selection-commands";
 import { useSourceCommands } from "@/hooks/use-source-commands";
 import { useViewAssets } from "@/hooks/use-view-assets";
@@ -42,7 +43,8 @@ export function useCommands(): CommandGroup[] {
   const deleted = useDeletedCommands();
   const filters = useFilters();
   const { batches } = useReview();
-  const { zoom: reviewZoom, ...review } = useReviewCommands();
+  const { zoom: reviewZoom, views: reviewViews, ...review } = useReviewCommands();
+  const similar = useSimilarCommands();
   const { importFolder, addSource, stopImport, newCollection } = useLibraryCommands();
   const rebuild = useRebuild();
   const checkVault = useCheckVault();
@@ -116,7 +118,10 @@ export function useCommands(): CommandGroup[] {
   ];
 
   return [
-    { heading: "Review", commands: [...Object.values(review), ...reviewZoom] },
+    {
+      heading: "Review",
+      commands: [...Object.values(similar), ...Object.values(review), ...reviewViews, ...reviewZoom],
+    },
     { heading: "Selection", commands: selection },
     { heading: "View", commands: [...keyed.viewing, clearFilters] },
     { heading: "AI", commands: ai },

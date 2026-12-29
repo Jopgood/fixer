@@ -1,8 +1,9 @@
 import { CheckIcon, Maximize2Icon } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 import { memo, type MouseEvent } from "react";
 
 import { Button } from "@/components/ui/button";
-import type { Asset, ReviewDecision } from "@/lib/api/assets";
+import { previewQueryOptions, type Asset, type ReviewDecision } from "@/lib/api/assets";
 import { displayName } from "@/lib/format";
 import { DECISION_LABELS } from "@/lib/review";
 import { fileSrc } from "@/lib/tauri";
@@ -14,12 +15,25 @@ type ReviewTileProps = {
   decision: ReviewDecision;
   onTick: (id: number, ticked: boolean, event: MouseEvent) => void;
   onOpen: (id: number) => void;
+  /** Shown big enough to need more than the thumbnail. */
+  large?: boolean;
+  sharpest?: boolean;
 };
 
 /** A photo to tick, with what was decided about it underneath. */
-export const ReviewTile = memo(function ReviewTile({ photo, decision, onTick, onOpen }: ReviewTileProps) {
+export const ReviewTile = memo(function ReviewTile({
+  photo,
+  decision,
+  onTick,
+  onOpen,
+  large = false,
+  sharpest = false,
+}: ReviewTileProps) {
   const ticked = useIsTicked(photo.id);
-  const label = DECISION_LABELS[decision];
+  const { data: preview } = useQuery({ ...previewQueryOptions(photo.id), enabled: large });
+  // A preview already cached comes back even when it isn't asked for.
+  const picture = (large && preview) || photo.thumb;
+  const label = sharpest ? "Sharpest" : DECISION_LABELS[decision];
 
   return (
     <div className="group/tile relative min-w-0">
@@ -42,9 +56,9 @@ export const ReviewTile = memo(function ReviewTile({ photo, decision, onTick, on
             ticked && "outline-2",
           )}
         >
-          {photo.thumb && (
+          {picture && (
             <img
-              src={fileSrc(photo.thumb)}
+              src={fileSrc(picture)}
               alt=""
               loading="lazy"
               decoding="async"
@@ -57,7 +71,7 @@ export const ReviewTile = memo(function ReviewTile({ photo, decision, onTick, on
           <span title={photo.originalFilename} className="truncate font-mono">
             {displayName(photo)}
           </span>
-          <span className="flex-none">{label}</span>
+          <span className={cn("flex-none", sharpest && "text-primary")}>{label}</span>
         </span>
         {ticked && (
           <span

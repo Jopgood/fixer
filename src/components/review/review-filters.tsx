@@ -1,7 +1,5 @@
 import { FilterPill } from "@/components/filter-pill";
-import { ButtonTooltip } from "@/components/ui/button-tooltip";
-import { Button } from "@/components/ui/button";
-import { useReviewCommands } from "@/hooks/use-review-commands";
+import { ReviewUndo } from "@/components/review/review-undo";
 import { useReviewPhotos } from "@/hooks/use-review-photos";
 import { useReviewSearch, useUpdateReviewSearch } from "@/hooks/use-review-search";
 import { DECISION_LABELS } from "@/lib/review";
@@ -10,7 +8,6 @@ import { selectionStore } from "@/stores/selection-store";
 /** Which of the import's photos the grid shows, by what was decided. */
 export function ReviewFilters() {
   const { photos, counts } = useReviewPhotos();
-  const { undo } = useReviewCommands();
   const { decision } = useReviewSearch();
   const updateSearch = useUpdateReviewSearch();
 
@@ -32,11 +29,7 @@ export function ReviewFilters() {
         ))}
       </div>
       <div className="ml-auto">
-        <ButtonTooltip label={undo.label} shortcut={undo.shortcut}>
-          <Button variant="ghost" size="sm" disabled={!undo.enabled} onClick={undo.run}>
-            {undo.label}
-          </Button>
-        </ButtonTooltip>
+        <ReviewUndo />
       </div>
     </div>
   );

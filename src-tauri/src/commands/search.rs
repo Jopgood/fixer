@@ -12,9 +12,9 @@ const DOWNLOAD_PROGRESS: &str = "smart-search-download";
 const EMBED_PROGRESS: &str = "embed-progress";
 
 #[derive(Serialize, Clone)]
-struct Progress<T> {
-    done: T,
-    total: T,
+pub(super) struct Progress<T> {
+    pub done: T,
+    pub total: T,
 }
 
 #[derive(Serialize)]

@@ -70,7 +70,7 @@ export function ReviewFinished({ batch }: { batch: ReviewBatch }) {
                   <Link
                     to="/review/$importedAt"
                     params={{ importedAt: upNext.importedAt }}
-                    search={{ view: "one" }}
+                    search={({ view, alike }) => ({ view, alike })}
                   >
                     Review {batchLabel(upNext)}
                   </Link>

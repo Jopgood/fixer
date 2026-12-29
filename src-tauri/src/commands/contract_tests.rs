@@ -270,6 +270,10 @@ fn every_command_answers_the_page() {
     assert!(page.err("embed_photos", json!({})).contains("Smart search"));
     page.ok("remove_smart_search", json!({}));
 
+    let similar = page.ok("similar_photos", json!({ "ids": ids }));
+    assert_eq!(keys(&similar), set(&["groups", "sharpness"]));
+    assert_eq!(similar["groups"].as_array().unwrap().len(), 3);
+
     // Updates: on until turned off. Checking needs the updater plugin, which the mock app hasn't got.
     let updates = page.ok("update_info", json!({}));
     assert_eq!(keys(&updates), set(&["version", "automatic", "checkedAt", "ready"]));

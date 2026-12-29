@@ -10,7 +10,7 @@ pub use cache::Cache;
 pub use source_files::{ByNameAndTime, SourceFile};
 
 use crate::error::Result;
-use crate::media::Info;
+use crate::media::{Info, Look};
 use crate::vault::review::Review;
 use rusqlite::{Connection, OptionalExtension, Row, named_params};
 use std::collections::HashMap;
@@ -18,7 +18,7 @@ use std::path::Path;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 /// Bump when the assets table changes: an older one is dropped and rebuilt from the vault.
-const SCHEMA_VERSION: i32 = 11;
+const SCHEMA_VERSION: i32 = 12;
 
 const SCHEMA: &str = "
     DROP TABLE IF EXISTS assets;
@@ -53,6 +53,9 @@ const SCHEMA: &str = "
     -- Smart search's image vectors, by content hash so a rebuild keeps them.
     -- scanned whole in Rust; move to sqlite-vec if a library outgrows ~100k photos.
     CREATE TABLE IF NOT EXISTS embeddings (hash TEXT PRIMARY KEY, vector BLOB NOT NULL);
+    -- How each photo looks (`media::Look`), by content hash like the vectors above.
+    CREATE TABLE IF NOT EXISTS looks (
+      hash TEXT PRIMARY KEY, likeness BLOB NOT NULL, sharpness REAL NOT NULL);
     -- Files in folders photos are imported from, so an unchanged one isn't read again.
     CREATE TABLE IF NOT EXISTS source_files (
       path TEXT PRIMARY KEY, stamp TEXT NOT NULL,
@@ -226,9 +229,8 @@ impl Index {
     }
 
     pub fn set_embedding(&self, hash: &str, vector: &[f32]) -> Result<()> {
-        let bytes: Vec<u8> = vector.iter().flat_map(|x| x.to_le_bytes()).collect();
-        self.conn()
-            .execute("INSERT OR REPLACE INTO embeddings (hash, vector) VALUES (?1, ?2)", (hash, bytes))?;
+        let sql = "INSERT OR REPLACE INTO embeddings (hash, vector) VALUES (?1, ?2)";
+        self.conn().execute(sql, (hash, to_blob(vector)))?;
         Ok(())
     }
 
@@ -240,14 +242,43 @@ impl Index {
              WHERE a.deleted_at IS NULL",
         )?;
         let rows = stmt
-            .query_map([], |r| {
-                let bytes: Vec<u8> = r.get(1)?;
-                let vector =
-                    bytes.chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect();
-                Ok((r.get(0)?, vector))
-            })?
+            .query_map([], |r| Ok((r.get(0)?, from_blob(&r.get::<_, Vec<u8>>(1)?))))?
             .collect::<rusqlite::Result<_>>()?;
         Ok(rows)
+    }
+
+    /// The path and hash of each of these photos that hasn't been looked at.
+    pub fn without_look(&self, ids: &[i64]) -> Result<Vec<(String, String)>> {
+        let conn = self.conn();
+        let mut stmt = conn.prepare(
+            "SELECT path, hash FROM assets WHERE id = ?1 AND hash NOT IN (SELECT hash FROM looks)",
+        )?;
+        let mut photos = Vec::new();
+        for id in ids {
+            photos.extend(stmt.query_row([id], |r| Ok((r.get(0)?, r.get(1)?))).optional()?);
+        }
+        Ok(photos)
+    }
+
+    pub fn set_look(&self, hash: &str, look: &Look) -> Result<()> {
+        let sql = "INSERT OR REPLACE INTO looks (hash, likeness, sharpness) VALUES (?1, ?2, ?3)";
+        self.conn().execute(sql, (hash, to_blob(&look.likeness), look.sharpness))?;
+        Ok(())
+    }
+
+    /// The looks of those of these photos that have one, in the same order.
+    pub fn looks(&self, ids: &[i64]) -> Result<Vec<(i64, Look)>> {
+        let conn = self.conn();
+        let mut stmt = conn.prepare(
+            "SELECT l.likeness, l.sharpness FROM assets a JOIN looks l ON l.hash = a.hash WHERE a.id = ?1",
+        )?;
+        let mut looks = Vec::new();
+        for id in ids {
+            let look =
+                |r: &Row| Ok(Look { likeness: from_blob(&r.get::<_, Vec<u8>>(0)?), sharpness: r.get(1)? });
+            looks.extend(stmt.query_row([id], look).optional()?.map(|look| (*id, look)));
+        }
+        Ok(looks)
     }
 
     /// One connection, shared. A panic mid-query can't leave SQLite in a bad state, so a
@@ -255,6 +286,14 @@ impl Index {
     fn conn(&self) -> MutexGuard<'_, Connection> {
         self.conn.lock().unwrap_or_else(PoisonError::into_inner)
     }
+}
+
+fn to_blob(vector: &[f32]) -> Vec<u8> {
+    vector.iter().flat_map(|x| x.to_le_bytes()).collect()
+}
+
+fn from_blob(bytes: &[u8]) -> Vec<f32> {
+    bytes.chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect()
 }
 
 fn upsert(conn: &Connection, row: &IndexRow) -> Result<()> {
@@ -370,6 +409,13 @@ mod tests {
         index.set_embedding("blake3:aa", &[0.5, -1.0]).unwrap();
         assert_eq!(index.embeddings().unwrap(), [(assets[1].id, vec![0.5, -1.0])]);
         assert_eq!(index.unembedded().unwrap(), [(assets[0].id, "a.jpg".into(), "blake3:bb".into())]);
+
+        let ids = [assets[1].id, 999, assets[0].id];
+        assert_eq!(index.without_look(&ids).unwrap().len(), 2);
+        let look = Look { likeness: vec![0.6, 0.8], sharpness: 1.5 };
+        index.set_look("blake3:bb", &look).unwrap();
+        assert_eq!(index.looks(&ids).unwrap(), [(assets[0].id, look)]);
+        assert_eq!(index.without_look(&ids).unwrap(), [("b.jpg".into(), "blake3:aa".into())]);
 
         index.remove(&["b.jpg".into()]).unwrap();
         index.forget_stamps().unwrap();

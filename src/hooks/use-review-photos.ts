@@ -8,10 +8,10 @@ import { useReviewSearch } from "@/hooks/use-review-search";
 
 const NO_PHOTOS: Asset[] = [];
 
-/** The open review's photos: how many were decided which way, those on show and those ticked or ringed. */
+/** The open review's photos: how many were decided which way, those its grid shows and those ticked or ringed. */
 export function useReviewPhotos() {
   const { batch, latestDecision } = useReview();
-  const { decision } = useReviewSearch();
+  const { view, decision } = useReviewSearch();
   const pickedIds = useSelection((s) => s.pickedIds);
   const ringedId = useSelection((s) => s.ringedId);
   const photos = batch?.photos ?? NO_PHOTOS;
@@ -23,8 +23,9 @@ export function useReviewPhotos() {
   }, [photos, latestDecision]);
 
   const shown = useMemo(
-    () => (decision ? photos.filter((photo) => latestDecision(photo) === decision) : photos),
-    [photos, decision, latestDecision],
+    () =>
+      view === "grid" && decision ? photos.filter((photo) => latestDecision(photo) === decision) : photos,
+    [photos, view, decision, latestDecision],
   );
 
   // Only those on show, so nothing out of sight is decided.

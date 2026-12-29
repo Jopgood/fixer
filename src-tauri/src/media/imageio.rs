@@ -3,6 +3,7 @@
 use super::{Info, camera_name, exif_date, is_raw};
 use crate::error::{Error, Result};
 use objc2_core_foundation::{CFBoolean, CFDictionary, CFNumber, CFRetained, CFString, CFType, CFURL};
+use objc2_core_graphics::CGImage;
 use objc2_image_io::*;
 use std::path::Path;
 
@@ -41,7 +42,8 @@ pub fn full_size(path: &Path, out: &Path) -> Result<()> {
     write_jpeg(path, out, None)
 }
 
-fn write_jpeg(path: &Path, out: &Path, max: Option<i64>) -> Result<()> {
+/// The photo the right way up, no larger than `max` px on its long edge.
+pub(super) fn decode(path: &Path, max: Option<i64>) -> Result<CFRetained<CGImage>> {
     let source = source(path)?;
     // RAWs use their embedded preview (fast); everything else is decoded, because
     // JPEGs often embed only a 160px EXIF thumbnail. Revisit if a RAW's preview is tiny.
@@ -62,8 +64,12 @@ fn write_jpeg(path: &Path, out: &Path, max: Option<i64>) -> Result<()> {
         values.push(size);
     }
     let options = Dict::from_slices(&keys, &values);
-    let image = unsafe { source.thumbnail_at_index(0, Some(options.as_opaque())) }
-        .ok_or_else(|| Error::Media(format!("can't make a thumbnail for {}", path.display())))?;
+    unsafe { source.thumbnail_at_index(0, Some(options.as_opaque())) }
+        .ok_or_else(|| Error::Media(format!("can't make a thumbnail for {}", path.display())))
+}
+
+fn write_jpeg(path: &Path, out: &Path, max: Option<i64>) -> Result<()> {
+    let image = decode(path, max)?;
 
     // Written beside `out` and renamed, so a half-written thumbnail is never served.
     let tmp = out.with_extension("tmp");

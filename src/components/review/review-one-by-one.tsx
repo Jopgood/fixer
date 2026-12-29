@@ -2,6 +2,7 @@ import { Loupe } from "@/components/browser/loupe";
 import { Filmstrip } from "@/components/review/filmstrip";
 import { ReviewControls } from "@/components/review/review-controls";
 import { ReviewFootnote } from "@/components/review/review-footnote";
+import { ReviewTally } from "@/components/review/review-tally";
 import { Button } from "@/components/ui/button";
 import { usePrepareNextPreview } from "@/hooks/use-prepare-next-preview";
 import { useReviewCommands } from "@/hooks/use-review-commands";
@@ -11,7 +12,7 @@ import { nextUndecided } from "@/lib/review";
 
 /** One photo large, with the rest of the import in a strip below. */
 export function ReviewOneByOne({ current }: { current: Asset }) {
-  const { photos, counts, latestDecision } = useReviewPhotos();
+  const { photos, latestDecision } = useReviewPhotos();
   const { keepRest } = useReviewCommands();
   usePrepareNextPreview(nextUndecided(photos, current.id, latestDecision));
 
@@ -22,9 +23,7 @@ export function ReviewOneByOne({ current }: { current: Asset }) {
           {(photos.indexOf(current) + 1).toLocaleString()} of {photos.length.toLocaleString()}
         </span>
         <span className="mr-auto truncate font-mono text-[11px]">{current.originalFilename}</span>
-        <span>{counts.kept.toLocaleString()} kept</span>
-        <span>{counts.removed.toLocaleString()} removed</span>
-        <span>{counts.skipped.toLocaleString()} skipped</span>
+        <ReviewTally />
       </div>
       <Loupe key={current.id} asset={current} />
       <ReviewControls favourite={current.favorite} />

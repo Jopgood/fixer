@@ -4,8 +4,8 @@ import { useCallback } from "react";
 import type { ReviewSearch } from "@/lib/review-search";
 
 export function useReviewSearch() {
-  const { view = "grid", decision } = useSearch({ strict: false });
-  return { view, decision };
+  const { view = "grid", alike = "usual", decision } = useSearch({ strict: false });
+  return { view, alike, decision };
 }
 
 export function useUpdateReviewSearch() {

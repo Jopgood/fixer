@@ -6,6 +6,7 @@ mod deleted;
 mod edits;
 mod import;
 mod rolls;
+mod similar;
 mod smart;
 mod sources;
 mod stop;
@@ -14,6 +15,7 @@ mod sync;
 
 pub use deleted::DeleteReport;
 pub use import::{ImportOptions, ImportReport, SETTLES_IN};
+pub use similar::Similar;
 pub use sources::{FolderScan, SourcePreview, SourceState, Sync};
 pub use suggest::{SuggestEstimate, SuggestReport, suggest};
 pub use sync::SyncReport;

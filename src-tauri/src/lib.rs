@@ -106,6 +106,7 @@ fn handler<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + Sync
         commands::search::remove_smart_search,
         commands::search::embed_photos,
         commands::search::smart_scores,
+        commands::similar::similar_photos,
         commands::updates::update_info,
         commands::updates::save_update_automatically,
         commands::updates::check_for_update,

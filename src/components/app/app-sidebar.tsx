@@ -184,7 +184,7 @@ export function AppSidebar() {
       <SidebarFooter>
         <SidebarMenu className="gap-0.5">
           <SidebarNavItem count={counts.deleted}>
-            <Link to="/deleted">
+            <Link to="/deleted" data-bin>
               <Trash2Icon />
               <span>Recently Deleted</span>
             </Link>
