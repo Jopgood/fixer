@@ -25,9 +25,9 @@ pub struct Source {
     pub review: bool,
     /// Photos the person chose not to import, which a sync leaves alone.
     pub left_out: Vec<LeftOut>,
-    /// Its photos are left where they are. Never changes once it's saved.
+    /// Its photos are left where they are. Changed only by `set_linked`.
     pub linked: bool,
-    /// A linked source that was taken out of Fixer, keeping its photos' sidecars. Linking the
+    /// Taken out of Fixer, keeping the sidecars of the photos it linked. Linking the
     /// same folder again brings them back.
     pub disconnected: bool,
 }
@@ -52,7 +52,7 @@ impl LeftOut {
 
 impl Source {
     fn can_relink(&self, path: &Path) -> bool {
-        self.linked && self.disconnected && self.path == path
+        self.disconnected && self.path == path
     }
 }
 
@@ -94,6 +94,12 @@ pub fn save(vault: &Path, mut source: Source) -> Result<Source> {
     Ok(source)
 }
 
+pub fn set_linked(vault: &Path, id: &str, linked: bool) -> Result<Source> {
+    let source = Source { linked, ..load(vault, id)? };
+    files::write_json(&record_path(vault, id)?, &source)?;
+    Ok(source)
+}
+
 /// Forget a source. The photos it brought in stay.
 pub fn remove(vault: &Path, id: &str) -> Result<()> {
     Ok(fs::remove_file(record_path(vault, id)?)?)
@@ -101,8 +107,16 @@ pub fn remove(vault: &Path, id: &str) -> Result<()> {
 
 /// By name, without the disconnected ones.
 pub fn load_all(vault: &Path) -> Result<Vec<Source>> {
+    by_name(vault, |source| !source.disconnected)
+}
+
+pub fn disconnected(vault: &Path) -> Result<Vec<Source>> {
+    by_name(vault, |source| source.disconnected)
+}
+
+fn by_name(vault: &Path, wanted: impl Fn(&Source) -> bool) -> Result<Vec<Source>> {
     let mut sources: Vec<Source> = files::read_json_dir(&dir(vault))?;
-    sources.retain(|source| !source.disconnected);
+    sources.retain(wanted);
     sources.sort_by_cached_key(|source| source.name.to_lowercase());
     Ok(sources)
 }

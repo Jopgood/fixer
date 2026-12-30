@@ -257,18 +257,29 @@ impl Library {
         Ok(self.source_state(source))
     }
 
-    /// Take a source out of Fixer. Photos it copied stay. Ones it linked go, and their
-    /// sidecars are kept for when the folder is linked again, or moved to the Mac's Trash if
-    /// `erase` is set. The folder isn't touched.
-    pub fn remove_source(&self, id: &str, erase: bool) -> Result<()> {
+    /// Change whether a source's photos are left where they are, from its next sync on.
+    pub fn set_linked(&self, id: &str, linked: bool) -> Result<SourceState> {
+        let _busy = self.lock();
         let source = source::load(&self.vault.path, id)?;
-        if !source.linked {
-            let _editing = self.lock_edits();
-            return source::remove(&self.vault.path, id);
+        if linked && linked::is_on_memory_card(&source.path) {
+            return Err(Error::invalid("Photos on memory cards are always copied."));
         }
+        let _editing = self.lock_edits();
+        Ok(self.source_state(source::set_linked(&self.vault.path, id, linked)?))
+    }
+
+    /// Take a source out of Fixer. Photos it copied stay. Ones it linked go, and their
+    /// sidecars are kept for when the folder is linked again. With `forget` those go to the Mac's
+    /// Trash, and photos from it that were deleted can be imported again. The folder isn't touched.
+    pub fn remove_source(&self, id: &str, forget: bool) -> Result<()> {
         let _busy = self.lock();
         let _editing = self.lock_edits();
-        if erase {
+        let source = source::load(&self.vault.path, id)?;
+        let photos: Vec<_> = self.index.linked(id)?.into_iter().map(|row| row.path).collect();
+        if forget {
+            self.forget_deletions_from(id)?;
+        }
+        if forget || (!source.linked && photos.is_empty()) {
             let sidecars = linked::dir(&self.vault.path, id);
             if sidecars.exists() {
                 trash::put(&sidecars)?;
@@ -277,7 +288,6 @@ impl Library {
         } else {
             source::save(&self.vault.path, Source { disconnected: true, ..source })?;
         }
-        let photos: Vec<_> = self.index.linked(id)?.into_iter().map(|row| row.path).collect();
         self.index.remove(&photos)
     }
 
@@ -315,7 +325,8 @@ impl Library {
     /// What a source has brought in, newest first.
     pub fn syncs(&self, id: &str) -> Result<Vec<Sync>> {
         let mut syncs = history::imports::<ImportReport>(&self.vault.path)?;
-        syncs.retain(|sync| sync.source_id.as_deref() == Some(id));
+        // The others are of photos copied in place of their links, or were cut short.
+        syncs.retain(|sync| sync.source_id.as_deref() == Some(id) && sync.report.did_something());
         Ok(syncs)
     }
 }

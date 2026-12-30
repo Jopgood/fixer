@@ -128,6 +128,11 @@ pub fn is_on_memory_card(folder: &Path) -> bool {
     volume(folder).is_some_and(|volume| volume.join("DCIM").is_dir())
 }
 
+/// Whether `path` is on a disk that isn't connected.
+pub fn is_unplugged(path: &Path) -> bool {
+    volume(path).is_some_and(|volume| !volume.is_dir())
+}
+
 fn volume(path: &Path) -> Option<PathBuf> {
     let name = path.strip_prefix("/Volumes").ok()?.components().next()?;
     Some(Path::new("/Volumes").join(name))

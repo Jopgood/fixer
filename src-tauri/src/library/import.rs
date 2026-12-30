@@ -86,14 +86,14 @@ impl ImportReport {
 struct Origin<'a> {
     folder: &'a Path,
     source: Option<&'a Source>,
-    /// Only for a linked source.
+    /// Only for a source with linked photos.
     known: Option<KnownLinks>,
 }
 
 pub(super) struct NewPhoto {
     pub path: PathBuf,
     pub hash: String,
-    captured_at: Option<String>,
+    pub captured_at: Option<String>,
 }
 
 impl Library {
@@ -127,11 +127,16 @@ impl Library {
             return Ok(ImportReport { stopped: true, ..Default::default() });
         }
         let link = source.as_ref().filter(|source| source.linked);
-        let known = match link {
-            Some(source) => {
-                self.index_linked(source)?;
-                Some(self.known_links(source, &photos)?)
-            }
+        if let Some(source) = link {
+            self.index_linked(source)?;
+        }
+        // One that copies can have photos it linked before.
+        let has_links = match &source {
+            Some(source) => source.linked || !self.index.linked(&source.id)?.is_empty(),
+            None => false,
+        };
+        let known = match source.as_ref().filter(|_| has_links) {
+            Some(source) => Some(self.known_links(source, &photos)?),
             None => None,
         };
         if let Some(chosen) = &options.photos {
@@ -213,7 +218,7 @@ impl Library {
                 Err(e) => import.report.failed.push(format!("{label}: {e}")),
             }
         }
-        if let Some(source) = link {
+        if let Some(source) = source.as_ref().filter(|_| has_links) {
             self.check_originals(source)?;
         }
         if !import.report.stopped {
@@ -294,7 +299,7 @@ impl Library {
                     report.failed.push(format!("{}: {e}", file.display()));
                 }
             };
-            let online_only = known.is_some() && linked::is_online_only(&file);
+            let online_only = source.is_some_and(|source| source.linked) && linked::is_online_only(&file);
             if online_only
                 && let Some(photo) = known.as_mut().and_then(|known| known.take_moved_unread(&file))
             {
@@ -416,7 +421,7 @@ fn has_settled(file: &Path) -> bool {
 }
 
 /// Which folder in the vault each photo goes into.
-enum Folders {
+pub(super) enum Folders {
     /// A one-off import makes one, dated by its earliest photo.
     One(PathBuf),
     /// A source can bring in weeks of photos at once, so each day has its own.
@@ -435,7 +440,7 @@ impl Folders {
         Folders::One(first_folder(vault, &date, &name, |dir| !dir.exists()))
     }
 
-    fn for_source(library: &Library, vault: &Path, source: &Source) -> Result<Folders> {
+    pub(super) fn for_source(library: &Library, vault: &Path, source: &Source) -> Result<Folders> {
         let imports = history::imports::<serde::de::IgnoredAny>(&library.vault.path)?;
         let ours = imports
             .into_iter()
@@ -447,7 +452,7 @@ impl Folders {
         Ok(Folders::PerDay { vault: vault.to_path_buf(), name, ours })
     }
 
-    fn pick(&mut self, source: &Path, photo: &NewPhoto) -> PathBuf {
+    pub(super) fn pick(&mut self, source: &Path, photo: &NewPhoto) -> PathBuf {
         match self {
             Folders::One(dir) => dir.clone(),
             Folders::PerDay { vault, name, ours } => {
@@ -484,7 +489,7 @@ fn first_folder(vault: &Path, date: &str, name: &str, free: impl Fn(&Path) -> bo
 }
 
 /// Copy to a hidden temp name, check the copy's hash, then move it into place.
-fn copy_verified(source: &Path, dest: &Path, hash: &str) -> Result<()> {
+pub(super) fn copy_verified(source: &Path, dest: &Path, hash: &str) -> Result<()> {
     if dest.exists() {
         return Err(Error::invalid(format!("{} already exists", dest.display())));
     }

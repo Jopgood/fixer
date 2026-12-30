@@ -1,13 +1,15 @@
 //! What has been brought into the vault and what has left it for good: one file for each
 //! import in `.fixer/imports/`, and in `.fixer/deleted/` one or more for each deletion, with
-//! the same `deleted_at`. Only the Mac that made one ever writes it, so two Macs can't
-//! disagree about one.
+//! the same `deleted_at`. Only the Mac that made one adds to it, so two Macs can't disagree
+//! about one.
 
 use crate::error::Result;
+use crate::trash;
 use crate::vault::{FIXER_DIR, files};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
+use std::fs;
 use std::path::{Path, PathBuf};
 
 #[derive(Serialize, Deserialize)]
@@ -73,8 +75,31 @@ pub fn add_deletion(vault: &Path, deletion: &Deletion) -> Result<()> {
     files::write_json(&new_record(vault, "deleted"), deletion)
 }
 
-/// The content hash of every photo ever deleted for good.
+/// The content hash of every photo deleted for good, but for those forgotten since.
 pub fn deleted_hashes(vault: &Path) -> Result<HashSet<String>> {
     let deletions = files::read_json_dir::<Deletion>(&dir(vault, "deleted"))?;
     Ok(deletions.into_iter().flat_map(|deletion| deletion.photos).map(|photo| photo.hash).collect())
+}
+
+/// Take photos out of the records of deletions. A record left with none goes to the Mac's Trash.
+pub fn forget_deletions(vault: &Path, forget: impl Fn(&str) -> bool) -> Result<()> {
+    let dir = dir(vault, "deleted");
+    if !dir.exists() {
+        return Ok(());
+    }
+    for entry in fs::read_dir(dir)? {
+        let path = entry?.path();
+        if !files::is_record(&path) {
+            continue;
+        }
+        let Some(mut deletion) = files::read_json::<Deletion>(&path)? else { continue };
+        let before = deletion.photos.len();
+        deletion.photos.retain(|photo| !forget(&photo.hash));
+        if deletion.photos.is_empty() {
+            trash::put(&path)?;
+        } else if deletion.photos.len() < before {
+            files::write_json(&path, &deletion)?;
+        }
+    }
+    Ok(())
 }

@@ -3,8 +3,8 @@ use super::on_library;
 use crate::error::Result;
 use crate::index::Asset;
 use crate::library::{
-    Copies, FolderScan, ImportOptions, ImportReport, NewFolder, ReplaceReport, SourcePreview, SourceState,
-    Sync,
+    CopiedFrom, Copies, CopyReport, FolderScan, ImportOptions, ImportReport, LinkedPhotos, Links, NewFolder,
+    ReplaceReport, SourcePreview, SourceState, Sync,
 };
 use crate::state::AppState;
 use crate::vault::source::Source;
@@ -50,6 +50,30 @@ pub async fn replace_copies<R: Runtime>(
     on_library(&state, move |library| library.replace_copies(&id, emit_progress(app, IMPORT_PROGRESS))).await
 }
 
+#[tauri::command]
+pub async fn get_links(state: State<'_, AppState>, photos: LinkedPhotos) -> Result<Links> {
+    on_library(&state, move |library| library.links(&photos)).await
+}
+
+#[tauri::command]
+pub async fn copy_links<R: Runtime>(
+    app: AppHandle<R>,
+    state: State<'_, AppState>,
+    photos: LinkedPhotos,
+) -> Result<CopyReport> {
+    on_library(&state, move |library| library.copy_links(&photos, emit_progress(app, IMPORT_PROGRESS))).await
+}
+
+#[tauri::command]
+pub async fn set_source_linked(state: State<'_, AppState>, id: String, linked: bool) -> Result<SourceState> {
+    on_library(&state, move |library| library.set_linked(&id, linked)).await
+}
+
+#[tauri::command]
+pub async fn get_copied_from(state: State<'_, AppState>, id: i64) -> Result<Option<CopiedFrom>> {
+    on_library(&state, move |library| library.copied_from(id)).await
+}
+
 /// Not async, so it takes effect before a scan the page asks for next.
 #[tauri::command]
 pub fn stop_scan(state: State<AppState>) -> Result<()> {
@@ -81,8 +105,8 @@ pub async fn save_source(state: State<'_, AppState>, source: Source) -> Result<S
 }
 
 #[tauri::command]
-pub async fn remove_source(state: State<'_, AppState>, id: String, erase: bool) -> Result<()> {
-    on_library(&state, move |library| library.remove_source(&id, erase)).await
+pub async fn remove_source(state: State<'_, AppState>, id: String, forget: bool) -> Result<()> {
+    on_library(&state, move |library| library.remove_source(&id, forget)).await
 }
 
 #[tauri::command]

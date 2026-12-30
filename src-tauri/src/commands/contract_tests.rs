@@ -263,7 +263,7 @@ fn every_command_answers_the_page() {
         json!({ "sourceId": source["id"], "photos": ["01.jpg"], "bringBackPhotos": [], "review": true });
     let report = page.ok("import_folder", json!({ "source": card, "options": options }));
     assert_eq!(report["imported"], 1);
-    page.ok("remove_source", json!({ "id": source["id"], "erase": false }));
+    page.ok("remove_source", json!({ "id": source["id"], "forget": false }));
     assert_eq!(page.ok("list_sources", json!({})), json!([]));
 
     // Linked instead, its photos stay in the folder.
@@ -287,9 +287,28 @@ fn every_command_answers_the_page() {
         (&json!("only-here.jpg"), &json!("here"))
     );
     assert_eq!(page.ok("download_original", json!({ "id": photo["id"] }))[0]["id"], photo["id"]);
+    let which = json!({ "source": linked["id"] });
+    let links = page.ok("get_links", json!({ "photos": which }));
+    assert_eq!(keys(&links), set(&["count", "size", "onlineOnly", "downloadSize", "unavailable", "free"]));
+    assert_eq!(links["count"], 1);
+    let switched = page.ok("set_source_linked", json!({ "id": linked["id"], "linked": false }));
+    assert_eq!(switched["linked"], false);
+    let report = page.ok("copy_links", json!({ "photos": { "photos": [photo["id"]] } }));
+    assert_eq!(report, json!({ "copied": 1, "unavailable": 0, "failed": [], "stopped": false }));
+    let from = page.ok("get_copied_from", json!({ "id": photo["id"] }));
+    assert_eq!(
+        from,
+        json!({ "path": own.canonicalize().unwrap(), "isFile": true, "sourceId": linked["id"] })
+    );
+    assert_eq!(page.ok("count_deletions", json!({ "sourceId": linked["id"] })), 0);
+    let storage = page.ok("get_storage", json!({}));
+    assert_eq!(keys(&storage), set(&["pictures", "kept", "oldVaults", "disconnected", "deletions"]));
+    for command in ["clear_pictures", "clear_old_vaults", "forget_deletions"] {
+        page.ok(command, json!({}));
+    }
     let report = page.ok("delete_original", json!({ "id": photo["id"] }));
     assert_eq!(report, json!({ "deleted": 0, "failed": [] }));
-    page.ok("remove_source", json!({ "id": linked["id"], "erase": true }));
+    page.ok("remove_source", json!({ "id": linked["id"], "forget": true }));
     assert!(own.exists());
 
     let order = page.ok("get_sidebar_order", json!({}));
@@ -341,7 +360,7 @@ fn every_command_answers_the_page() {
     assert_eq!(page.ok("take_launch", json!({})), json!({ "updatedTo": null, "reopenVault": null }));
 
     // The index can be thrown away and rebuilt from the vault.
-    assert_eq!(page.ok("rebuild_index", json!({})), 6);
+    assert_eq!(page.ok("rebuild_index", json!({})), 7);
     assert_eq!(page.ok("sync_vault", json!({})), json!({ "changed": 0, "merged": 0 }));
     let rebuilt = page.ok("list_assets", json!({}));
     let rebuilt =
@@ -359,7 +378,7 @@ fn every_command_answers_the_page() {
     let removed = &page.ok("edit_assets", json!({ "ids": [id], "edit": edit }))[0];
     assert!(removed["deletedAt"].is_string());
     assert_eq!(page.ok("delete_for_good", json!({ "ids": [id] }))["deleted"], 1);
-    assert_eq!(page.ok("list_assets", json!({})).as_array().unwrap().len(), 5);
+    assert_eq!(page.ok("list_assets", json!({})).as_array().unwrap().len(), 6);
 
     let linked = json!({ "id": "", "name": "Card", "path": scan["path"], "linked": true });
     let linked = page.ok("save_source", json!({ "source": linked }));

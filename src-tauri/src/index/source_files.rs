@@ -4,7 +4,7 @@ use super::Index;
 use crate::error::Result;
 use crate::vault::linked;
 use rusqlite::OptionalExtension;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// By original filename and when taken: each photo's path, and whether it's in Recently Deleted.
 pub type ByNameAndTime = HashMap<(String, String), Vec<(String, bool)>>;
@@ -57,6 +57,17 @@ impl Index {
             Ok((r.get(0)?, SourceFile { stamp: r.get(1)?, hash: r.get(2)?, captured_at: r.get(3)? }))
         })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// The hash of every file read under `folder`, whether or not it's still there.
+    pub fn hashes_in(&self, folder: &str) -> Result<HashSet<String>> {
+        let conn = self.conn();
+        let mut stmt = conn.prepare(
+            "SELECT hash FROM source_files WHERE hash IS NOT NULL AND substr(path, 1, length(?1)) = ?1",
+        )?;
+        let folder = format!("{}/", folder.trim_end_matches('/'));
+        let hashes = stmt.query_map([folder], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+        Ok(hashes)
     }
 
     pub fn by_name_and_time(&self) -> Result<ByNameAndTime> {

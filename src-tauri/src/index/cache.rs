@@ -5,6 +5,7 @@
 use crate::content_hash;
 use crate::error::Result;
 use crate::media;
+use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -40,7 +41,6 @@ impl Cache {
     }
 
     /// A screen-sized JPEG for the loupe, made on first view.
-    /// Never pruned; add an LRU sweep if the previews folder gets big.
     pub fn preview(&self, photo: &Path, hash: &str) -> Result<PathBuf> {
         let path = self.sharded("previews", hash);
         make_once(&path, || media::thumbnail(photo, &path, PREVIEW_SIZE))?;
@@ -52,7 +52,6 @@ impl Cache {
     }
 
     /// The whole photo as a JPEG, for zooming in past the preview; made on first request.
-    /// Never pruned, and big; sweep it along with the previews.
     pub fn full(&self, photo: &Path, hash: &str) -> Result<PathBuf> {
         let path = self.sharded("full", hash);
         make_once(&path, || media::full_size(photo, &path))?;
@@ -65,9 +64,55 @@ impl Cache {
 
     /// A small copy with no metadata, as sent to Claude: ImageIO writes only the pixels.
     pub fn ai_copy(&self, photo: &Path, hash: &str) -> Result<PathBuf> {
-        let path = self.dir.join("ai").join(format!("{}.jpg", content_hash::hex(hash)));
+        let path = self.ai_path(hash);
         make_once(&path, || media::thumbnail(photo, &path, AI_COPY_SIZE))?;
         Ok(path)
+    }
+
+    fn ai_path(&self, hash: &str) -> PathBuf {
+        self.dir.join("ai").join(format!("{}.jpg", content_hash::hex(hash)))
+    }
+
+    /// Bytes of everything but thumbnails, and how many of those are of photos in `keep`.
+    pub fn pictures(&self, keep: &HashSet<String>) -> (u64, u64) {
+        let keep = hexes(keep);
+        let (mut all, mut kept) = (0, 0);
+        for file in self.picture_files() {
+            let size = fs::metadata(&file).map_or(0, |meta| meta.len());
+            all += size;
+            kept += if is_of(&file, &keep) { size } else { 0 };
+        }
+        (all, kept)
+    }
+
+    /// Delete them, but for the ones of photos in `keep`. Thumbnails stay: the grid needs them all,
+    /// and they're small.
+    pub fn clear_pictures(&self, keep: &HashSet<String>) -> Result<()> {
+        let keep = hexes(keep);
+        for file in self.picture_files().into_iter().filter(|file| !is_of(file, &keep)) {
+            fs::remove_file(file)?;
+        }
+        Ok(())
+    }
+
+    /// Delete everything made from a photo that has gone.
+    pub fn remove(&self, hash: &str) {
+        let made = ["previews", "full"].map(|kind| self.sharded(kind, hash));
+        for path in made.into_iter().chain([self.thumb_path(hash), self.ai_path(hash)]) {
+            let _ = fs::remove_file(path);
+        }
+    }
+
+    fn picture_files(&self) -> Vec<PathBuf> {
+        let mut files = Vec::new();
+        let mut dirs = ["previews", "full", "ai"].map(|kind| self.dir.join(kind)).to_vec();
+        while let Some(dir) = dirs.pop() {
+            for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
+                let is_dir = entry.file_type().is_ok_and(|kind| kind.is_dir());
+                if is_dir { dirs.push(entry.path()) } else { files.push(entry.path()) }
+            }
+        }
+        files
     }
 
     /// A thumbnail of a photo outside the vault, for choosing what to import.
@@ -87,6 +132,14 @@ impl Cache {
         let hex = content_hash::hex(hash);
         self.dir.join(kind).join(hex.get(..2).unwrap_or("00")).join(format!("{hex}.jpg"))
     }
+}
+
+fn hexes(hashes: &HashSet<String>) -> HashSet<&str> {
+    hashes.iter().map(|hash| content_hash::hex(hash)).collect()
+}
+
+fn is_of(file: &Path, hexes: &HashSet<&str>) -> bool {
+    file.file_stem().and_then(|stem| stem.to_str()).is_some_and(|stem| hexes.contains(stem))
 }
 
 fn make_once(out: &Path, make: impl FnOnce() -> Result<()>) -> Result<()> {

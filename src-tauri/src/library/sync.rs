@@ -37,7 +37,7 @@ impl Library {
         let mut photos: Vec<_> =
             files.iter().filter(|file| media::kind(file) == Kind::Photo).cloned().collect();
         let sources = source::load_all(root)?;
-        for source in sources.iter().filter(|source| source.linked) {
+        for source in &sources {
             let sidecars = linked::sidecars(root, &source.id)?;
             let named = sidecars.iter().map(|xmp| xmp.with_extension(""));
             photos.extend(named.filter(|photo| media::kind(photo) == Kind::Photo));
@@ -134,7 +134,7 @@ impl Library {
             // A vault without any of a kind has no folder for it.
             files.extend(std::fs::read_dir(dir).into_iter().flatten().flatten().map(|entry| entry.path()));
         }
-        for source in source::load_all(root)?.iter().filter(|source| source.linked) {
+        for source in &source::load_all(root)? {
             files.extend(linked::sidecars(root, &source.id)?);
         }
         files.retain(|file| self.can_have_versions(file));
