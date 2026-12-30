@@ -4,6 +4,10 @@ import { pluralize } from "@/lib/format";
 /** How many photos the vault has that it didn't before. */
 export const added = (report: ImportReport) => report.imported + report.restored;
 
+/** "restored" when all of them came out of Recently Deleted. */
+export const addedVerb = (report: ImportReport) =>
+  report.restored > 0 && report.imported === 0 ? "restored" : "added";
+
 export function reportTitle(report: ImportReport, linked = false): string {
   if (report.stopped) return `Stopped with ${pluralize(added(report), "photo")} added`;
   return report.restored && !report.imported
