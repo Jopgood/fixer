@@ -19,7 +19,11 @@ export function LinkedNotices({ source, assets }: { source: SourceState; assets:
       <Alert>
         <UnplugIcon />
         <AlertTitle>{source.name} is not connected</AlertTitle>
-        <AlertDescription>Showing previews. Connect it to view photos at full size.</AlertDescription>
+        <AlertDescription>
+          {assets.length > 0
+            ? "Showing previews. Connect it to view photos at full size."
+            : "No photos are linked from it. Connect it to sync."}
+        </AlertDescription>
       </Alert>
     );
   }
