@@ -14,7 +14,7 @@ import { useSourceCommands } from "@/hooks/use-source-commands";
 import { useUpdateSource, type SourceState, type SourceSync } from "@/lib/api/sources";
 import { homePath, placeNoun } from "@/lib/folder-photos";
 import { formatDayAndTime, formatSize, pluralize } from "@/lib/format";
-import { added } from "@/lib/import-report";
+import { added, addedVerb } from "@/lib/import-report";
 
 /** A source's rules, and the button that syncs it. */
 export function SourcePanel({
@@ -135,7 +135,9 @@ export function SourcePanel({
               {syncs.map((past) => (
                 <li key={past.importedAt} className="flex justify-between gap-3">
                   <span>{formatDayAndTime(past.importedAt)}</span>
-                  <span>{added(past).toLocaleString()} added</span>
+                  <span>
+                    {added(past).toLocaleString()} {addedVerb(past)}
+                  </span>
                 </li>
               ))}
             </ul>

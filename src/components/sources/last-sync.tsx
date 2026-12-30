@@ -5,7 +5,7 @@ import { Separator } from "@/components/ui/separator";
 import { useReview } from "@/hooks/use-review";
 import type { SourceState, SourceSync } from "@/lib/api/sources";
 import { pluralize } from "@/lib/format";
-import { added } from "@/lib/import-report";
+import { added, addedVerb } from "@/lib/import-report";
 import { isFromImport, undecidedIn } from "@/lib/review";
 
 /** What the latest sync did, and what it skipped because it was deleted before. */
@@ -18,7 +18,15 @@ export function LastSync({ sync, source }: { sync: SourceSync; source: SourceSta
     <section aria-label="Last sync" className="flex flex-col gap-3 rounded-lg border bg-card p-4">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="text-sm font-semibold">{pluralize(added(sync), "photo")} added</h2>
+          <h2 className="text-sm font-semibold">
+            {pluralize(added(sync), "photo")} {addedVerb(sync)}
+          </h2>
+          {sync.restored > 0 && (
+            <p className="text-muted-foreground">
+              {sync.imported > 0 && `${sync.restored.toLocaleString()} restored `}
+              {sync.imported > 0 ? "from" : "From"} Recently Deleted.
+            </p>
+          )}
           {sync.stopped && (
             <p className="text-muted-foreground">
               Stopped before the end. The next sync continues from here.
