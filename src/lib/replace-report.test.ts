@@ -14,6 +14,6 @@ test("replaceTitle says how many copies went and where they are", () => {
 test("replaceDetail says what stayed", () => {
   expect(replaceDetail(report)).toBeUndefined();
   expect(replaceDetail({ ...report, kept: 2, failed: ["a: b"] })).toBe(
-    "2 kept, not identical to their originals · 1 failed",
+    "2 kept, original changed since they were copied in · 1 failed",
   );
 });

@@ -1,12 +1,14 @@
 import { useCollections } from "@/lib/api/collections";
+import { useLibraryBusy } from "@/lib/api/library";
 import { useSources } from "@/lib/api/sources";
 import { revealInFinder, revealInVault } from "@/lib/api/vault";
 import type { Command } from "@/lib/commands";
-import { linkedSource, originalState } from "@/lib/originals";
+import { copyable, linkedSource, originalState } from "@/lib/originals";
 import { reported } from "@/lib/query-client";
 import { SHORTCUTS } from "@/lib/shortcuts";
 import { uiStore, useUi } from "@/stores/ui-store";
 
+import { useCopyLinks } from "@/hooks/use-copy-links";
 import { useEditTargets } from "@/hooks/use-edit-targets";
 import { useNewCollection } from "@/hooks/use-new-collection";
 import { useSelectionActions } from "@/hooks/use-selection-actions";
@@ -22,10 +24,13 @@ export function useSelectionCommands() {
   const { edit } = useSelectionActions();
   const newCollection = useNewCollection();
   const suggest = useSuggestFlow();
+  const copyLinks = useCopyLinks();
+  const busy = useLibraryBusy();
   const loupe = useUi((s) => s.loupe);
 
   const selected = focused !== null;
   const thisOne = many ? "selection" : "this photo";
+  const toCopy = copyable(targets, sources);
   const openCollection =
     view?.kind === "collection" ? collections.find((c) => c.id === view.collectionId) : undefined;
 
@@ -64,6 +69,16 @@ export function useSelectionCommands() {
       label: `Suggest again for ${thisOne}`,
       run: () => void suggest.ask(ids, true),
       enabled: ids.length > 0,
+    },
+    copyIntoVault: {
+      label:
+        many && toCopy.length < targets.length
+          ? `Copy ${toCopy.length.toLocaleString()} into the vault`
+          : !many && toCopy[0]?.link?.original === "onlineOnly"
+            ? "Download and copy into the vault"
+            : "Copy into the vault",
+      run: () => void copyLinks.ask({ photos: toCopy.map(({ id }) => id) }),
+      enabled: toCopy.length > 0 && !busy,
     },
     reveal: {
       label: "Reveal in Finder",

@@ -62,7 +62,7 @@ export function LastSync({ sync, source }: { sync: SourceSync; source: SourceSta
             {source.connected && (
               <Button variant="outline" size="sm" asChild>
                 <Link to="/sources/$sourceId/deleted" params={{ sourceId: source.id }}>
-                  Bring some back
+                  Choose photos
                 </Link>
               </Button>
             )}

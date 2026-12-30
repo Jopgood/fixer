@@ -1,3 +1,4 @@
+import { CopyIntoVaultButton } from "@/components/detail/copy-into-vault-button";
 import { DetailHeading } from "@/components/detail/detail-heading";
 import { PhotoFacts } from "@/components/detail/photo-facts";
 import { PhotoFields } from "@/components/detail/photo-fields";
@@ -23,6 +24,7 @@ export function ManyDetail({ assets }: { assets: Asset[] }) {
     <>
       <DetailHeading>{pluralize(assets.length, "photo")}</DetailHeading>
       <StartReviewButton command={selection} className="self-start" />
+      <CopyIntoVaultButton className="self-start" />
       <PhotoFields
         rating={assets.every((asset) => asset.rating === first.rating) ? first.rating : 0}
         tags={shared(assets, (asset) => asset.tags)}

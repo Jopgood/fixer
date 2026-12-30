@@ -1,7 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 
 import { useImportPhotos } from "@/hooks/use-import-photos";
-import { useTakeOutSource } from "@/hooks/use-take-out-source";
 import { useIsStoppingImport, useLibraryBusy, useStopImport, useSyncingSourceId } from "@/lib/api/library";
 import type { SourceState } from "@/lib/api/sources";
 import { revealInFinder } from "@/lib/api/vault";
@@ -13,7 +12,6 @@ export function useSourceCommands() {
   const navigate = useNavigate();
   const busy = useLibraryBusy();
   const { syncSource } = useImportPhotos();
-  const takeOut = useTakeOutSource();
   const syncingId = useSyncingSourceId();
   const { mutateAsync: stopImport } = useStopImport();
   const stopping = useIsStoppingImport();
@@ -39,8 +37,9 @@ export function useSourceCommands() {
         run: () => void revealInFinder(source.path).catch(reported),
         enabled: source.connected,
       },
-      remove: source.linked
-        ? { label: "Disconnect…", run: () => uiStore.actions.askToDisconnect(source.id) }
-        : { label: "Remove source", run: () => takeOut(source) },
+      remove: {
+        label: source.linked ? "Disconnect…" : "Remove source…",
+        run: () => uiStore.actions.askToDisconnect(source.id),
+      },
     }) satisfies Record<string, Command>;
 }

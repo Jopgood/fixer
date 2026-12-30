@@ -1,5 +1,5 @@
 import { HotkeysProvider } from "@tanstack/react-hotkeys";
-import { CheckIcon, StarIcon, Trash2Icon } from "lucide-react";
+import { CheckIcon, FolderSyncIcon, StarIcon, Trash2Icon } from "lucide-react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
@@ -18,7 +18,7 @@ import { useCopies, useSources } from "@/lib/api/sources";
 import { formatSize, pluralize } from "@/lib/format";
 import { uiStore, useUi } from "@/stores/ui-store";
 
-/** Asked before a linked source's copies in the vault go to the Mac's Trash. */
+/** Asked before the vault's copies of a source's photos go to the Mac's Trash. */
 export function ReplaceCopiesDialog() {
   const requested = useUi((s) => s.replaceCopiesRequest);
   const source = useSources().find(({ id }) => id === requested) ?? null;
@@ -27,6 +27,7 @@ export function ReplaceCopiesDialog() {
   const { replaceable, size } = useLastValue(source && copies) ?? copies;
   const replace = useReplaceCopies();
   const one = replaceable === 1;
+  const switching = useLastValue(source && !source.linked);
 
   return (
     <AlertDialog
@@ -54,8 +55,14 @@ export function ReplaceCopiesDialog() {
             </li>
             <li>
               <Trash2Icon />
-              Frees {formatSize(size)} once you empty the Trash.
+              Frees up to {formatSize(size)} once you empty the Trash.
             </li>
+            {switching && (
+              <li>
+                <FolderSyncIcon />
+                New photos from this folder will be linked.
+              </li>
+            )}
           </ul>
           <Alert variant="destructive">
             <AlertDescription>
@@ -65,7 +72,7 @@ export function ReplaceCopiesDialog() {
           </Alert>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={() => source && void replace(source.id)}>
+            <AlertDialogAction variant="destructive" onClick={() => source && void replace(source)}>
               {one ? "Replace copy" : "Replace copies"}
             </AlertDialogAction>
           </AlertDialogFooter>

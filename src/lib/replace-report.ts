@@ -11,7 +11,7 @@ export function replaceTitle({ replaced, stopped }: ReplaceReport): string {
 export function replaceDetail({ kept, failed }: ReplaceReport): string | undefined {
   const parts = [
     kept &&
-      `${kept.toLocaleString()} kept, not identical to ${kept === 1 ? "its original" : "their originals"}`,
+      `${kept.toLocaleString()} kept, original changed since ${kept === 1 ? "it was" : "they were"} copied in`,
     failed.length && `${failed.length.toLocaleString()} failed`,
   ];
   return parts.filter(Boolean).join(" · ") || undefined;

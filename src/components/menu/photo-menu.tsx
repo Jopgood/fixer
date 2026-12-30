@@ -40,7 +40,7 @@ export function PhotoMenu() {
         ],
         [photo.accept, photo.reject],
         aiEnabled ? [selected.suggest] : [],
-        [photo.rename, selected.reveal],
+        [photo.rename, selected.copyIntoVault, selected.reveal],
         [photo.delete],
       ]}
     />

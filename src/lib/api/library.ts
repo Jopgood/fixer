@@ -10,7 +10,13 @@ import {
 
 import { assetsQueryOptions } from "@/lib/api/assets";
 import { reviewsQueryOptions } from "@/lib/api/reviews";
-import { FOLDER_SCAN, SYNCS, sourcesQueryOptions, useSourcesSaved } from "@/lib/api/sources";
+import {
+  FOLDER_SCAN,
+  SYNCS,
+  sourcesQueryOptions,
+  useSourcesSaved,
+  type LinkedPhotos,
+} from "@/lib/api/sources";
 import { reloadVault } from "@/lib/api/vault";
 import { withEvents } from "@/lib/tauri";
 
@@ -56,7 +62,7 @@ export function useSyncingSourceId(): string | null {
 
 const STOP_IMPORT = ["stop-import"];
 
-/** Stop the import, source sync or replacing of copies that's running. Settles once it has stopped. */
+/** Stop the import, source sync, or swapping of copies and links that's running. Settles once it has stopped. */
 export function useStopImport() {
   return useMutation({ mutationKey: STOP_IMPORT, mutationFn: () => invoke<void>("stop_import") });
 }
@@ -162,8 +168,24 @@ const REPLACE = [...LIBRARY_WORK, "replace"];
 
 type ReplaceArgs = OnProgress & { sourceId: string };
 
-/** How long to leave between showing photos as they're linked. */
-const SHOW_LINKED_MS = 1000;
+/** How long to leave between showing photos as they're linked or copied. */
+const SHOW_CHANGED_MS = 1000;
+
+/** Run a command that changes photos one by one, showing them as it goes. */
+function showingPhotos<T>(
+  queryClient: QueryClient,
+  onProgress: OnProgress["onProgress"],
+  run: () => Promise<T>,
+) {
+  let shown = Date.now();
+  const onChanged = (progress: Progress) => {
+    onProgress(progress);
+    if (Date.now() - shown < SHOW_CHANGED_MS) return;
+    shown = Date.now();
+    void queryClient.invalidateQueries(assetsQueryOptions, { cancelRefetch: false });
+  };
+  return withEvents("import-progress", onChanged, run);
+}
 
 export function useReplaceCopies() {
   const queryClient = useQueryClient();
@@ -172,18 +194,8 @@ export function useReplaceCopies() {
     mutationKey: REPLACE,
     // Kept for `useKeptCopies`.
     gcTime: Infinity,
-    mutationFn: ({ sourceId, onProgress }: ReplaceArgs) => {
-      let shown = Date.now();
-      const onReplaced = (progress: Progress) => {
-        onProgress(progress);
-        if (Date.now() - shown < SHOW_LINKED_MS) return;
-        shown = Date.now();
-        void queryClient.invalidateQueries(assetsQueryOptions, { cancelRefetch: false });
-      };
-      return withEvents("import-progress", onReplaced, () =>
-        invoke<ReplaceReport>("replace_copies", { id: sourceId }),
-      );
-    },
+    mutationFn: ({ sourceId, onProgress }: ReplaceArgs) =>
+      showingPhotos(queryClient, onProgress, () => invoke<ReplaceReport>("replace_copies", { id: sourceId })),
     // A failure part way leaves the ones before it replaced.
     onSettled: () => reloadImported(queryClient),
   });
@@ -208,6 +220,44 @@ export function useKeptCopies(sourceId: string): number {
     select: ({ state }) => (state.data as ReplaceReport).kept,
   });
   return kept.at(-1) ?? 0;
+}
+
+/** What copying linked photos into the vault did (mirrors `CopyReport` in Rust). */
+export type CopyReport = {
+  copied: number;
+  /** Still linked: their originals are missing or not connected. */
+  unavailable: number;
+  /** `<file>: <reason>` for each. */
+  failed: string[];
+  stopped: boolean;
+};
+
+const COPY_LINKS = [...LIBRARY_WORK, "copy-links"];
+
+type CopyLinksArgs = OnProgress & { photos: LinkedPhotos };
+
+export function useCopyLinks() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationKey: COPY_LINKS,
+    mutationFn: ({ photos, onProgress }: CopyLinksArgs) =>
+      showingPhotos(queryClient, onProgress, () => invoke<CopyReport>("copy_links", { photos })),
+    // A failure part way leaves the ones before it copied.
+    onSettled: () => reloadImported(queryClient),
+  });
+}
+
+/** The source all of whose linked photos are being copied into the vault. */
+export function useCopyingSourceId(): string | null {
+  const [sourceId] = useMutationState({
+    filters: { mutationKey: COPY_LINKS, status: "pending" },
+    select: ({ state }) => {
+      const { photos } = state.variables as CopyLinksArgs;
+      return "source" in photos ? photos.source : null;
+    },
+  });
+  return sourceId ?? null;
 }
 
 /** Rebuild the index from the sidecars alone. Resolves to how many photos it found. */

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { originalState, totalSize, withoutPreview } from "@/lib/originals";
+import { copyable, originalState, sourcePhotos, totalSize, withoutPreview } from "@/lib/originals";
 import { makeAsset } from "@/test/fixtures";
 
 const link = { source: "a", path: "one.jpg", original: "here" as const, size: 10 };
@@ -25,4 +25,28 @@ test("withoutPreview leaves out online-only photos that were downloaded before",
 
 test("totalSize counts linked originals only", () => {
   expect(totalSize([makeAsset({ link }), makeAsset({ link }), makeAsset()])).toBe(20);
+});
+
+test("copyable leaves out photos in the vault, and ones whose originals can't be read", () => {
+  const sources = [
+    { id: "a", connected: true },
+    { id: "b", connected: false },
+  ];
+  const here = makeAsset({ id: 1, link });
+  const online = makeAsset({ id: 2, link: { ...link, original: "onlineOnly" } });
+  const missing = makeAsset({ id: 3, link: { ...link, original: "missing" } });
+  const offline = makeAsset({ id: 4, link: { ...link, source: "b" } });
+  expect(copyable([here, online, missing, offline, makeAsset({ id: 5 })], sources)).toEqual([here, online]);
+});
+
+test("sourcePhotos tells a source's links from what its syncs copied in", () => {
+  const importedAt = "2026-12-01T10:00:00Z";
+  const linked = makeAsset({ id: 1, importedAt, link });
+  const copied = makeAsset({ id: 2, importedAt });
+  const elsewhere = makeAsset({ id: 3, importedAt, link: { ...link, source: "b" } });
+  const byHand = makeAsset({ id: 4, importedAt: "2026-12-02T10:00:00Z" });
+  expect(sourcePhotos([linked, copied, elsewhere, byHand], "a", [{ importedAt }])).toEqual({
+    linked: [linked],
+    copied: [copied],
+  });
 });
