@@ -217,7 +217,7 @@ export function useSaveSource() {
   return useMutation({
     scope: SAVE_SOURCE,
     mutationFn: (source: Source) => invoke<SourceState>("save_source", { source }),
-    onSuccess: ({ linked }) => reloadSources(queryClient, linked),
+    onSuccess: () => reloadSources(queryClient, true),
   });
 }
 

@@ -158,6 +158,7 @@ impl Library {
                 source_id: Some(source.id.clone()),
                 folders: Vec::new(),
                 latest: None,
+                replaced_links: true,
                 report: ImportReport::default(),
             },
         })
@@ -324,6 +325,31 @@ mod tests {
         assert_eq!(link(&drive.library, &drive.path), drive.id);
         drive.sync();
         assert_eq!(drive.photo("01.jpg").rating, 5);
+    }
+
+    #[test]
+    fn undoing_a_disconnect_brings_back_the_links_of_a_source_that_copies() {
+        let drive = Drive::new();
+        let library = &drive.library;
+        library.set_linked(&drive.id, false).unwrap();
+        drive.edit("01.jpg", Edit::Rating(5));
+        let source = drive.source();
+        library.remove_source(&drive.id, false).unwrap();
+        library.save_source(source).unwrap();
+        assert_eq!((library.assets().unwrap().len(), drive.photo("01.jpg").rating), (3, 5));
+        assert_eq!((drive.sync().imported, library.assets().unwrap().len()), (0, 3));
+    }
+
+    #[test]
+    fn links_that_are_not_indexed_are_kept_when_a_source_is_removed() {
+        let drive = Drive::new();
+        let library = &drive.library;
+        library.set_linked(&drive.id, false).unwrap();
+        let photos: Vec<_> = library.assets().unwrap().into_iter().map(|photo| photo.path).collect();
+        library.index.remove(&photos).unwrap();
+        library.remove_source(&drive.id, false).unwrap();
+        assert_eq!(linked::sidecars(&library.vault.path, &drive.id).unwrap().len(), 3);
+        assert_eq!(library.storage().unwrap().disconnected.len(), 1);
     }
 
     #[test]

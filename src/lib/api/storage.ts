@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { invoke } from "@tauri-apps/api/core";
 
+import { resetPreviews } from "@/lib/api/assets";
+
 /** A folder taken out of Fixer whose photos' tags and ratings were kept. */
 export type DisconnectedFolder = { id: string; name: string; path: string; photos: number; size: number };
 
@@ -34,6 +36,9 @@ export function useClearStorage() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (what: Clear) => invoke<void>(what),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: STORAGE }),
+    onSettled: (_data, _error, what) => {
+      if (what === "clear_pictures") resetPreviews(queryClient);
+      return queryClient.invalidateQueries({ queryKey: STORAGE });
+    },
   });
 }

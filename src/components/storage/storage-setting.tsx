@@ -69,7 +69,7 @@ export function StorageSetting() {
           <ConfirmButton
             label="Erase"
             title={`Erase tags and ratings for ${name}?`}
-            description={`The tags and ratings of ${pluralize(photos, "photo")} move to the Trash. Original files are not deleted.`}
+            description={`The tags and ratings of ${pluralize(photos, "photo")} move to the Trash. Original files are not deleted. If you add this folder again, photos you deleted come back.`}
             disabled={busy}
             onConfirm={() => run(removeSource.mutateAsync({ id, forget: true }), "Tags and ratings erased")}
           />

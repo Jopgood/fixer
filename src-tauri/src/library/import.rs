@@ -127,7 +127,7 @@ impl Library {
             return Ok(ImportReport { stopped: true, ..Default::default() });
         }
         let link = source.as_ref().filter(|source| source.linked);
-        if let Some(source) = link {
+        if let Some(source) = &source {
             self.index_linked(source)?;
         }
         // One that copies can have photos it linked before.
@@ -178,6 +178,7 @@ impl Library {
             source_id,
             folders: Vec::new(),
             latest: None,
+            replaced_links: false,
             report,
         };
         let already = total - new.len();

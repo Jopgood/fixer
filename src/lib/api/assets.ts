@@ -222,6 +222,12 @@ export function fullPreviewQueryOptions(id: number) {
   });
 }
 
+/** Ask for every preview and full-size copy again, once their files have been deleted. */
+export function resetPreviews(queryClient: QueryClient) {
+  void queryClient.resetQueries({ queryKey: ["preview"] });
+  void queryClient.resetQueries({ queryKey: ["full-preview"] });
+}
+
 /** Fetch a linked original its cloud service keeps online, and make its preview. */
 export function useDownloadOriginal() {
   const queryClient = useQueryClient();

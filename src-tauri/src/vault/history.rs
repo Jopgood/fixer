@@ -27,6 +27,9 @@ pub struct Import<R> {
     /// When the newest photo it looked at was taken. `None` until it has finished.
     #[serde(default)]
     pub latest: Option<String>,
+    /// Its photos were linked before, and were copied in place of their links.
+    #[serde(default)]
+    pub replaced_links: bool,
     #[serde(flatten)]
     pub report: R,
 }

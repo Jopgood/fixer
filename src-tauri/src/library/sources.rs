@@ -253,9 +253,7 @@ impl Library {
             let _editing = self.lock_edits();
             source::save(&self.vault.path, source)?
         };
-        if source.linked {
-            self.index_linked(&source)?;
-        }
+        self.index_linked(&source)?;
         Ok(self.source_state(source))
     }
 
@@ -274,14 +272,16 @@ impl Library {
     /// sidecars are kept for when the folder is linked again. With `forget` those go to the Mac's
     /// Trash, and photos from it that were deleted can be imported again. The folder isn't touched.
     pub fn remove_source(&self, id: &str, forget: bool) -> Result<()> {
-        let _busy = self.lock();
-        let _editing = self.lock_edits();
         let source = source::load(&self.vault.path, id)?;
+        // Another Mac's sidecars may not be in the index yet.
+        let has_links = source.linked || !linked::sidecars(&self.vault.path, id)?.is_empty();
+        let _busy = has_links.then(|| self.lock());
+        let _editing = self.lock_edits();
         let photos: Vec<_> = self.index.linked(id)?.into_iter().map(|row| row.path).collect();
         if forget {
             self.forget_deletions_from(id)?;
         }
-        if forget || (!source.linked && photos.is_empty()) {
+        if forget || !has_links {
             let sidecars = linked::dir(&self.vault.path, id);
             if sidecars.exists() {
                 trash::put(&sidecars)?;
@@ -332,8 +332,7 @@ impl Library {
     /// What a source has brought in, newest first.
     pub fn syncs(&self, id: &str) -> Result<Vec<Sync>> {
         let mut syncs = history::imports::<ImportReport>(&self.vault.path)?;
-        // The others are of photos copied in place of their links, or were cut short.
-        syncs.retain(|sync| sync.source_id.as_deref() == Some(id) && sync.report.did_something());
+        syncs.retain(|sync| sync.source_id.as_deref() == Some(id) && !sync.replaced_links);
         Ok(syncs)
     }
 }
@@ -591,6 +590,19 @@ mod tests {
     }
 
     #[test]
+    fn a_sync_cut_short_before_it_counted_a_photo_is_listed() {
+        let (_tmp, library, card) = new_card();
+        let id = keep(&library, Source { name: "Card".into(), path: card, ..Default::default() });
+        let quits = std::panic::AssertUnwindSafe(|| {
+            library.sync_source(&id, ImportOptions::default(), |done, _| assert!(done < 5, "quit"))
+        });
+        assert!(std::panic::catch_unwind(quits).is_err());
+        let syncs = library.syncs(&id).unwrap();
+        assert_eq!((syncs.len(), syncs[0].report.imported), (1, 0));
+        assert_eq!(library.assets().unwrap()[0].imported_at, syncs[0].imported_at);
+    }
+
+    #[test]
     fn a_stopped_sync_keeps_what_it_copied_and_is_carried_on() {
         let (_tmp, library, card) = new_card();
         let id = keep(&library, Source { name: "Card".into(), path: card.clone(), ..Default::default() });
@@ -666,6 +678,28 @@ mod tests {
         library.scan_folder(&card, |_, _| {}).unwrap();
         let saved = library.index.source_file(&file.to_string_lossy(), &vault::stamp(&file)).unwrap();
         assert_eq!(saved, None);
+    }
+
+    #[test]
+    fn a_source_with_no_links_can_be_removed_during_an_import() {
+        let (_tmp, library, card) = new_card();
+        let id = keep(&library, Source { name: "Card".into(), path: card.clone(), ..Default::default() });
+        let other = copy_fixture("source", &card.with_file_name("OTHER"));
+        let removed = std::cell::Cell::new(false);
+        std::thread::scope(|scope| {
+            let progress = |done, _| {
+                if done == 1 {
+                    let (sent, received) = std::sync::mpsc::channel();
+                    let (library, id) = (&library, &id);
+                    scope.spawn(move || sent.send(library.remove_source(id, false)));
+                    let result = received.recv_timeout(std::time::Duration::from_secs(5));
+                    removed.set(result.is_ok_and(|result| result.is_ok()));
+                }
+            };
+            library.import(&other, &ImportOptions::default(), progress).unwrap();
+        });
+        assert!(removed.get(), "it waited for the import");
+        assert!(library.sources().unwrap().is_empty());
     }
 
     #[test]
