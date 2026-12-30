@@ -248,7 +248,8 @@ fn every_command_answers_the_page() {
             "linked",
             "disconnected",
             "connected",
-            "syncing"
+            "syncing",
+            "memoryCard"
         ])
     );
     assert_eq!(page.ok("list_sources", json!({})), json!([source]));

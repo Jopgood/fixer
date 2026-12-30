@@ -24,13 +24,17 @@ export function SourceStorage({
   return (
     <section className="flex flex-col gap-3">
       <h2 className="font-semibold">Photos</h2>
-      <StorageChoice
-        linked={source.linked}
-        disabled={busy}
-        onChange={setLinked}
-        copyNote={`Deleting files from this ${placeNoun(source.path)} does not affect your vault.`}
-        linkNote="These photos are not backed up by Fixer."
-      />
+      {source.memoryCard ? (
+        <p className="text-muted-foreground">Photos on memory cards are always copied into the vault.</p>
+      ) : (
+        <StorageChoice
+          linked={source.linked}
+          disabled={busy}
+          onChange={setLinked}
+          copyNote={`Deleting files from this ${placeNoun(source.path)} does not affect your vault.`}
+          linkNote="These photos are not backed up by Fixer."
+        />
+      )}
       {linked.length > 0 && (
         <p className="text-muted-foreground">
           {linked.length.toLocaleString()} linked{size > 0 && ` (${formatSize(size)})`}

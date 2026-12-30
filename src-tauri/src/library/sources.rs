@@ -29,6 +29,8 @@ pub struct SourceState {
     pub connected: bool,
     /// It's syncing by itself now.
     pub syncing: bool,
+    /// On a camera's card, whose photos are always copied.
+    pub memory_card: bool,
 }
 
 /// One time a source brought photos in.
@@ -311,7 +313,12 @@ impl Library {
 
     fn source_state(&self, source: Source) -> SourceState {
         let syncing = self.syncing().as_ref() == Some(&source.id);
-        SourceState { connected: source.path.is_dir(), syncing, source }
+        SourceState {
+            connected: source.path.is_dir(),
+            syncing,
+            memory_card: linked::is_on_memory_card(&source.path),
+            source,
+        }
     }
 
     pub fn set_syncing(&self, id: Option<&str>) {

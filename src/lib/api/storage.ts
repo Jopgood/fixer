@@ -17,7 +17,7 @@ export type Storage = {
   deletions: number;
 };
 
-const STORAGE = ["storage"];
+export const STORAGE = ["storage"];
 
 export function useStorage() {
   return useQuery({
@@ -34,15 +34,6 @@ export function useClearStorage() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (what: Clear) => invoke<void>(what),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: STORAGE }),
-  });
-}
-
-/** Move the tags and ratings kept for a disconnected folder to the Mac's Trash. */
-export function useEraseFolder() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (id: string) => invoke<void>("remove_source", { id, forget: true }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: STORAGE }),
   });
 }

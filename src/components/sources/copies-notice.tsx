@@ -18,11 +18,11 @@ export function CopiesNotice({ source }: { source: SourceState }) {
       {count > kept && (
         <Alert>
           <CopyCheckIcon />
-          <AlertTitle>{pluralize(count, "photo")} already in your vault</AlertTitle>
+          <AlertTitle className="line-clamp-none">
+            {pluralize(count, "photo")} already in your vault
+          </AlertTitle>
           <AlertDescription>
-            {count === 1
-              ? "It was copied in earlier, so it is not linked."
-              : "They were copied in earlier, so they are not linked."}
+            {count === 1 ? "It is a copy, so it is not linked." : "They are copies, so they are not linked."}
           </AlertDescription>
           {replaceable > 0 && (
             <AlertAction>
@@ -36,7 +36,7 @@ export function CopiesNotice({ source }: { source: SourceState }) {
       {kept > 0 && (
         <Alert>
           <InfoIcon />
-          <AlertTitle>{pluralize(kept, "copy", "copies")} kept</AlertTitle>
+          <AlertTitle className="line-clamp-none">{pluralize(kept, "copy", "copies")} kept</AlertTitle>
           <AlertDescription>
             {kept === 1
               ? "The original has changed since it was copied in."

@@ -124,19 +124,20 @@ The core loop is import a folder, describe it once, then go through its photos w
 - Its photos can be looked through before a sync, newest first and a page at a time, and any of them left out. Nothing is copied until it syncs
 - It syncs when asked, or automatically when it’s connected and when something in it changes. A sync only adds: emptying the folder never removes anything from the vault
 - Each sync goes into folders by the day the photos were taken
-- Photos deleted in Fixer stay out of a sync. They can be included for one sync, or picked from a list of what was deleted before: ones in Recently Deleted come back with their tags and rating, ones deleted for good are copied again as new
+- Photos deleted in Fixer stay out of a sync. They can be included for one sync, or picked from a list of what was deleted before: ones in Recently Deleted come back with their tags and rating, ones deleted for good are copied again as new. Fixer can also forget what was deleted, for one source when it is removed or for the whole vault in Settings
 - A source has its own setting for whether the photos it brings in wait to be reviewed, on for a new one
 - Removing a source keeps every photo it brought in
 
 **Linked folders**
 
 - A folder added as a source can be copied into the vault or left where it is. It can’t be changed afterwards. Photos on memory cards are always copied
+- Linked photos can be copied into the vault, one at a time or a whole folder at once, keeping tags, ratings and collections. A source can be switched between copying and linking at any time. Memory cards are always copied
 - Photos in a linked folder that were copied into the vault earlier can be replaced with links while the folder is connected. A copy moves to the Mac’s Trash only once its original is found to be identical. Tags, ratings and collections are kept
 - For a linked folder Fixer keeps previews, tags and ratings, and writes nothing to the folder. It is not a backup of the originals
 - When the folder is not connected its photos stay in the library and can be browsed, searched, tagged and rated. Viewing at full size needs the original
 - Originals a cloud service keeps online only are never downloaded without asking. One that has never been downloaded has no preview
 - A photo is marked when its original is not connected, online only or not found
-- Disconnecting a linked folder hides its photos. Their tags and ratings are kept and come back when the same folder is linked again, unless the person chooses to erase them
+- Disconnecting a linked folder hides its photos. Their tags and ratings are kept and come back when the same folder is linked again, unless the person chooses to forget the folder. Then they move to the Mac’s Trash, and photos deleted from it can be added again
 - Removing a linked photo only hides it. Its original is deleted one photo at a time from Recently Deleted, after a confirmation. Automatic clear-out and deleting several at once leave linked originals alone
 
 **Splitting a batch into shoots (on hold: not decided yet)**
@@ -172,6 +173,8 @@ The core loop is import a folder, describe it once, then go through its photos w
 
 - Virtualised grid for thousands of thumbnails, with a filter bar
 - Filter bar: quick filters that suit the view (Favourites, Untagged, Film…), then a filter menu (⇧F) for tag, place, collection, rating, shot date, film stock, camera and lens. Each filter is a chip reading “is”, “is any of” or “is not”, and only values that would narrow the view are offered. Search takes the bar's place on Cmd+F
+- Settings show what Fixer keeps for the vault on this Mac (cached pictures, tags of disconnected folders, remembered deletions) and clear each one
+- The detail panel says whether a photo is in the vault or linked, which source it came from, its original’s path and when it was imported
 - The detail panel on the right can be hidden (Cmd+I, or the button beside the filter button) to give the photos its room. Fixer remembers the choice, and asking to rename or tag a photo brings the panel back
 - Loupe for one frame at a time, with shortcuts: arrows to move, 0–5 to rate, P/X to pick or reject, T to tag, C to add to a collection
 - Multi-select to apply tags or collections to many frames at once

@@ -13,6 +13,7 @@ import { useState } from "react";
 import { assetsQueryOptions } from "@/lib/api/assets";
 import type { ImportReport, Progress } from "@/lib/api/library";
 import { reviewsQueryOptions } from "@/lib/api/reviews";
+import { STORAGE } from "@/lib/api/storage";
 import { withEvents } from "@/lib/tauri";
 
 export type LeftOut = { path: string; takenAt: string | null };
@@ -42,6 +43,8 @@ export type SourceState = Source & {
   connected: boolean;
   /** It's syncing by itself now. */
   syncing: boolean;
+  /** On a camera's card, whose photos are always copied. */
+  memoryCard: boolean;
 };
 
 /** One time a source brought photos in. */
@@ -222,6 +225,7 @@ export function useSaveSource() {
 function reloadSources(queryClient: QueryClient, photos: boolean) {
   return Promise.all([
     queryClient.invalidateQueries(sourcesQueryOptions),
+    queryClient.invalidateQueries({ queryKey: STORAGE }),
     photos && queryClient.invalidateQueries({ queryKey: assetsQueryOptions.queryKey }),
     photos && queryClient.invalidateQueries({ queryKey: reviewsQueryOptions.queryKey }),
   ]);

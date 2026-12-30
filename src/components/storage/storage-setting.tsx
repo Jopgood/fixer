@@ -5,7 +5,8 @@ import { StorageRow } from "@/components/storage/storage-row";
 import { Button } from "@/components/ui/button";
 import { ItemGroup } from "@/components/ui/item";
 import { useLibraryBusy } from "@/lib/api/library";
-import { useClearStorage, useEraseFolder, useStorage } from "@/lib/api/storage";
+import { useRemoveSource } from "@/lib/api/sources";
+import { useClearStorage, useStorage } from "@/lib/api/storage";
 import { homePath } from "@/lib/folder-photos";
 import { formatSize, pluralize } from "@/lib/format";
 import { reported } from "@/lib/query-client";
@@ -14,21 +15,25 @@ import { reported } from "@/lib/query-client";
 export function StorageSetting() {
   const storage = useStorage();
   const clear = useClearStorage();
-  const erase = useEraseFolder();
+  const removeSource = useRemoveSource();
   const libraryBusy = useLibraryBusy();
   if (!storage) return null;
 
   const { pictures, kept, oldVaults, disconnected, deletions } = storage;
-  const busy = libraryBusy || clear.isPending || erase.isPending;
+  const busy = libraryBusy || clear.isPending || removeSource.isPending;
   const run = (work: Promise<void>, done: string) => void work.then(() => toast(done)).catch(reported);
 
   return (
-    <ItemGroup className="w-full divide-y divide-border rounded-lg border">
+    <ItemGroup className="w-full rounded-lg border [&>*+*]:rounded-t-none [&>*+*]:border-t-border">
       <StorageRow
         title="Cached pictures"
-        note={`${formatSize(pictures)} of previews and full-size pictures, made again when needed.${
-          kept > 0 ? ` ${formatSize(kept)} is kept because the originals are not available.` : ""
-        }`}
+        note={
+          pictures > 0
+            ? `${formatSize(pictures)} of previews and full-size pictures, made again when needed.${
+                kept > 0 ? ` ${formatSize(kept)} is kept because the originals are not available.` : ""
+              }`
+            : "No previews or full-size pictures are cached."
+        }
       >
         <Button
           variant="outline"
@@ -66,7 +71,7 @@ export function StorageSetting() {
             title={`Erase tags and ratings for ${name}?`}
             description={`The tags and ratings of ${pluralize(photos, "photo")} move to the Trash. Original files are not deleted.`}
             disabled={busy}
-            onConfirm={() => run(erase.mutateAsync(id), "Tags and ratings erased")}
+            onConfirm={() => run(removeSource.mutateAsync({ id, forget: true }), "Tags and ratings erased")}
           />
         </StorageRow>
       ))}

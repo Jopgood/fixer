@@ -1,7 +1,7 @@
 import { HotkeysProvider } from "@tanstack/react-hotkeys";
 import { useQuery } from "@tanstack/react-query";
 import { CopyIcon, EyeOffIcon, HardDriveIcon } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import {
   AlertDialog,
@@ -39,8 +39,9 @@ export function DisconnectDialog() {
   const busy = useLibraryBusy();
   const [forget, setForget] = useState(false);
 
-  const now = shown && sourcePhotos(assets, shown.id, syncs ?? []);
-  const { linked, copied } = useLastValue(source && now) ?? { linked: [], copied: [] };
+  const id = source?.id;
+  const now = useMemo(() => (id ? sourcePhotos(assets, id, syncs ?? []) : null), [assets, id, syncs]);
+  const { linked, copied } = useLastValue(now) ?? { linked: [], copied: [] };
   const isLinked = linked.length > 0 || !!shown?.linked;
   const verb = shown?.linked ? "Disconnect" : "Remove";
 
@@ -90,7 +91,7 @@ export function DisconnectDialog() {
             <Button
               variant="outline"
               size="sm"
-              className="self-start"
+              className="justify-self-start"
               disabled={busy}
               onClick={() => {
                 close();
