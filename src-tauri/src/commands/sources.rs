@@ -2,7 +2,10 @@ use super::library::{IMPORT_PROGRESS, emit_progress};
 use super::on_library;
 use crate::error::Result;
 use crate::index::Asset;
-use crate::library::{FolderScan, ImportOptions, ImportReport, NewFolder, SourcePreview, SourceState, Sync};
+use crate::library::{
+    Copies, FolderScan, ImportOptions, ImportReport, NewFolder, ReplaceReport, SourcePreview, SourceState,
+    Sync,
+};
 use crate::state::AppState;
 use crate::vault::source::Source;
 use std::path::Path;
@@ -34,8 +37,17 @@ pub async fn preview_source<R: Runtime>(
 }
 
 #[tauri::command]
-pub async fn count_copies(state: State<'_, AppState>, id: String) -> Result<usize> {
-    on_library(&state, move |library| library.count_copies(&id)).await
+pub async fn get_copies(state: State<'_, AppState>, id: String) -> Result<Copies> {
+    on_library(&state, move |library| library.copies(&id)).await
+}
+
+#[tauri::command]
+pub async fn replace_copies<R: Runtime>(
+    app: AppHandle<R>,
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<ReplaceReport> {
+    on_library(&state, move |library| library.replace_copies(&id, emit_progress(app, IMPORT_PROGRESS))).await
 }
 
 /// Not async, so it takes effect before a scan the page asks for next.

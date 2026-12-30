@@ -250,7 +250,13 @@ impl Library {
     }
 
     /// Give a linked photo another path in the vault. Edits are locked.
-    fn move_photo(&self, from: &Path, to: &Path, original: Original, size: Option<i64>) -> Result<()> {
+    pub(super) fn move_photo(
+        &self,
+        from: &Path,
+        to: &Path,
+        original: Original,
+        size: Option<i64>,
+    ) -> Result<()> {
         linked::move_sidecar(&sidecar::path_for(from), &sidecar::path_for(to))?;
         let new_path = relative_path(&self.vault.path, to);
         self.index.moved(&relative_path(&self.vault.path, from), &new_path)?;
@@ -335,7 +341,7 @@ impl Library {
     }
 
     /// Made while the original is here, for when it isn't. A failure means a blank tile.
-    fn make_preview(&self, file: &Path, hash: &str) {
+    pub(super) fn make_preview(&self, file: &Path, hash: &str) {
         match self.cache.preview(file, hash) {
             Ok(preview) => self.cache.ensure_thumb(&preview, hash),
             Err(e) => eprintln!("{}: {e}", file.display()),
@@ -343,13 +349,13 @@ impl Library {
     }
 }
 
-fn linked_file(file: &Path) -> LinkedFile {
+pub(super) fn linked_file(file: &Path) -> LinkedFile {
     // Stamped before reading, so a change made during the read is caught next time.
     let stamp = linked::file_stamp(file);
     LinkedFile { stamp, info: media::read(file).unwrap_or_default() }
 }
 
-fn size(file: &Path) -> Option<i64> {
+pub(super) fn size(file: &Path) -> Option<i64> {
     fs::metadata(file).ok().and_then(|meta| meta.len().try_into().ok())
 }
 
@@ -432,12 +438,6 @@ mod tests {
     fn link(library: &Library, path: &Path) -> String {
         let source = Source { name: "Drive".into(), path: path.into(), linked: true, ..Default::default() };
         library.save_source(source).unwrap().source.id
-    }
-
-    #[cfg(target_os = "macos")]
-    fn set_online_only(file: &Path, on: bool) {
-        let flag = if on { "nodump" } else { "dump" };
-        assert!(std::process::Command::new("chflags").arg(flag).arg(file).status().unwrap().success());
     }
 
     fn files(dir: &Path) -> Vec<(PathBuf, String)> {
@@ -686,7 +686,7 @@ mod tests {
         drive.library.import(&copy, &ImportOptions::default(), |_, _| {}).unwrap();
         drive.sync();
 
-        let count = || drive.library.count_copies(&drive.source().id).unwrap();
+        let count = || drive.library.copies(&drive.source().id).unwrap().count;
         assert_eq!(count(), 2);
         fs::remove_file(drive.path.join("02.jpg")).unwrap();
         assert_eq!(count(), 1);

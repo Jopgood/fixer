@@ -15,6 +15,7 @@ import { useLibraryCommands } from "@/hooks/use-library-commands";
 import { useCheckForUpdates } from "@/hooks/use-check-for-updates";
 import { useCheckVault } from "@/hooks/use-check-vault";
 import { useRebuild } from "@/hooks/use-rebuild";
+import { useReplaceCommand } from "@/hooks/use-replace-command";
 import { useRestart } from "@/hooks/use-restart";
 import { useFinishReview } from "@/hooks/use-finish-review";
 import { useReview } from "@/hooks/use-review";
@@ -95,11 +96,13 @@ export function useCommands(): CommandGroup[] {
     enabled: view !== null && filters.active,
   };
 
+  const replaceCopies = useReplaceCommand(openSource);
   const openSourceCommands = openSource && sourceCommands(openSource);
 
   const library: Command[] = [
     ...(openSourceCommands
       ? [
+          replaceCopies,
           { ...openSourceCommands.reveal, label: "Show source in Finder" },
           {
             ...openSourceCommands.remove,

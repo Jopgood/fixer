@@ -95,14 +95,27 @@ export const syncsQueryOptions = (id: string) =>
     queryFn: () => invoke<SourceSync[]>("list_syncs", { id }),
   });
 
-/** How many photos in a source's folder the vault already has copies of. */
-export const copiesQueryOptions = (id: string) =>
-  queryOptions({
-    queryKey: [...SYNCS, id, "copies"],
-    queryFn: () => invoke<number>("count_copies", { id }),
+/** Photos in a linked source's folder that the vault has copies of (mirrors `Copies` in Rust). */
+export type Copies = {
+  count: number;
+  /** An online-only original can't be compared with its copy, so its copy can't be replaced. */
+  replaceable: number;
+  /** Bytes the replaceable ones take up in the vault. */
+  size: number;
+};
+
+const NO_COPIES: Copies = { count: 0, replaceable: 0, size: 0 };
+
+export function useCopies(source: SourceState | undefined): Copies {
+  const { data = NO_COPIES } = useQuery({
+    queryKey: [...SYNCS, source?.id, "copies"],
+    queryFn: () => invoke<Copies>("get_copies", { id: source?.id }),
+    enabled: !!source?.linked && source.connected,
     // Deleting or restoring a copy changes it.
     staleTime: 0,
   });
+  return data;
+}
 
 /** Read a folder, stopping when `signal` says nobody is waiting for it any more. */
 function readFolder<T>(

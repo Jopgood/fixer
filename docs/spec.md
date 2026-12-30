@@ -131,6 +131,7 @@ The core loop is import a folder, describe it once, then go through its photos w
 **Linked folders**
 
 - A folder added as a source can be copied into the vault or left where it is. It can’t be changed afterwards. Photos on memory cards are always copied
+- Photos in a linked folder that were copied into the vault earlier can be replaced with links while the folder is connected. A copy moves to the Mac’s Trash only once its original is found to be identical. Tags, ratings and collections are kept
 - For a linked folder Fixer keeps previews, tags and ratings, and writes nothing to the folder. It is not a backup of the originals
 - When the folder is not connected its photos stay in the library and can be browsed, searched, tagged and rated. Viewing at full size needs the original
 - Originals a cloud service keeps online only are never downloaded without asking. One that has never been downloaded has no preview

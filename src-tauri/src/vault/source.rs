@@ -6,6 +6,7 @@ use crate::dates;
 use crate::error::{Error, Result};
 use crate::vault::{FIXER_DIR, files};
 use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -39,6 +40,14 @@ pub struct LeftOut {
     /// Relative to the source.
     pub path: PathBuf,
     pub taken_at: Option<String>,
+}
+
+impl LeftOut {
+    /// Whether `photos` has the file at `path`, taken then.
+    pub fn has(photos: &HashSet<&LeftOut>, path: &Path, taken_at: Option<&str>) -> bool {
+        let has = |taken_at| photos.contains(&LeftOut { path: path.into(), taken_at });
+        has(taken_at.map(Into::into)) || has(None)
+    }
 }
 
 impl Source {
