@@ -12,7 +12,7 @@ impl Library {
     pub fn edit_assets(&self, ids: &[i64], edit: &Edit) -> Result<Vec<Asset>> {
         edit.check()?;
         for &id in ids {
-            self.update_sidecar(&self.photo(id)?, |sidecar| sidecar.apply(edit))?;
+            self.update_photo(id, |sidecar| sidecar.apply(edit))?;
         }
         self.index.get(ids, &self.cache)
     }
@@ -20,7 +20,7 @@ impl Library {
     /// Take back what a review decided, leaving each photo as it was before.
     pub fn undecide_photos(&self, photos: &[Before]) -> Result<Vec<Asset>> {
         for before in photos {
-            self.update_sidecar(&self.photo(before.id)?, |sidecar| sidecar.undecide(before))?;
+            self.update_photo(before.id, |sidecar| sidecar.undecide(before))?;
         }
         let ids: Vec<i64> = photos.iter().map(|before| before.id).collect();
         self.index.get(&ids, &self.cache)
@@ -29,7 +29,7 @@ impl Library {
     /// Accept or reject the waiting suggestions `pick` matches on every photo in `ids`.
     pub fn review_suggestions(&self, ids: &[i64], accept: bool, pick: &Pick) -> Result<Vec<Asset>> {
         for &id in ids {
-            self.update_sidecar(&self.photo(id)?, |sidecar| {
+            self.update_photo(id, |sidecar| {
                 if accept {
                     sidecar.accept(|s| pick.matches(s));
                 } else {

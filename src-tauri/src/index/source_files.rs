@@ -44,16 +44,18 @@ impl Index {
         Ok(saving.commit()?)
     }
 
-    /// The path, stamp and hash of each file under `folder` that the vault has a copy of.
-    pub fn copied_from(&self, folder: &str) -> Result<Vec<(String, String, String)>> {
+    /// Each file under `folder` that the vault has a copy of, by path.
+    pub fn copied_from(&self, folder: &str) -> Result<Vec<(String, SourceFile)>> {
         let conn = self.conn();
         let mut stmt = conn.prepare(
-            "SELECT path, stamp, hash FROM source_files WHERE substr(path, 1, length(?1)) = ?1
+            "SELECT path, stamp, hash, captured_at FROM source_files WHERE substr(path, 1, length(?1)) = ?1
              AND hash IN (SELECT hash FROM assets WHERE deleted_at IS NULL
                           AND substr(path, 1, length(?2)) <> ?2)",
         )?;
         let folder = format!("{}/", folder.trim_end_matches('/'));
-        let rows = stmt.query_map([folder, linked::prefix("")], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+        let rows = stmt.query_map([folder, linked::prefix("")], |r| {
+            Ok((r.get(0)?, SourceFile { stamp: r.get(1)?, hash: r.get(2)?, captured_at: r.get(3)? }))
+        })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 

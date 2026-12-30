@@ -149,6 +149,15 @@ impl Library {
         Ok(self.vault.path.join(self.index.path_of(id)?))
     }
 
+    /// The same as `update_sidecar`, wherever the photo is by then: replacing a copy moves it.
+    fn update_photo(&self, id: i64, change: impl FnOnce(&mut Sidecar)) -> Result<Sidecar> {
+        let _editing = self.lock_edits();
+        self.write_sidecar(&self.photo(id)?, |sidecar| {
+            change(sidecar);
+            None
+        })
+    }
+
     /// Read one photo's sidecar, change it, write it back, then reindex the photo.
     fn update_sidecar(&self, photo: &Path, change: impl FnOnce(&mut Sidecar)) -> Result<Sidecar> {
         self.update_sidecar_as_of(photo, |sidecar| {
@@ -165,6 +174,15 @@ impl Library {
         merge: impl FnOnce(&mut Sidecar) -> Option<SystemTime>,
     ) -> Result<Sidecar> {
         let _editing = self.lock_edits();
+        self.write_sidecar(photo, merge)
+    }
+
+    /// Edits are locked.
+    fn write_sidecar(
+        &self,
+        photo: &Path,
+        merge: impl FnOnce(&mut Sidecar) -> Option<SystemTime>,
+    ) -> Result<Sidecar> {
         let mut sidecar = sidecar::read_or_new(photo)?;
         let changed = merge(&mut sidecar);
         sidecar::write_as_of(photo, &sidecar, changed)?;

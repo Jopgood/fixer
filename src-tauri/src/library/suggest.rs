@@ -10,7 +10,6 @@ use crate::vault::sidecar;
 use crate::vault::suggestion::Suggestion;
 use serde::Serialize;
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use tauri::async_runtime::spawn_blocking;
@@ -76,12 +75,11 @@ impl Library {
     }
 
     /// The frames a run would send: those with no suggestions yet, or all with `again`.
-    fn frames_to_suggest(&self, ids: &[i64], again: bool) -> Result<Vec<(i64, PathBuf)>> {
+    fn frames_to_suggest(&self, ids: &[i64], again: bool) -> Result<Vec<i64>> {
         let mut frames = Vec::new();
         for &id in ids {
-            let photo = self.photo(id)?;
-            if again || sidecar::read_or_new(&photo)?.suggestions.is_empty() {
-                frames.push((id, photo));
+            if again || sidecar::read_or_new(&self.photo(id)?)?.suggestions.is_empty() {
+                frames.push(id);
             }
         }
         Ok(frames)
@@ -102,11 +100,12 @@ impl Library {
     /// What Claude is told about one frame, and the metadata-free copy it's shown.
     fn frame_context(
         &self,
-        photo: &Path,
+        id: i64,
         collections: &[Collection],
         vocabulary: &[String],
     ) -> Result<(ai::Context, Vec<u8>)> {
-        let frame = sidecar::read_or_new(photo)?;
+        let photo = self.photo(id)?;
+        let frame = sidecar::read_or_new(&photo)?;
         let context = ai::Context {
             stock: frame.stock.clone(),
             collections: collections
@@ -118,14 +117,14 @@ impl Library {
             avoid: frame.suggestions.iter().map(|s| s.value.clone()).collect(),
             vocabulary: vocabulary.to_vec(),
         };
-        let copy = std::fs::read(self.cache.ai_copy(&self.image(photo, &frame.hash)?, &frame.hash)?)?;
+        let copy = std::fs::read(self.cache.ai_copy(&self.image(&photo, &frame.hash)?, &frame.hash)?)?;
         Ok((context, copy))
     }
 
     /// Add Claude's suggestions to a frame. The sidecar is read again here, as the person
     /// may have edited the frame while Claude was looking at it.
-    fn add_suggestions(&self, photo: &Path, new: Vec<Suggestion>) -> Result<Vec<Suggestion>> {
-        let sidecar = self.update_sidecar(photo, |sidecar| sidecar.suggestions.extend(new))?;
+    pub(super) fn add_suggestions(&self, id: i64, new: Vec<Suggestion>) -> Result<Vec<Suggestion>> {
+        let sidecar = self.update_photo(id, |sidecar| sidecar.suggestions.extend(new))?;
         Ok(sidecar.pending().cloned().collect())
     }
 }
@@ -180,7 +179,7 @@ pub async fn suggest(
 
     let tasks: Vec<_> = frames
         .into_iter()
-        .map(|(id, photo)| {
+        .map(|id| {
             let (run, slots, done, cancel, on_progress) =
                 (run.clone(), slots.clone(), done.clone(), cancel.clone(), on_progress.clone());
             tauri::async_runtime::spawn(async move {
@@ -188,7 +187,7 @@ pub async fn suggest(
                 if cancel.load(Ordering::Relaxed) {
                     return Outcome::Cancelled;
                 }
-                let result = run.frame(photo).await;
+                let result = run.frame(id).await;
                 let done = done.fetch_add(1, Ordering::Relaxed) + 1;
                 let (suggestions, error) = match result {
                     Ok(suggestions) => (suggestions, None),
@@ -216,11 +215,10 @@ pub async fn suggest(
 
 impl SuggestRun {
     /// One frame: prepare it, ask Claude, keep the answer. Returns its waiting suggestions.
-    async fn frame(self: Arc<Self>, photo: PathBuf) -> Result<Vec<Suggestion>> {
+    async fn frame(self: Arc<Self>, id: i64) -> Result<Vec<Suggestion>> {
         let run = self.clone();
-        let path = photo.clone();
         let (context, copy) =
-            spawn_blocking(move || run.library.frame_context(&path, &run.collections, &run.vocabulary))
+            spawn_blocking(move || run.library.frame_context(id, &run.collections, &run.vocabulary))
                 .await??;
 
         let model = &self.settings.model;
@@ -229,7 +227,7 @@ impl SuggestRun {
         let suggestions = ai::parse(&answer, model, &dates::timestamp(), &context)?;
 
         let library = self.library.clone();
-        spawn_blocking(move || library.add_suggestions(&photo, suggestions)).await?
+        spawn_blocking(move || library.add_suggestions(id, suggestions)).await?
     }
 }
 
@@ -246,8 +244,7 @@ mod tests {
             .import(&copy_fixture("scans", &tmp.path().join("scans")), &ImportOptions::default(), |_, _| {})
             .unwrap();
         let ids: Vec<i64> = library.assets().unwrap().iter().map(|a| a.id).collect();
-        let first = library.photo(ids[0]).unwrap();
-        library.add_suggestions(&first, vec![Default::default()]).unwrap();
+        library.add_suggestions(ids[0], vec![Default::default()]).unwrap();
 
         let estimate = library.suggest_estimate(&ids, false).unwrap();
         assert_eq!(estimate.frames, 2);

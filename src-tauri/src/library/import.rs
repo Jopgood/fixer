@@ -308,9 +308,8 @@ impl Library {
                     report.undated += usize::from(captured_at.is_none());
                     continue;
                 }
-                let is_left_out = |taken_at| left_out.contains(&LeftOut { path: relative.clone(), taken_at });
                 let unknown = online_only && left_out.iter().any(|photo| photo.path == relative);
-                if is_left_out(captured_at.clone()) || is_left_out(None) || unknown {
+                if LeftOut::has(&left_out, &relative, captured_at.as_deref()) || unknown {
                     continue;
                 }
             }

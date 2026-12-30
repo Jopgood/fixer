@@ -3,11 +3,12 @@
 use super::Library;
 use super::linked::{linked_file, size};
 use crate::content_hash;
+use crate::dates;
 use crate::error::{Error, Result};
 use crate::trash;
 use crate::vault::linked::{self, Original};
 use crate::vault::sidecar::{self, Sidecar};
-use crate::vault::source::{self, Source};
+use crate::vault::source::{self, LeftOut, Source};
 use crate::vault::{self, relative_path, versions};
 use serde::Serialize;
 use std::collections::HashSet;
@@ -96,15 +97,24 @@ impl Library {
         Ok(report)
     }
 
-    /// One for each photo, though the folder can have the same file twice.
+    /// Those a sync would link, by the source's dates and left-out photos, if the vault had no
+    /// copy. One for each photo, though the folder can have the same file twice.
     fn waiting(&self, source: &Source) -> Result<Vec<Waiting>> {
         let linked: HashSet<_> = self.index.linked(&source.id)?.into_iter().map(|row| row.path).collect();
+        let left_out: HashSet<_> = source.left_out.iter().collect();
         let mut waiting = Vec::new();
-        for (path, stamp, hash) in self.index.copied_from(&source.path.to_string_lossy())? {
+        for (path, read) in self.index.copied_from(&source.path.to_string_lossy())? {
             let file = PathBuf::from(path);
-            let is_linked =
-                linked.contains(&(linked::prefix(&source.id) + &relative_path(&source.path, &file)));
-            if !is_linked && file.exists() && vault::stamp(&file) == stamp {
+            let relative = relative_path(&source.path, &file);
+            let taken = read.captured_at.as_deref();
+            if linked.contains(&(linked::prefix(&source.id) + &relative))
+                || !dates::in_range(taken, &source.from, &source.to)
+                || LeftOut::has(&left_out, Path::new(&relative), taken)
+            {
+                continue;
+            }
+            let Some(hash) = read.hash else { continue };
+            if file.exists() && vault::stamp(&file) == read.stamp {
                 waiting.push(Waiting { file, hash });
             }
         }
@@ -184,7 +194,7 @@ impl Library {
 #[cfg(all(test, target_os = "macos"))]
 mod tests {
     use super::*;
-    use crate::index::Asset;
+    use crate::index::{Asset, SourceFile};
     use crate::library::test_support::*;
     use crate::library::{ImportOptions, NewReview};
     use crate::vault::edit::Edit;
@@ -270,6 +280,41 @@ mod tests {
         let photos = library.assets().unwrap();
         assert_eq!(photos.len(), 3);
         assert_eq!(photos.iter().filter(|photo| photo.rating == 4 && photo.link.is_some()).count(), 1);
+    }
+
+    #[test]
+    fn only_copies_the_source_would_bring_in_are_replaced() {
+        let copied = Copied::new();
+        let library = &copied.library;
+        for (name, time) in [
+            ("01.jpg", "2019-05-04T09:00:00"),
+            ("02.jpg", "2026-05-04T09:00:00"),
+            ("03.jpg", "2026-05-05T09:00:00"),
+        ] {
+            let file = copied.path.join(name);
+            let read = SourceFile {
+                stamp: vault::stamp(&file),
+                hash: Some(content_hash::of_file(&file).unwrap()),
+                captured_at: Some(time.into()),
+            };
+            library.index.save_source_files(&[(file.to_string_lossy().into_owned(), read)]).unwrap();
+        }
+        let left_out = vec![LeftOut { path: "02.jpg".into(), taken_at: Some("2026-05-04T09:00:00".into()) }];
+        let source = library.connected_source(&copied.id).unwrap();
+        library.save_source(Source { from: "2026-01-01".into(), left_out, ..source }).unwrap();
+
+        assert_eq!(copied.waiting(), 1);
+        assert_eq!(copied.replace().replaced, 1);
+        assert!(copied.is_copy("01.jpg") && copied.is_copy("02.jpg") && !copied.is_copy("03.jpg"));
+    }
+
+    #[test]
+    fn suggestions_asked_for_before_a_copy_was_replaced_are_kept() {
+        let copied = Copied::new();
+        let id = copied.photo("01.jpg").id;
+        copied.replace();
+        copied.library.add_suggestions(id, vec![Default::default()]).unwrap();
+        assert_eq!(copied.photo("01.jpg").suggestions.len(), 1);
     }
 
     #[test]
