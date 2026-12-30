@@ -23,7 +23,8 @@ export function ReplaceCopiesDialog() {
   const requested = useUi((s) => s.replaceCopiesRequest);
   const source = useSources().find(({ id }) => id === requested) ?? null;
   const shown = useLastValue(source);
-  const { replaceable, size } = useCopies(shown ?? undefined);
+  const copies = useCopies(shown ?? undefined);
+  const { replaceable, size } = useLastValue(source && copies) ?? copies;
   const replace = useReplaceCopies();
   const one = replaceable === 1;
 
