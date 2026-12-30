@@ -5,6 +5,7 @@ import { ApiKeyField } from "@/components/ai/api-key-field";
 import { ModelPicker } from "@/components/ai/model-picker";
 import { SmartSearchSetting } from "@/components/ai/smart-search-setting";
 import { UpdatesSetting } from "@/components/app/updates-setting";
+import { StorageSetting } from "@/components/storage/storage-setting";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -32,6 +33,10 @@ function SettingsPage() {
     <div className="flex max-w-[640px] flex-1 flex-col items-start gap-2.5 overflow-y-auto px-6 py-5">
       <h1 className="text-xl font-bold">Updates</h1>
       <UpdatesSetting />
+
+      <h1 className="mt-6 text-xl font-bold">Storage</h1>
+      <Note>For this vault on this Mac. Original files are never changed here.</Note>
+      <StorageSetting />
 
       <h1 className="mt-6 text-xl font-bold">AI suggestions</h1>
       <Note>
