@@ -2,6 +2,7 @@
 
 use crate::dates::{self, DateSource};
 use crate::media::Info;
+use crate::vault::linked::Original;
 use crate::vault::sidecar::Sidecar;
 use crate::vault::suggestion::Suggestion;
 use serde::Serialize;
@@ -32,12 +33,39 @@ pub struct DeletedRow {
     pub deleted_at: String,
 }
 
+/// A photo a linked source left where it was.
+pub struct LinkedRow {
+    /// Relative to the vault, where only its sidecar is.
+    pub path: String,
+    pub hash: String,
+    /// `linked::file_stamp` when the original was last read.
+    pub file_stamp: Option<String>,
+    pub captured_at: Option<String>,
+    pub deleted: bool,
+    pub original: Original,
+    pub size: Option<i64>,
+}
+
+/// Where a linked photo's original is.
+#[derive(Serialize, Debug)]
+pub struct Link {
+    /// The source's id.
+    pub source: String,
+    /// Relative to the source's folder.
+    pub path: String,
+    pub original: Original,
+    /// In bytes, once looked at.
+    pub size: Option<i64>,
+}
+
 /// One photo in the grid. Shaped for the page's `Asset` type.
 #[derive(Serialize, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct Asset {
     pub id: i64,
     pub path: String,
+    /// `None` for a photo in the vault.
+    pub link: Option<Link>,
     pub original_filename: String,
     /// Absolute path of the thumbnail, once made.
     pub thumb: Option<String>,
@@ -79,6 +107,7 @@ mod tests {
     fn serialises_to_the_pages_shape() {
         let asset = Asset {
             id: 1,
+            link: None,
             path: "2026/x.jpg".into(),
             original_filename: "x.jpg".into(),
             thumb: None,
@@ -135,6 +164,7 @@ mod tests {
             "collections",
             "caption",
             "suggestions",
+            "link",
         ];
         expected.sort();
         assert_eq!(keys, expected);

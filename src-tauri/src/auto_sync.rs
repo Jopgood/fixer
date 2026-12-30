@@ -1,9 +1,9 @@
 //! Syncing the sources set to do it by themselves: when one is connected, and when
-//! something in it changes.
+//! something in it changes. A linked one also has its originals looked at when it's connected.
 
 use crate::commands::library::emit_progress;
 use crate::error::Result;
-use crate::library::{ImportOptions, ImportReport, Library, SETTLES_IN};
+use crate::library::{ImportOptions, ImportReport, Library, SETTLES_IN, SyncReport};
 use crate::state::AppState;
 use crate::vault::source::Source;
 use crate::watch::Watcher;
@@ -97,9 +97,19 @@ fn look<R: Runtime>(
 ) -> Result<()> {
     let sources = library.sources()?.into_iter().filter(|state| state.connected).map(|state| state.source);
     let sources: HashMap<String, Source> = sources.map(|source| (source.id.clone(), source)).collect();
-    let now = sources.keys().cloned().collect();
-    if connected.replace(now).is_some_and(|before| before != sources.keys().cloned().collect()) {
+    let now: HashSet<String> = sources.keys().cloned().collect();
+    let before = connected.replace(now.clone());
+    if before.as_ref().is_some_and(|before| *before != now) {
         app.emit("sources-changed", ())?;
+    }
+    let mut changed = 0;
+    for source in sources.values().filter(|source| source.linked) {
+        if before.as_ref().is_none_or(|before| !before.contains(&source.id)) {
+            changed += library.check_originals(source)?;
+        }
+    }
+    if changed > 0 {
+        app.emit("library-changed", SyncReport { changed, merged: 0 })?;
     }
     watched.retain(|id, watched| sources.get(id) == Some(&watched.source));
     for (id, source) in sources {
@@ -120,7 +130,7 @@ fn look<R: Runtime>(
         if !watched.take_due() {
             continue;
         }
-        let Source { id, name, path, .. } = &watched.source;
+        let Source { id, name, path, linked, .. } = &watched.source;
         let options = ImportOptions { settled_only: true, ..Default::default() };
         let progress = emit_progress(app.clone(), "source-progress");
         // Clears what the last one left, since finding the photos comes first.
@@ -141,6 +151,9 @@ fn look<R: Runtime>(
                 if report.did_something() && is_open() {
                     let synced = Synced { source_id: id.clone(), name: name.clone(), report };
                     app.emit("source-synced", synced)?;
+                } else if *linked && is_open() {
+                    // Files may have been moved, edited or removed.
+                    app.emit("library-changed", SyncReport::default())?;
                 }
             }
             Err(e) => {

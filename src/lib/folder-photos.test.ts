@@ -5,7 +5,7 @@ import {
   choose,
   groupByDay,
   groupByMonth,
-  isCard,
+  isDisk,
   isChosen,
   isInRange,
   leaveOut,
@@ -17,6 +17,8 @@ const photo = (path: string, takenAt: string | null, status: FolderPhoto["status
   path,
   takenAt,
   status,
+  size: 0,
+  onlineOnly: false,
 });
 
 describe("isInRange", () => {
@@ -93,13 +95,12 @@ it("leaves out only what the source would have brought in", () => {
 });
 
 it("tells a card from a folder", () => {
-  expect(isCard("/Volumes/EOS_DIGITAL")).toBe(true);
-  expect(isCard("/Volumes/Backup/Photos")).toBe(false);
-  expect(isCard("/Users/me/Pictures")).toBe(false);
+  expect(isDisk("/Volumes/EOS_DIGITAL")).toBe(true);
+  expect(isDisk("/Volumes/Backup/Photos")).toBe(false);
+  expect(isDisk("/Users/me/Pictures")).toBe(false);
 });
 
 it("a source remembers what was unticked until it's ticked again", () => {
-  const photo = (path: string, takenAt: string | null) => ({ path, takenAt, status: "new" as const });
   const [a, b] = [photo("a.jpg", "2026-05-01T10:00:00"), photo("b.jpg", null)];
   const left = leaveOut(leaveOut([], [a], false), [a, b], false);
   expect(left).toEqual([

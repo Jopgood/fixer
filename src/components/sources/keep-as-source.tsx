@@ -4,10 +4,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
-import { fileName, isCard, placeNoun } from "@/lib/folder-photos";
+import { fileName, isDisk, placeNoun } from "@/lib/folder-photos";
 
 export type Keeping = {
+  /** Linking always keeps it. */
   keep: boolean;
+  linked: boolean;
   /** Empty for the folder's own name. */
   name: string;
   automatic: boolean;
@@ -16,7 +18,7 @@ export type Keeping = {
 /** The import screen's options: whether to come back to this folder, and how. */
 export function KeepAsSource({
   path,
-  value: { keep, name, automatic },
+  value: { keep, linked, name, automatic },
   onChange,
 }: {
   path: string;
@@ -28,23 +30,25 @@ export function KeepAsSource({
       <AccordionItem value="options">
         <AccordionTrigger className="py-1 text-xs">Options</AccordionTrigger>
         <AccordionContent className="flex flex-col gap-3 pt-2 pb-1 text-xs">
-          <Field orientation="horizontal">
-            <FieldContent>
-              <FieldLabel htmlFor="keep-as-source" className="text-xs">
-                Keep as a source
-              </FieldLabel>
-              <FieldDescription className="text-xs">
-                Puts this {placeNoun(path)} in the sidebar, so next time you only sync what’s new.
-              </FieldDescription>
-            </FieldContent>
-            <Switch
-              id="keep-as-source"
-              size="sm"
-              checked={keep}
-              onCheckedChange={(checked) => onChange({ keep: checked })}
-            />
-          </Field>
-          {keep && (
+          {!linked && (
+            <Field orientation="horizontal">
+              <FieldContent>
+                <FieldLabel htmlFor="keep-as-source" className="text-xs">
+                  Keep as a source
+                </FieldLabel>
+                <FieldDescription className="text-xs">
+                  Adds this {placeNoun(path)} to the sidebar. Each sync adds only new photos.
+                </FieldDescription>
+              </FieldContent>
+              <Switch
+                id="keep-as-source"
+                size="sm"
+                checked={keep}
+                onCheckedChange={(checked) => onChange({ keep: checked })}
+              />
+            </Field>
+          )}
+          {(keep || linked) && (
             <>
               <Field>
                 <FieldLabel htmlFor="source-name" className="text-xs">
@@ -69,7 +73,7 @@ export function KeepAsSource({
                 </Label>
                 <Label className="font-normal">
                   <RadioGroupItem value="automatic" />
-                  {isCard(path) ? "Sync when it’s plugged in" : "Sync automatically"}
+                  {isDisk(path) ? "Sync when it’s plugged in" : "Sync automatically"}
                 </Label>
               </RadioGroup>
             </>

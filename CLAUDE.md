@@ -84,9 +84,9 @@ src-tauri/src/
 
 1. **Never rename or move a user's photo after import.** The original filename is kept forever. Renaming in Fixer changes a _display name_ stored in metadata only. Import folders are named once at import and never renamed.
 2. **Never delete anything** unless the user explicitly asks. Deleting a photo hides it in Recently Deleted, from where it can be restored. Its file only leaves the vault when the user deletes it for good or has set Recently Deleted to clear out, and then goes to the Mac's Trash.
-3. **Sidecars are the source of truth.** Each photo's metadata (tags, rating, favourite, display name, collection membership) lives in a standard XMP sidecar beside it (`DSC_4812.ARW.xmp`). The SQLite database is an index built from sidecars and must be rebuildable from the vault alone.
+3. **Sidecars are the source of truth.** Each photo's metadata (tags, rating, favourite, display name, collection membership) lives in a standard XMP sidecar beside it (`DSC_4812.ARW.xmp`). A linked photo's sidecar is in the vault, under `.fixer/linked/<source-id>/`, never beside the original. The SQLite database is an index built from sidecars and must be rebuildable from the vault alone.
 4. **The index lives outside the vault**, per Mac (e.g. `~/Library/Application Support/Fixer/<vault-id>/`). Never write the database or thumbnails into the vault, which may be synced by iCloud Drive.
-5. **Imports copy into the vault.** Removing the source is an opt-in setting and only happens after a verified copy (hash match).
+5. **Imports copy into the vault, unless the person links the folder.** Removing the source is an opt-in setting and only happens after a verified copy (hash match). Fixer never writes to a linked folder. It deletes a linked original only one at a time, when the person confirms it, never through a bulk delete or the automatic clear-out.
 6. **AI proposes, people confirm.** AI tags are stored as suggestions with source and confidence until accepted. AI is off by default and never sees anything unless enabled.
 7. Fixer must keep working fully offline with AI off.
 8. **No vendor-specific logic.** Fixer is a general photo DAM for anyone. It never detects or parses a particular lab's, scanner's or service's folder names, file names or info files. It reads open standards only (EXIF, XMP); everything else the user enters or chooses.
@@ -101,6 +101,7 @@ Fixer Vault/
 │       ├── DSC_4812.ARW.xmp
 │       └── …
 └── .fixer/            vault settings, collection and source definitions, records of imports, deletions and reviews
+    └── linked/        sidecars of linked photos, by source and path
 ```
 
 ## Out of scope for now — do not build

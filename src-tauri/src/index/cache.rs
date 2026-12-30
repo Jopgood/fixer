@@ -47,12 +47,20 @@ impl Cache {
         Ok(path)
     }
 
+    pub fn find_preview(&self, hash: &str) -> Option<PathBuf> {
+        Some(self.sharded("previews", hash)).filter(|path| path.exists())
+    }
+
     /// The whole photo as a JPEG, for zooming in past the preview; made on first request.
     /// Never pruned, and big; sweep it along with the previews.
     pub fn full(&self, photo: &Path, hash: &str) -> Result<PathBuf> {
         let path = self.sharded("full", hash);
         make_once(&path, || media::full_size(photo, &path))?;
         Ok(path)
+    }
+
+    pub fn find_full(&self, hash: &str) -> Option<PathBuf> {
+        Some(self.sharded("full", hash)).filter(|path| path.exists())
     }
 
     /// A small copy with no metadata, as sent to Claude: ImageIO writes only the pixels.

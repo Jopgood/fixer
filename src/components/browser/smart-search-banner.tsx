@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { useBrowseSearch } from "@/hooks/use-browse-search";
 import { useTurnOnSmartSearch } from "@/hooks/use-turn-on-smart-search";
 import { useSmartSearch } from "@/lib/api/smart-search";
-import { formatMegabytes } from "@/lib/format";
+import { formatSize } from "@/lib/format";
 import { parseQuery } from "@/lib/search";
 
 /** Offered the first time words are searched while smart search is off. */
@@ -19,7 +19,7 @@ export function SmartSearchBanner() {
     <div className="flex items-center gap-3 border-b px-5 py-1.5 text-xs">
       <span className="flex-1 text-muted-foreground">
         Find photos by what's in them, not only their tags. Smart search runs on this Mac and needs a one-time{" "}
-        {formatMegabytes(smart.downloadBytes)} download.
+        {formatSize(smart.downloadBytes)} download.
       </span>
       <Button variant="ghost" size="sm" onClick={() => setDismissed(true)}>
         Not now

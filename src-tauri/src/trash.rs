@@ -23,5 +23,6 @@ pub fn put(_path: &Path) -> Result<()> {
 /// Tests only have temp files, which must not end up in anyone's Trash.
 #[cfg(test)]
 pub fn put(path: &Path) -> Result<()> {
-    Ok(std::fs::remove_file(path)?)
+    let removed = if path.is_dir() { std::fs::remove_dir_all(path) } else { std::fs::remove_file(path) };
+    Ok(removed?)
 }

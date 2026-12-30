@@ -63,7 +63,7 @@ export function SourcePreview({
       return (
         showPhotos && (
           <div className="flex items-center justify-between gap-3">
-            <p className="text-muted-foreground">See what’s here that isn’t in your vault yet.</p>
+            <p className="text-muted-foreground">See photos that have not been added yet.</p>
             {showPhotos}
           </div>
         )
@@ -77,8 +77,10 @@ export function SourcePreview({
           </EmptyMedia>
           <EmptyTitle>Nothing from here yet</EmptyTitle>
           <EmptyDescription>
-            A sync copies this {placeNoun(source.path)}’s new photos into your vault. Have a look first if you
-            only want some.
+            {source.linked
+              ? "Sync to link the photos in this folder."
+              : `Sync to copy the photos in this ${placeNoun(source.path)} into your vault.`}{" "}
+            Show them first to choose which.
           </EmptyDescription>
         </EmptyHeader>
         <EmptyContent>{showPhotos}</EmptyContent>
@@ -93,9 +95,9 @@ export function SourcePreview({
   }
 
   return (
-    <section aria-label="Not in your vault yet" className="flex flex-col gap-6.5">
+    <section aria-label="Not added yet" className="flex flex-col gap-6.5">
       <div className="flex items-center gap-2.5">
-        <h2 className="text-sm font-semibold">Not in your vault yet</h2>
+        <h2 className="text-sm font-semibold">Not added yet</h2>
         <span className="text-muted-foreground">
           {data.more ? `First ${photos.length.toLocaleString()}` : pluralize(photos.length, "photo")}
         </span>

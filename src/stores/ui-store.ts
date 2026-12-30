@@ -22,6 +22,12 @@ type UiState = {
   deleteForGoodRequest: number[] | null;
   /** The review waiting for the person to confirm finishing it with photos undecided. */
   finishReviewRequest: string | null;
+  /** The folder waiting for the person to say whether its photos are copied or linked. */
+  addSourceRequest: { path: string; wasLinked: boolean } | null;
+  /** The linked source waiting for the person to confirm disconnecting it. */
+  disconnectRequest: string | null;
+  /** The linked photo waiting for the person to confirm deleting its original. */
+  deleteOriginalRequest: number | null;
   /**
    * A field to focus as soon as it is on screen. A request rather than a
    * call, because the field may not exist yet (a new collection's name).
@@ -49,6 +55,9 @@ const initialUi: UiState = {
   suggestRequest: null,
   deleteForGoodRequest: null,
   finishReviewRequest: null,
+  addSourceRequest: null,
+  disconnectRequest: null,
+  deleteOriginalRequest: null,
   focusRequest: null,
   photoMenuRequest: null,
   searchOpen: false,
@@ -81,6 +90,13 @@ export const uiStore = createStore(initialUi, ({ setState }) => ({
   dismissDeleteForGood: () => setState((s) => ({ ...s, deleteForGoodRequest: null })),
   askToFinishReview: (id: string) => setState((s) => ({ ...s, finishReviewRequest: id })),
   dismissFinishReview: () => setState((s) => ({ ...s, finishReviewRequest: null })),
+  askToAddSource: (addSourceRequest: { path: string; wasLinked: boolean }) =>
+    setState((s) => ({ ...s, addSourceRequest })),
+  dismissAddSource: () => setState((s) => ({ ...s, addSourceRequest: null })),
+  askToDisconnect: (sourceId: string) => setState((s) => ({ ...s, disconnectRequest: sourceId })),
+  dismissDisconnect: () => setState((s) => ({ ...s, disconnectRequest: null })),
+  askToDeleteOriginal: (id: number) => setState((s) => ({ ...s, deleteOriginalRequest: id })),
+  dismissDeleteOriginal: () => setState((s) => ({ ...s, deleteOriginalRequest: null })),
   /** For the detail panel's fields, so it opens the panel. */
   requestFocus: (target: Exclude<FocusTarget, "search" | "source-name">) =>
     setState((s) => ({ ...s, focusRequest: target, detailOpen: true })),

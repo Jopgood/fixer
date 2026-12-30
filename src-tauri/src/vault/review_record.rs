@@ -48,6 +48,23 @@ pub fn set_finished(vault: &Path, id: &str, finished: bool) -> Result<()> {
     files::write_json(&path, &review)
 }
 
+/// List a photo by the hash it has now. `keep` leaves the old one in too, for another photo.
+pub fn follow_hash(vault: &Path, before: &str, now: &str, keep: bool) -> Result<()> {
+    let reviews: Vec<ReviewRecord> = files::read_json_dir(&dir(vault))?;
+    for mut review in reviews {
+        let Some(hashes) = review.photos.as_mut().filter(|hashes| hashes.iter().any(|hash| hash == before))
+        else {
+            continue;
+        };
+        hashes.retain(|hash| keep || hash != before);
+        hashes.push(now.to_string());
+        hashes.sort();
+        hashes.dedup();
+        files::write_json(&path(vault, &review.id)?, &review)?;
+    }
+    Ok(())
+}
+
 /// The ones still open, newest first.
 pub fn load_open(vault: &Path) -> Result<Vec<ReviewRecord>> {
     let mut reviews: Vec<ReviewRecord> = files::read_json_dir(&dir(vault))?;

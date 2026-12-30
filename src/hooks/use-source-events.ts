@@ -25,7 +25,7 @@ export function useSourceEvents() {
     const failed = report.failed.length;
     if (added(report)) toast.success(`Added ${pluralize(added(report), "photo")} from ${name}`);
     if (failed) {
-      toast.error(`${pluralize(failed, "photo")} from ${name} couldn’t be copied`, {
+      toast.error(`${pluralize(failed, "photo")} from ${name} couldn’t be added`, {
         description: report.failed[0],
       });
     }

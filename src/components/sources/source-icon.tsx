@@ -1,7 +1,9 @@
-import { FolderInputIcon, MemoryStickIcon } from "lucide-react";
+import { FolderInputIcon, FolderSymlinkIcon, MemoryStickIcon } from "lucide-react";
 
-import { isCard } from "@/lib/folder-photos";
+import type { Source } from "@/lib/api/sources";
+import { isDisk } from "@/lib/folder-photos";
 
-export function SourceIcon({ path }: { path: string }) {
-  return isCard(path) ? <MemoryStickIcon /> : <FolderInputIcon />;
+export function SourceIcon({ path, linked }: Pick<Source, "path" | "linked">) {
+  if (linked) return <FolderSymlinkIcon />;
+  return isDisk(path) ? <MemoryStickIcon /> : <FolderInputIcon />;
 }

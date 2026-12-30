@@ -11,6 +11,11 @@ pub async fn delete_for_good(state: State<'_, AppState>, ids: Vec<i64>) -> Resul
 }
 
 #[tauri::command]
+pub async fn delete_original(state: State<'_, AppState>, id: i64) -> Result<DeleteReport> {
+    on_library(&state, move |library| library.delete_original(id)).await
+}
+
+#[tauri::command]
 pub async fn get_recently_deleted(state: State<'_, AppState>) -> Result<RecentlyDeleted> {
     on_library(&state, |library| Ok(library.recently_deleted())).await
 }

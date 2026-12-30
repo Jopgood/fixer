@@ -1,7 +1,8 @@
 use super::library::{IMPORT_PROGRESS, emit_progress};
 use super::on_library;
 use crate::error::Result;
-use crate::library::{FolderScan, ImportOptions, ImportReport, SourcePreview, SourceState, Sync};
+use crate::index::Asset;
+use crate::library::{FolderScan, ImportOptions, ImportReport, NewFolder, SourcePreview, SourceState, Sync};
 use crate::state::AppState;
 use crate::vault::source::Source;
 use std::path::Path;
@@ -32,6 +33,11 @@ pub async fn preview_source<R: Runtime>(
         .await
 }
 
+#[tauri::command]
+pub async fn count_copies(state: State<'_, AppState>, id: String) -> Result<usize> {
+    on_library(&state, move |library| library.count_copies(&id)).await
+}
+
 /// Not async, so it takes effect before a scan the page asks for next.
 #[tauri::command]
 pub fn stop_scan(state: State<AppState>) -> Result<()> {
@@ -48,6 +54,11 @@ pub async fn folder_thumb(state: State<'_, AppState>, path: String) -> Result<St
 }
 
 #[tauri::command]
+pub async fn new_folder(state: State<'_, AppState>, path: String) -> Result<NewFolder> {
+    on_library(&state, move |library| library.new_folder(Path::new(&path))).await
+}
+
+#[tauri::command]
 pub async fn list_sources(state: State<'_, AppState>) -> Result<Vec<SourceState>> {
     on_library(&state, |library| library.sources()).await
 }
@@ -58,8 +69,13 @@ pub async fn save_source(state: State<'_, AppState>, source: Source) -> Result<S
 }
 
 #[tauri::command]
-pub async fn remove_source(state: State<'_, AppState>, id: String) -> Result<()> {
-    on_library(&state, move |library| library.remove_source(&id)).await
+pub async fn remove_source(state: State<'_, AppState>, id: String, erase: bool) -> Result<()> {
+    on_library(&state, move |library| library.remove_source(&id, erase)).await
+}
+
+#[tauri::command]
+pub async fn download_original(state: State<'_, AppState>, id: i64) -> Result<Vec<Asset>> {
+    on_library(&state, move |library| library.download_original(id)).await
 }
 
 #[tauri::command]

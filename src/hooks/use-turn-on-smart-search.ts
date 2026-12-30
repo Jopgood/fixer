@@ -2,7 +2,7 @@ import { toast } from "sonner";
 
 import type { Progress } from "@/lib/api/library";
 import { useInstallSmartSearch, useIsInstallingSmartSearch } from "@/lib/api/smart-search";
-import { formatMegabytes } from "@/lib/format";
+import { formatSize } from "@/lib/format";
 import { nextProgressToast, SMART_SEARCH_TOASTS, showProgressToast } from "@/lib/progress-toast";
 import { reported } from "@/lib/query-client";
 import { activityStore } from "@/stores/activity-store";
@@ -23,7 +23,7 @@ export function useTurnOnSmartSearch() {
     if (done < total)
       showProgressToast(download, {
         title,
-        detail: `${formatMegabytes(done)} of ${formatMegabytes(total)}`,
+        detail: `${formatSize(done)} of ${formatSize(total)}`,
         progress,
       });
     else

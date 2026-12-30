@@ -129,6 +129,7 @@ fn every_command_answers_the_page() {
             "collections",
             "caption",
             "suggestions",
+            "link",
         ])
     );
     let id = asset["id"].as_i64().unwrap();
@@ -215,8 +216,15 @@ fn every_command_answers_the_page() {
     page.ok("stop_scan", json!({}));
     page.ok("stop_import", json!({}));
     let scan = page.ok("scan_folder", json!({ "path": card }));
-    assert_eq!(keys(&scan), set(&["path", "name", "photos", "videos", "lastImport"]));
-    assert_eq!(keys(&scan["photos"][0]), set(&["path", "takenAt", "status"]));
+    assert_eq!(
+        page.ok("new_folder", json!({ "path": card })),
+        json!({ "wasLinked": false, "memoryCard": false })
+    );
+    assert_eq!(
+        keys(&scan),
+        set(&["path", "name", "photos", "videos", "lastImport", "wasLinked", "memoryCard"])
+    );
+    assert_eq!(keys(&scan["photos"][0]), set(&["path", "takenAt", "status", "size", "onlineOnly"]));
     assert_eq!(scan["photos"][0]["status"], "new");
     let thumb = json!({ "path": card.join("01.jpg") });
     #[cfg(target_os = "macos")]
@@ -228,7 +236,20 @@ fn every_command_answers_the_page() {
     let source = page.ok("save_source", json!({ "source": source }));
     assert_eq!(
         keys(&source),
-        set(&["id", "name", "path", "from", "to", "automatic", "review", "leftOut", "connected", "syncing"])
+        set(&[
+            "id",
+            "name",
+            "path",
+            "from",
+            "to",
+            "automatic",
+            "review",
+            "leftOut",
+            "linked",
+            "disconnected",
+            "connected",
+            "syncing"
+        ])
     );
     assert_eq!(page.ok("list_sources", json!({})), json!([source]));
     let preview = page.ok("preview_source", json!({ "id": source["id"], "count": 1 }));
@@ -242,8 +263,32 @@ fn every_command_answers_the_page() {
         json!({ "sourceId": source["id"], "photos": ["01.jpg"], "bringBackPhotos": [], "review": true });
     let report = page.ok("import_folder", json!({ "source": card, "options": options }));
     assert_eq!(report["imported"], 1);
-    page.ok("remove_source", json!({ "id": source["id"] }));
+    page.ok("remove_source", json!({ "id": source["id"], "erase": false }));
     assert_eq!(page.ok("list_sources", json!({})), json!([]));
+
+    // Linked instead, its photos stay in the folder.
+    let own = card.join("only-here.jpg");
+    std::fs::write(&own, [std::fs::read(card.join("01.jpg")).unwrap(), b"another".to_vec()].concat())
+        .unwrap();
+    let linked = json!({ "id": "", "name": "Card", "path": scan["path"], "linked": true });
+    let linked = page.ok("save_source", json!({ "source": linked }));
+    let report = page.ok("sync_source", json!({ "id": linked["id"], "bringBack": false }));
+    assert_eq!((&report["imported"], &report["duplicates"]), (&json!(1), &json!(3)));
+    // Only files whose EXIF could be read are remembered, which needs ImageIO.
+    let copies = if cfg!(target_os = "macos") { 3 } else { 0 };
+    assert_eq!(page.ok("count_copies", json!({ "id": linked["id"] })), copies);
+    let photos = page.ok("list_assets", json!({}));
+    let photo = photos.as_array().unwrap().iter().find(|photo| !photo["link"].is_null()).unwrap().clone();
+    assert_eq!(keys(&photo["link"]), set(&["source", "path", "original", "size"]));
+    assert_eq!(
+        (&photo["link"]["path"], &photo["link"]["original"]),
+        (&json!("only-here.jpg"), &json!("here"))
+    );
+    assert_eq!(page.ok("download_original", json!({ "id": photo["id"] }))[0]["id"], photo["id"]);
+    let report = page.ok("delete_original", json!({ "id": photo["id"] }));
+    assert_eq!(report, json!({ "deleted": 0, "failed": [] }));
+    page.ok("remove_source", json!({ "id": linked["id"], "erase": true }));
+    assert!(own.exists());
 
     let order = page.ok("get_sidebar_order", json!({}));
     assert_eq!(order, json!({ "views": [], "collections": [] }));

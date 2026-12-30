@@ -13,9 +13,9 @@ pub fn of_file(path: &Path) -> Result<String> {
     Ok(format!("{PREFIX}{}", hasher.finalize().to_hex()))
 }
 
-/// The hash without its `blake3:` prefix, for file names.
+/// The hash without its prefix, for file names.
 pub fn hex(hash: &str) -> &str {
-    hash.trim_start_matches(PREFIX)
+    hash.rsplit(':').next().unwrap_or(hash)
 }
 
 #[cfg(test)]

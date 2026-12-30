@@ -1,8 +1,10 @@
 //! Import photos from a folder: copy them into the vault under `YYYY/YYYY-MM-DD <name>/`,
 //! keeping original names and subfolders, each copy verified by its hash. A photo
-//! already in the vault is never imported twice, and the folder is never changed.
+//! already in the vault is never imported twice, and the folder is never changed. A sync of
+//! a linked source goes the same way, but links each photo (`linked.rs`) instead of copying it.
 
 use super::Library;
+use super::linked::KnownLinks;
 use crate::content_hash;
 use crate::dates;
 use crate::error::{Error, Result};
@@ -12,7 +14,7 @@ use crate::vault::edit::Edit;
 use crate::vault::history;
 use crate::vault::sidecar::{self, Sidecar};
 use crate::vault::source::{self, LeftOut, Source};
-use crate::vault::{self, relative_path, walk_while};
+use crate::vault::{self, linked, relative_path, walk_while};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::fs;
@@ -80,9 +82,17 @@ impl ImportReport {
     }
 }
 
-struct NewPhoto {
-    path: PathBuf,
-    hash: String,
+/// Where an import's photos come from.
+struct Origin<'a> {
+    folder: &'a Path,
+    source: Option<&'a Source>,
+    /// Only for a linked source.
+    known: Option<KnownLinks>,
+}
+
+pub(super) struct NewPhoto {
+    pub path: PathBuf,
+    pub hash: String,
     captured_at: Option<String>,
 }
 
@@ -116,6 +126,14 @@ impl Library {
         if stopping() {
             return Ok(ImportReport { stopped: true, ..Default::default() });
         }
+        let link = source.as_ref().filter(|source| source.linked);
+        let known = match link {
+            Some(source) => {
+                self.index_linked(source)?;
+                Some(self.known_links(source, &photos)?)
+            }
+            None => None,
+        };
         if let Some(chosen) = &options.photos {
             photos.retain(|file| file.strip_prefix(&folder).is_ok_and(|path| chosen.contains(path)));
         }
@@ -125,7 +143,8 @@ impl Library {
             progress(done, total);
             !stopping()
         };
-        let (new, latest) = self.find_new(photos, &folder, source.as_ref(), options, &mut report, go_on)?;
+        let from = Origin { folder: &folder, source: source.as_ref(), known };
+        let (new, latest) = self.find_new(photos, from, options, &mut report, go_on)?;
 
         let review = match &source {
             Some(source) => source.review.then(|| source.name.clone()),
@@ -163,16 +182,24 @@ impl Library {
                 break;
             }
             let label = photo.path.display().to_string();
-            let dir = to.pick(&import.source, &photo);
-            let into = relative_path(&vault, &dir);
-            let new_folder = !import.folders.contains(&into);
-            if new_folder {
-                import.folders.push(into);
+            let mut new_folder = false;
+            let dir = link.is_none().then(|| to.pick(&import.source, &photo));
+            if let Some(dir) = &dir {
+                let into = relative_path(&vault, dir);
+                new_folder = !import.folders.contains(&into);
+                if new_folder {
+                    import.folders.push(into);
+                }
             }
             if new_folder || i % SAVE_EVERY == 0 {
                 save(&import);
             }
-            match self.copy_in(photo, &import.source, &dir, &vault, &import.imported_at) {
+            let brought_in = match (link, dir) {
+                (Some(source), _) => self.link_in(photo, source, &import.imported_at),
+                (None, Some(dir)) => self.copy_in(photo, &import.source, &dir, &vault, &import.imported_at),
+                (None, None) => unreachable!("a copied photo has a folder"),
+            };
+            match brought_in {
                 Ok(()) => {
                     import.report.imported += 1;
                     // Tried again with the next photo if it can't be written.
@@ -185,6 +212,9 @@ impl Library {
                 }
                 Err(e) => import.report.failed.push(format!("{label}: {e}")),
             }
+        }
+        if let Some(source) = link {
+            self.check_originals(source)?;
         }
         if !import.report.stopped {
             progress(total, total);
@@ -229,12 +259,12 @@ impl Library {
     fn find_new(
         &self,
         photos: Vec<PathBuf>,
-        folder: &Path,
-        source: Option<&Source>,
+        from: Origin,
         options: &ImportOptions,
         report: &mut ImportReport,
         go_on: impl Fn(usize) -> bool,
     ) -> Result<(Vec<NewPhoto>, Option<String>)> {
+        let Origin { folder, source, mut known } = from;
         let deleted_for_good = history::deleted_hashes(&self.vault.path)?;
         let rules = source.filter(|_| options.photos.is_none());
         let left_out: HashSet<&LeftOut> = rules.iter().flat_map(|source| &source.left_out).collect();
@@ -251,7 +281,27 @@ impl Library {
                 report.unsettled += 1;
                 continue;
             }
-            let read = self.read_source_file(&file)?;
+            let bring_back = options.bring_back || options.bring_back_photos.contains(&relative);
+            if let Some(row) = known.as_mut().and_then(|known| known.rows.remove(&relative)) {
+                latest = latest.max(row.captured_at.clone());
+                self.sync_link(&file, &row, bring_back, report);
+                continue;
+            }
+            let source_id = source.map_or("", |source| &source.id);
+            let follow = |photo: &Path, report: &mut ImportReport| {
+                report.duplicates += 1;
+                if let Err(e) = self.move_link(photo, &file, source_id, &relative) {
+                    report.failed.push(format!("{}: {e}", file.display()));
+                }
+            };
+            let online_only = known.is_some() && linked::is_online_only(&file);
+            if online_only
+                && let Some(photo) = known.as_mut().and_then(|known| known.take_moved_unread(&file))
+            {
+                follow(&photo, report);
+                continue;
+            }
+            let read = self.read_source_file(&file, !online_only)?;
             let captured_at = read.captured_at.clone();
             if let Some(source) = rules {
                 if !dates::in_range(captured_at.as_deref(), &source.from, &source.to) {
@@ -259,11 +309,16 @@ impl Library {
                     continue;
                 }
                 let is_left_out = |taken_at| left_out.contains(&LeftOut { path: relative.clone(), taken_at });
-                if is_left_out(captured_at.clone()) || is_left_out(None) {
+                let unknown = online_only && left_out.iter().any(|photo| photo.path == relative);
+                if is_left_out(captured_at.clone()) || is_left_out(None) || unknown {
                     continue;
                 }
             }
-            let hash = match self.source_file_hash(&file, read) {
+            let hash = match (online_only, source, read.hash.is_none()) {
+                (true, Some(source), true) => Ok(linked::unread_hash(&source.id, &relative)),
+                _ => self.source_file_hash(&file, read),
+            };
+            let hash = match hash {
                 Ok(hash) => hash,
                 Err(e) => {
                     report.failed.push(format!("{}: {e}", file.display()));
@@ -271,6 +326,10 @@ impl Library {
                 }
             };
             latest = latest.max(captured_at.clone());
+            if let Some(photo) = known.as_mut().and_then(|known| known.take_moved(&hash)) {
+                follow(&photo, report);
+                continue;
+            }
             // Asked for each photo, since one can be deleted while the rest are being hashed.
             let held = self.index.find_hash(&hash)?;
             if matches!(held, Some((_, false))) || !seen.insert(hash.clone()) {
@@ -278,7 +337,6 @@ impl Library {
                 continue;
             }
             let restorable = held.map(|(path, _)| path);
-            let bring_back = options.bring_back || options.bring_back_photos.contains(&relative);
             if !bring_back && (restorable.is_some() || deleted_for_good.contains(&hash)) {
                 report.deleted += 1;
                 continue;
@@ -296,11 +354,15 @@ impl Library {
         Ok((new, latest))
     }
 
-    /// What's known about a file outside the vault, reading it only if it's new or changed.
-    pub(super) fn read_source_file(&self, file: &Path) -> Result<SourceFile> {
+    /// What's known about a file outside the vault, reading it only if it's new or changed,
+    /// and if that means downloading it, only with `download`.
+    pub(super) fn read_source_file(&self, file: &Path, download: bool) -> Result<SourceFile> {
         let stamp = vault::stamp(file);
         if let Some(known) = self.index.source_file(&file.to_string_lossy(), &stamp)? {
             return Ok(known);
+        }
+        if !download && linked::is_online_only(file) {
+            return Ok(SourceFile { stamp: String::new(), hash: None, captured_at: None });
         }
         Ok(match media::read(file) {
             Ok(info) => SourceFile { stamp, hash: None, captured_at: info.captured_at },

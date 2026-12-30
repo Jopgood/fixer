@@ -3,6 +3,7 @@ import { useState } from "react";
 import { AutosaveField } from "@/components/autosave-field";
 import { AddDetailMenu } from "@/components/detail/add-detail-menu";
 import { DetailHeading } from "@/components/detail/detail-heading";
+import { OriginalStatus } from "@/components/detail/original-status";
 import { PhotoFacts } from "@/components/detail/photo-facts";
 import { PhotoFields } from "@/components/detail/photo-fields";
 import { PhotoPreview } from "@/components/detail/photo-preview";
@@ -31,6 +32,7 @@ export function PhotoDetail({ asset }: { asset: Asset }) {
       <DetailHeading aside={asset.width ? `${asset.width} × ${asset.height}` : undefined}>
         <span className="font-mono text-xs">{asset.originalFilename}</span>
       </DetailHeading>
+      <OriginalStatus asset={asset} />
       <SuggestionsCard asset={asset} />
       <AutosaveField
         label="Name"

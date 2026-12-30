@@ -85,7 +85,7 @@ export function useCommands(): CommandGroup[] {
         selected.reveal,
         keyed.photo.delete,
       ]
-    : [deleted.restore, deleted.deleteForGood];
+    : [deleted.restore, deleted.deleteForGood, deleted.deleteOriginal];
 
   const ai: Command[] = [selected.suggest, selected.suggestAgain];
 
@@ -101,7 +101,10 @@ export function useCommands(): CommandGroup[] {
     ...(openSourceCommands
       ? [
           { ...openSourceCommands.reveal, label: "Show source in Finder" },
-          { ...openSourceCommands.remove, label: `Remove source ${openSource.name}` },
+          {
+            ...openSourceCommands.remove,
+            label: openSource.linked ? `Disconnect ${openSource.name}…` : `Remove source ${openSource.name}`,
+          },
         ]
       : []),
     stopImport,

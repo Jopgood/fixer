@@ -6,8 +6,9 @@ use crate::error::Result;
 use crate::media::{self, Kind};
 use crate::vault::sidecar::{self, Sidecar};
 use crate::vault::versions::{self, Version};
-use crate::vault::{FIXER_DIR, conflict, modified, relative_path, walk};
+use crate::vault::{FIXER_DIR, conflict, linked, modified, relative_path, source, walk};
 use serde::Serialize;
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 #[derive(Serialize, Clone, Debug, Default, PartialEq)]
@@ -27,16 +28,30 @@ impl Library {
     pub fn sync(&self, progress: impl Fn(usize, usize)) -> Result<SyncReport> {
         let _busy = self.lock();
         let root = &self.vault.path;
-        let files = walk(root)?;
+        let mut files = walk(root)?;
         let settled = {
             let _editing = self.lock_edits();
             conflict::settle_records(root)?
         };
 
+        let mut photos: Vec<_> =
+            files.iter().filter(|file| media::kind(file) == Kind::Photo).cloned().collect();
+        let sources = source::load_all(root)?;
+        for source in sources.iter().filter(|source| source.linked) {
+            let sidecars = linked::sidecars(root, &source.id)?;
+            let named = sidecars.iter().map(|xmp| xmp.with_extension(""));
+            photos.extend(named.filter(|photo| media::kind(photo) == Kind::Photo));
+            files.extend(sidecars);
+        }
+
         let mut gone = self.index.stamps()?;
         let mut stale = Vec::new();
-        for photo in files.iter().filter(|file| media::kind(file) == Kind::Photo) {
+        let mut newly_linked = HashSet::new();
+        for photo in &photos {
             let indexed = gone.remove(&relative_path(root, photo));
+            if indexed.is_none() {
+                newly_linked.extend(self.link(photo).map(|(source, _)| source));
+            }
             if indexed.is_none_or(|stamp| stamp != self.stamp(photo)) {
                 stale.push(photo);
             }
@@ -52,6 +67,9 @@ impl Library {
                 eprintln!("{}: {e}", photo.display());
             }
             progress(done + 1, stale.len());
+        }
+        for source in sources.iter().filter(|source| newly_linked.contains(&source.id)) {
+            self.check_originals(source)?;
         }
         let merged = self.merge_sidecar_copies(&files)?;
         let converted = self.convert_rolls()?;
@@ -74,7 +92,12 @@ impl Library {
         for copy in files.iter().filter(|file| file.extension().is_some_and(|ext| ext == "xmp")) {
             // `sidecar::read` takes the photo a sidecar is named for, here one that's missing.
             let named = copy.with_extension("");
-            if named.exists() {
+            // A linked photo is never there. A copy of its sidecar has a name like `a.jpg 2.xmp`.
+            let has_photo = match self.link(&named) {
+                Some(_) => media::kind(&named) == Kind::Photo,
+                None => named.exists(),
+            };
+            if has_photo {
                 continue;
             }
             let Some(theirs) = sidecar::read(&named).ok().flatten().filter(|s| !s.hash.is_empty()) else {
@@ -111,6 +134,9 @@ impl Library {
             // A vault without any of a kind has no folder for it.
             files.extend(std::fs::read_dir(dir).into_iter().flatten().flatten().map(|entry| entry.path()));
         }
+        for source in source::load_all(root)?.iter().filter(|source| source.linked) {
+            files.extend(linked::sidecars(root, &source.id)?);
+        }
         files.retain(|file| self.can_have_versions(file));
         Ok(files)
     }
@@ -146,8 +172,15 @@ impl Library {
     /// The photo `file` is the sidecar of.
     fn versioned_photo(&self, file: &Path) -> Option<PathBuf> {
         let relative = file.strip_prefix(&self.vault.path).ok()?;
-        let hidden = relative.components().any(|c| c.as_os_str().to_string_lossy().starts_with('.'));
         let photo = file.with_extension("");
+        if self.link(&photo).is_some() {
+            // Only photos of a source that's in Fixer are in the index.
+            let is_sidecar = file.extension()? == "xmp" && file.exists();
+            let indexed =
+                is_sidecar && self.index.indexed(&relative_path(&self.vault.path, &photo)).ok()?.is_some();
+            return indexed.then_some(photo);
+        }
+        let hidden = relative.components().any(|c| c.as_os_str().to_string_lossy().starts_with('.'));
         (!hidden && file.extension()? == "xmp" && media::kind(&photo) == Kind::Photo && photo.exists())
             .then_some(photo)
     }
@@ -159,7 +192,8 @@ impl Library {
         let mut theirs: Vec<_> = versions
             .iter()
             .filter_map(|version| Some((version, sidecar::read_file(&version.path).ok()??)))
-            .filter(|(_, sidecar)| sidecar.hash == ours.hash)
+            // Any version of a linked photo's sidecar is about the file at that path.
+            .filter(|(_, sidecar)| sidecar.hash == ours.hash || self.link(photo).is_some())
             .collect();
         theirs.sort_by_key(|(version, _)| version.modified);
 
@@ -191,15 +225,15 @@ impl Library {
     pub fn in_step<'a>(&self, paths: impl IntoIterator<Item = &'a Path>) -> bool {
         paths.into_iter().all(|path| {
             let Ok(relative) = path.strip_prefix(&self.vault.path) else { return true };
-            // Hidden files (temp files, .DS_Store, `.fixer/`) are never photos or sidecars.
-            if relative.components().any(|c| c.as_os_str().to_string_lossy().starts_with('.')) {
+            // Hidden files (temp files, .DS_Store, `.fixer/`) are never photos, and only linked
+            // photos have a sidecar among them.
+            let is_sidecar = path.extension().is_some_and(|ext| ext == "xmp");
+            let hidden_name = path.file_name().is_some_and(|name| name.to_string_lossy().starts_with('.'));
+            let linked = is_sidecar && !hidden_name && linked::split(relative).is_some();
+            if !linked && relative.components().any(|c| c.as_os_str().to_string_lossy().starts_with('.')) {
                 return true;
             }
-            let photo = if path.extension().is_some_and(|ext| ext == "xmp") {
-                path.with_extension("")
-            } else {
-                path.to_path_buf()
-            };
+            let photo = if is_sidecar { path.with_extension("") } else { path.to_path_buf() };
             media::kind(&photo) == Kind::Photo
                 && self
                     .index

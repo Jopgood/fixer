@@ -5,11 +5,15 @@ import type { Progress } from "@/lib/api/library";
 /** How long an arriving answer's sweep plays on its tile (matches --animate-sweep). */
 const ARRIVAL_MS = 1200;
 
+type Downloads = Progress & { sourceId: string; stopping: boolean };
+
 type ActivityState = {
   /** The running import or AI batch, for the bar across the top. */
   progress: Progress | null;
   /** How far the running import is, or the source syncing by itself, which the bar leaves out. */
   importProgress: Progress | null;
+  /** Online-only originals being downloaded. */
+  downloads: Downloads | null;
   /** A sync is reading photos that are new or changed. */
   readingPhotos: boolean;
   /** Photos whose AI answer just came back. */
@@ -19,6 +23,7 @@ type ActivityState = {
 const initialActivity: ActivityState = {
   progress: null,
   importProgress: null,
+  downloads: null,
   readingPhotos: false,
   arrivingIds: new Set(),
 };
@@ -26,6 +31,7 @@ const initialActivity: ActivityState = {
 export const activityStore = createStore(initialActivity, ({ setState }) => ({
   setProgress: (progress: Progress | null) => setState((s) => ({ ...s, progress })),
   setImportProgress: (importProgress: Progress | null) => setState((s) => ({ ...s, importProgress })),
+  setDownloads: (downloads: Downloads | null) => setState((s) => ({ ...s, downloads })),
   setReadingPhotos: (readingPhotos: boolean) => setState((s) => ({ ...s, readingPhotos })),
   markArrived: (id: number) => {
     setState((s) => ({ ...s, arrivingIds: new Set(s.arrivingIds).add(id) }));

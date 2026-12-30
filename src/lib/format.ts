@@ -82,7 +82,12 @@ export function displayName(asset: { title: string | null; originalFilename: str
   return asset.title || asset.originalFilename;
 }
 
-/** `151_000_000` → `151 MB`. */
-export function formatMegabytes(bytes: number): string {
+/** `151_000_000` → `151 MB`, `2_900_000_000` → `2.9 GB`. */
+export function formatSize(bytes: number): string {
+  if (bytes >= 999_500_000) {
+    const gigabytes = bytes / 1_000_000_000;
+    return `${gigabytes < 10 ? Number(gigabytes.toFixed(1)) : Math.round(gigabytes).toLocaleString()} GB`;
+  }
+  if (bytes > 0 && bytes < 1_000_000) return `${Math.ceil(bytes / 1000)} KB`;
   return `${Math.round(bytes / 1_000_000)} MB`;
 }

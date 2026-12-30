@@ -118,7 +118,7 @@ impl Library {
             avoid: frame.suggestions.iter().map(|s| s.value.clone()).collect(),
             vocabulary: vocabulary.to_vec(),
         };
-        let copy = std::fs::read(self.cache.ai_copy(photo, &frame.hash)?)?;
+        let copy = std::fs::read(self.cache.ai_copy(&self.image(photo, &frame.hash)?, &frame.hash)?)?;
         Ok((context, copy))
     }
 

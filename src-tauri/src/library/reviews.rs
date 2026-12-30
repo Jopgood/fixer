@@ -31,6 +31,8 @@ pub struct NewReview {
 }
 
 impl Library {
+    /// Every review with a photo in the library. One whose photos were all taken out with
+    /// their source stays unfinished, and is back once they are.
     pub fn open_reviews(&self) -> Result<Vec<OpenReview>> {
         let reviews = review_record::load_open(&self.vault.path)?;
         if reviews.is_empty() {
@@ -69,6 +71,7 @@ impl Library {
                     ids,
                 }
             })
+            .filter(|review| !review.ids.is_empty())
             .collect())
     }
 
@@ -107,6 +110,13 @@ impl Library {
     pub fn set_review_finished(&self, id: &str, finished: bool) -> Result<()> {
         let _editing = self.lock_edits();
         review_record::set_finished(&self.vault.path, id, finished)
+    }
+
+    /// Keep a photo in its reviews when its content, which they list it by, has changed.
+    pub(super) fn keep_in_reviews(&self, before: &str, now: &str) -> Result<()> {
+        let _editing = self.lock_edits();
+        let still_used = !self.index.paths_with_hash(before)?.is_empty();
+        review_record::follow_hash(&self.vault.path, before, now, still_used)
     }
 
     /// Open the review of what the import at `imported_at` brought in. Returns its id.

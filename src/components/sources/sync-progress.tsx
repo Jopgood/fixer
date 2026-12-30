@@ -5,7 +5,7 @@ import { progressDetail } from "@/lib/import-report";
 import { useActivity } from "@/stores/activity-store";
 
 /** On a source's page while it syncs. */
-export function SyncProgress() {
+export function SyncProgress({ linked }: { linked: boolean }) {
   const progress = useActivity((s) => s.importProgress);
   const { mutate: stop } = useStopImport();
   const stopping = useIsStoppingImport();
@@ -15,7 +15,7 @@ export function SyncProgress() {
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="text-sm font-semibold">Syncing</h2>
-          <p className="text-muted-foreground tabular-nums">{progressDetail(progress)}</p>
+          <p className="text-muted-foreground tabular-nums">{progressDetail(progress, linked)}</p>
         </div>
         <Button variant="outline" size="sm" disabled={stopping} onClick={() => stop()}>
           {stopping ? "Stopping…" : "Stop"}
@@ -27,8 +27,7 @@ export function SyncProgress() {
         className="h-1"
       />
       <p className="text-muted-foreground">
-        You can carry on using Fixer. If you stop, the photos already copied stay and the next sync picks up
-        from there.
+        If you stop, photos already added stay. The next sync continues from there.
       </p>
     </section>
   );
