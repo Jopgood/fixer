@@ -276,7 +276,9 @@ fn every_command_answers_the_page() {
     assert_eq!((&report["imported"], &report["duplicates"]), (&json!(1), &json!(3)));
     // Only files whose EXIF could be read are remembered, which needs ImageIO.
     let copies = if cfg!(target_os = "macos") { 3 } else { 0 };
-    assert_eq!(page.ok("count_copies", json!({ "id": linked["id"] })), copies);
+    let waiting = page.ok("get_copies", json!({ "id": linked["id"] }));
+    assert_eq!(keys(&waiting), set(&["count", "replaceable", "size"]));
+    assert_eq!((&waiting["count"], &waiting["replaceable"]), (&json!(copies), &json!(copies)));
     let photos = page.ok("list_assets", json!({}));
     let photo = photos.as_array().unwrap().iter().find(|photo| !photo["link"].is_null()).unwrap().clone();
     assert_eq!(keys(&photo["link"]), set(&["source", "path", "original", "size"]));
@@ -358,4 +360,12 @@ fn every_command_answers_the_page() {
     assert!(removed["deletedAt"].is_string());
     assert_eq!(page.ok("delete_for_good", json!({ "ids": [id] }))["deleted"], 1);
     assert_eq!(page.ok("list_assets", json!({})).as_array().unwrap().len(), 5);
+
+    let linked = json!({ "id": "", "name": "Card", "path": scan["path"], "linked": true });
+    let linked = page.ok("save_source", json!({ "source": linked }));
+    page.ok("sync_source", json!({ "id": linked["id"], "bringBack": false }));
+    let copies = page.ok("get_copies", json!({ "id": linked["id"] }))["count"].clone();
+    assert_eq!(copies != 0, cfg!(target_os = "macos"));
+    let replaced = page.ok("replace_copies", json!({ "id": linked["id"] }));
+    assert_eq!(replaced, json!({ "replaced": copies, "kept": 0, "failed": [], "stopped": false }));
 }

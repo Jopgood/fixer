@@ -6,6 +6,7 @@ mod deleted;
 mod edits;
 mod import;
 mod linked;
+mod replace;
 mod reviews;
 mod rolls;
 mod similar;
@@ -17,6 +18,7 @@ mod sync;
 
 pub use deleted::DeleteReport;
 pub use import::{ImportOptions, ImportReport, SETTLES_IN};
+pub use replace::{Copies, ReplaceReport};
 pub use reviews::{NewReview, OpenReview};
 pub use similar::Similar;
 pub use sources::{FolderScan, NewFolder, SourcePreview, SourceState, Sync};
@@ -244,5 +246,11 @@ pub(crate) mod test_support {
             fs::copy(&file, dest).unwrap();
         }
         to.to_path_buf()
+    }
+
+    #[cfg(target_os = "macos")]
+    pub fn set_online_only(file: &Path, on: bool) {
+        let flag = if on { "nodump" } else { "dump" };
+        assert!(std::process::Command::new("chflags").arg(flag).arg(file).status().unwrap().success());
     }
 }

@@ -11,21 +11,25 @@ import { SourcePanel } from "@/components/sources/source-panel";
 import { SyncProgress } from "@/components/sources/sync-progress";
 import { useElementSize } from "@/hooks/use-element-size";
 import { useAssets, type Asset } from "@/lib/api/assets";
-import { useSyncingSourceId } from "@/lib/api/library";
-import { copiesQueryOptions, syncsQueryOptions, type SourceState } from "@/lib/api/sources";
+import { useReplacingSourceId, useSyncingSourceId } from "@/lib/api/library";
+import { syncsQueryOptions, useCopies, type SourceState } from "@/lib/api/sources";
+import { formatDay, formatDayOfYear } from "@/lib/format";
 import { isDisk } from "@/lib/folder-photos";
 import { thumbColumns } from "@/lib/grid";
 import { totalSize } from "@/lib/originals";
 
+function addedOn(at: string) {
+  const day = formatDay(at);
+  return `Added ${day === "Today" || day === "Yesterday" ? day.toLowerCase() : day}`;
+}
+
 /** One source: what it has brought in, and its rules. */
 export function SourceScreen({ source }: { source: SourceState }) {
   const { data: syncs } = useQuery(syncsQueryOptions(source.id));
-  const { data: copies = 0 } = useQuery({
-    ...copiesQueryOptions(source.id),
-    enabled: source.linked && source.connected,
-  });
+  const copies = useCopies(source);
   const assets = useAssets();
   const syncing = useSyncingSourceId() === source.id;
+  const replacing = useReplacingSourceId() === source.id;
   const listRef = useRef<HTMLDivElement>(null);
   const size = useElementSize(listRef);
 
@@ -36,6 +40,10 @@ export function SourceScreen({ source }: { source: SourceState }) {
     return [...groups].filter(([, brought]) => brought.length > 0);
   }, [assets, syncs]);
   const linked = useMemo(() => assets.filter(({ link }) => link?.source === source.id), [assets, source.id]);
+  const replaced = useMemo(() => {
+    const times = new Set(syncs?.map((sync) => sync.importedAt));
+    return syncs ? linked.filter(({ importedAt }) => !times.has(importedAt)) : [];
+  }, [linked, syncs]);
   const latest = syncs?.[0];
 
   return (
@@ -58,12 +66,21 @@ export function SourceScreen({ source }: { source: SourceState }) {
         <div className="min-h-0 min-w-0 flex-1 overflow-y-auto p-5">
           <div ref={listRef} className="flex min-h-full flex-col gap-6.5">
             {syncing && <SyncProgress linked={source.linked} />}
-            {source.linked && !syncing && <LinkedNotices source={source} assets={linked} copies={copies} />}
+            {source.linked && !syncing && <LinkedNotices source={source} assets={linked} />}
             {latest && <LastSync sync={latest} source={source} />}
-            {size && syncs && !syncing && (
+            {size && syncs && !syncing && !replacing && (
               <SourcePreview
                 source={source}
-                hasSynced={latest !== undefined || copies > 0}
+                hasSynced={latest !== undefined || copies.count > 0 || replaced.length > 0}
+                columns={thumbColumns(size.width)}
+              />
+            )}
+            {size && replaced.length > 0 && (
+              <AddedPhotos
+                title="Linked in place of copies"
+                reviewName={source.name}
+                sourceName={source.name}
+                assets={replaced}
                 columns={thumbColumns(size.width)}
               />
             )}
@@ -71,8 +88,9 @@ export function SourceScreen({ source }: { source: SourceState }) {
               byImport.map(([at, brought]) => (
                 <AddedPhotos
                   key={at}
+                  title={addedOn(at)}
+                  reviewName={`${source.name}, ${formatDayOfYear(at)}`}
                   sourceName={source.name}
-                  at={at}
                   assets={brought}
                   columns={thumbColumns(size.width)}
                 />

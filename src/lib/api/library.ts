@@ -56,7 +56,7 @@ export function useSyncingSourceId(): string | null {
 
 const STOP_IMPORT = ["stop-import"];
 
-/** Stop the import or source sync that's running. Settles once it has stopped. */
+/** Stop the import, source sync or replacing of copies that's running. Settles once it has stopped. */
 export function useStopImport() {
   return useMutation({ mutationKey: STOP_IMPORT, mutationFn: () => invoke<void>("stop_import") });
 }
@@ -147,6 +147,67 @@ export function useSyncSource() {
     },
     onSuccess: () => reloadImported(queryClient),
   });
+}
+
+/** What replacing copies with links did (mirrors `ReplaceReport` in Rust). */
+export type ReplaceReport = {
+  replaced: number;
+  /** Copies that aren't identical to their originals. */
+  kept: number;
+  failed: string[];
+  stopped: boolean;
+};
+
+const REPLACE = [...LIBRARY_WORK, "replace"];
+
+type ReplaceArgs = OnProgress & { sourceId: string };
+
+/** How long to leave between showing photos as they're linked. */
+const SHOW_LINKED_MS = 1000;
+
+export function useReplaceCopies() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationKey: REPLACE,
+    // Kept for `useKeptCopies`.
+    gcTime: Infinity,
+    mutationFn: ({ sourceId, onProgress }: ReplaceArgs) => {
+      let shown = Date.now();
+      const onReplaced = (progress: Progress) => {
+        onProgress(progress);
+        if (Date.now() - shown < SHOW_LINKED_MS) return;
+        shown = Date.now();
+        void queryClient.invalidateQueries(assetsQueryOptions, { cancelRefetch: false });
+      };
+      return withEvents("import-progress", onReplaced, () =>
+        invoke<ReplaceReport>("replace_copies", { id: sourceId }),
+      );
+    },
+    // A failure part way leaves the ones before it replaced.
+    onSettled: () => reloadImported(queryClient),
+  });
+}
+
+export function useReplacingSourceId(): string | null {
+  const [sourceId] = useMutationState({
+    filters: { mutationKey: REPLACE, status: "pending" },
+    select: ({ state }) => (state.variables as ReplaceArgs).sourceId,
+  });
+  return sourceId ?? null;
+}
+
+/** How many copies the last replacing of a source's left, since they aren't identical to their originals. */
+export function useKeptCopies(sourceId: string): number {
+  const kept = useMutationState({
+    filters: {
+      mutationKey: REPLACE,
+      status: "success",
+      predicate: ({ state }) => (state.variables as ReplaceArgs).sourceId === sourceId,
+    },
+    select: ({ state }) => (state.data as ReplaceReport).kept,
+  });
+  return kept.at(-1) ?? 0;
 }
 
 /** Rebuild the index from the sidecars alone. Resolves to how many photos it found. */

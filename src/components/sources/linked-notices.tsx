@@ -1,5 +1,6 @@
-import { CloudIcon, CopyCheckIcon, FileQuestionIcon, UnplugIcon } from "lucide-react";
+import { CloudIcon, FileQuestionIcon, UnplugIcon } from "lucide-react";
 
+import { CopiesNotice } from "@/components/sources/copies-notice";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -10,15 +11,7 @@ import { formatSize, pluralize } from "@/lib/format";
 import { totalSize, withoutPreview } from "@/lib/originals";
 
 /** What can't be shown or opened of a linked source's photos, and what to do about it. */
-export function LinkedNotices({
-  source,
-  assets,
-  copies,
-}: {
-  source: SourceState;
-  assets: Asset[];
-  copies: number;
-}) {
+export function LinkedNotices({ source, assets }: { source: SourceState; assets: Asset[] }) {
   const { downloads, start, stop } = useDownloadOriginals();
 
   if (!source.connected) {
@@ -90,17 +83,7 @@ export function LinkedNotices({
           </Alert>
         )
       )}
-      {copies > 0 && (
-        <Alert>
-          <CopyCheckIcon />
-          <AlertTitle>{pluralize(copies, "photo")} already in your vault</AlertTitle>
-          <AlertDescription>
-            {copies === 1
-              ? "It was copied in earlier, so it is not linked."
-              : "They were copied in earlier, so they are not linked."}
-          </AlertDescription>
-        </Alert>
-      )}
+      <CopiesNotice source={source} />
       {missing > 0 && (
         <Alert>
           <FileQuestionIcon />

@@ -26,6 +26,8 @@ type UiState = {
   addSourceRequest: { path: string; wasLinked: boolean } | null;
   /** The linked source waiting for the person to confirm disconnecting it. */
   disconnectRequest: string | null;
+  /** The linked source waiting for the person to confirm replacing the vault's copies of its photos. */
+  replaceCopiesRequest: string | null;
   /** The linked photo waiting for the person to confirm deleting its original. */
   deleteOriginalRequest: number | null;
   /**
@@ -57,6 +59,7 @@ const initialUi: UiState = {
   finishReviewRequest: null,
   addSourceRequest: null,
   disconnectRequest: null,
+  replaceCopiesRequest: null,
   deleteOriginalRequest: null,
   focusRequest: null,
   photoMenuRequest: null,
@@ -95,6 +98,8 @@ export const uiStore = createStore(initialUi, ({ setState }) => ({
   dismissAddSource: () => setState((s) => ({ ...s, addSourceRequest: null })),
   askToDisconnect: (sourceId: string) => setState((s) => ({ ...s, disconnectRequest: sourceId })),
   dismissDisconnect: () => setState((s) => ({ ...s, disconnectRequest: null })),
+  askToReplaceCopies: (sourceId: string) => setState((s) => ({ ...s, replaceCopiesRequest: sourceId })),
+  dismissReplaceCopies: () => setState((s) => ({ ...s, replaceCopiesRequest: null })),
   askToDeleteOriginal: (id: number) => setState((s) => ({ ...s, deleteOriginalRequest: id })),
   dismissDeleteOriginal: () => setState((s) => ({ ...s, deleteOriginalRequest: null })),
   /** For the detail panel's fields, so it opens the panel. */
