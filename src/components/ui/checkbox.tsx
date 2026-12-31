@@ -17,8 +17,8 @@ function Checkbox({ className, ...props }: React.ComponentProps<typeof CheckboxP
         data-slot="checkbox-indicator"
         className="group/indicator grid place-content-center text-current transition-none"
       >
-        <CheckIcon className="size-3.5 group-data-[state=indeterminate]/indicator:hidden" />
-        <MinusIcon className="hidden size-3.5 group-data-[state=indeterminate]/indicator:block" />
+        <CheckIcon className="size-3.5 text-current group-data-[state=indeterminate]/indicator:hidden" />
+        <MinusIcon className="hidden size-3.5 text-current group-data-[state=indeterminate]/indicator:block" />
       </CheckboxPrimitive.Indicator>
     </CheckboxPrimitive.Root>
   );
