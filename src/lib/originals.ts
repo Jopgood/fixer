@@ -27,17 +27,21 @@ export function totalSize(assets: Linked[]): number {
   return assets.reduce((sum, { link }) => sum + (link?.size ?? 0), 0);
 }
 
-/** A source's photos: the ones linked, and the ones its syncs copied into the vault. */
-export function sourcePhotos<T extends Pick<Asset, "link" | "importedAt">>(
+/** A source's photos: the ones linked, and the ones copied from it into the vault. */
+export function sourcePhotos<T extends Pick<Asset, "path" | "link" | "importedAt">>(
   assets: T[],
   sourceId: string,
-  syncs: Pick<SourceSync, "importedAt">[],
+  syncs: Pick<SourceSync, "importedAt" | "folders" | "replacedLinks">[],
 ): { linked: T[]; copied: T[] } {
-  // An import gives its photos the time it's recorded under.
+  // A sync gives its photos the time it's recorded under. Replacing a link keeps the time the photo had.
   const times = new Set(syncs.map((sync) => sync.importedAt));
+  const folders = syncs.filter((sync) => sync.replacedLinks).flatMap((sync) => sync.folders);
   return {
     linked: assets.filter(({ link }) => link?.source === sourceId),
-    copied: assets.filter(({ link, importedAt }) => !link && times.has(importedAt)),
+    copied: assets.filter(
+      ({ path, link, importedAt }) =>
+        !link && (times.has(importedAt) || folders.some((folder) => path.startsWith(`${folder}/`))),
+    ),
   };
 }
 

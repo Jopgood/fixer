@@ -329,10 +329,10 @@ impl Library {
         self.locks.syncing.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// What a source has brought in, newest first.
+    /// What a source has brought in, newest first, and the times its links were replaced with copies.
     pub fn syncs(&self, id: &str) -> Result<Vec<Sync>> {
         let mut syncs = history::imports::<ImportReport>(&self.vault.path)?;
-        syncs.retain(|sync| sync.source_id.as_deref() == Some(id) && !sync.replaced_links);
+        syncs.retain(|sync| sync.source_id.as_deref() == Some(id));
         Ok(syncs)
     }
 }

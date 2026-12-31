@@ -45,8 +45,13 @@ test("sourcePhotos tells a source's links from what its syncs copied in", () => 
   const copied = makeAsset({ id: 2, importedAt });
   const elsewhere = makeAsset({ id: 3, importedAt, link: { ...link, source: "b" } });
   const byHand = makeAsset({ id: 4, importedAt: "2026-12-02T10:00:00Z" });
-  expect(sourcePhotos([linked, copied, elsewhere, byHand], "a", [{ importedAt }])).toEqual({
+  const copiedAgain = makeAsset({ id: 5, path: "2026/2026-12-03 Card/five.jpg" });
+  const syncs = [
+    { importedAt: "2026-12-03T10:00:00Z", folders: ["2026/2026-12-03 Card"], replacedLinks: true },
+    { importedAt, folders: ["2026/2026-12-01 Card"], replacedLinks: false },
+  ];
+  expect(sourcePhotos([linked, copied, elsewhere, byHand, copiedAgain], "a", syncs)).toEqual({
     linked: [linked],
-    copied: [copied],
+    copied: [copied, copiedAgain],
   });
 });

@@ -47,8 +47,13 @@ export type SourceState = Source & {
   memoryCard: boolean;
 };
 
-/** One time a source brought photos in. */
-export type SourceSync = ImportReport & { importedAt: string };
+/** One time a source brought photos in, or had its links replaced with copies. */
+export type SourceSync = ImportReport & {
+  importedAt: string;
+  /** Where its photos went, relative to the vault. Only this source's photos go there. */
+  folders: string[];
+  replacedLinks: boolean;
+};
 
 /** A photo in a folder outside the vault. */
 export type FolderPhoto = {

@@ -265,7 +265,10 @@ mod tests {
                 source_id: Some(drive.id.clone())
             })
         );
-        assert_eq!(library.syncs(&drive.id).unwrap().len(), 1, "it isn't a sync");
+        let syncs = library.syncs(&drive.id).unwrap();
+        let replaced = syncs.iter().filter(|sync| sync.replaced_links).flat_map(|sync| &sync.folders);
+        assert!(replaced.eq([&relative_path(&library.vault.path, file.parent().unwrap())]));
+        assert_eq!(syncs.len(), 2);
         assert_eq!((drive.sync().imported, library.assets().unwrap().len()), (0, 3));
     }
 

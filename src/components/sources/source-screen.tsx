@@ -28,7 +28,8 @@ function addedOn(at: string) {
 
 /** One source: what it has brought in, and its rules. */
 export function SourceScreen({ source }: { source: SourceState }) {
-  const { data: syncs } = useQuery(syncsQueryOptions(source.id));
+  const { data: brought } = useQuery(syncsQueryOptions(source.id));
+  const syncs = useMemo(() => brought?.filter((sync) => !sync.replacedLinks), [brought]);
   const copies = useCopies(source);
   const assets = useAssets();
   const syncing = useSyncingSourceId() === source.id;
@@ -43,16 +44,21 @@ export function SourceScreen({ source }: { source: SourceState }) {
   const byImport = useMemo(() => {
     const groups = new Map<string, Asset[]>(syncs?.map((sync) => [sync.importedAt, []]));
     for (const asset of assets) groups.get(asset.importedAt)?.push(asset);
-    return [...groups].filter(([, brought]) => brought.length > 0);
+    return [...groups].filter(([, photos]) => photos.length > 0);
   }, [assets, syncs]);
   const { linked, copied } = useMemo(
-    () => sourcePhotos(assets, source.id, syncs ?? []),
-    [assets, source.id, syncs],
+    () => sourcePhotos(assets, source.id, brought ?? []),
+    [assets, source.id, brought],
   );
-  const replaced = useMemo(() => {
+  // Photos in the vault before this source, so not from any of its syncs.
+  const swapped = useMemo(() => {
     const times = new Set(syncs?.map((sync) => sync.importedAt));
-    return syncs ? linked.filter(({ importedAt }) => !times.has(importedAt)) : [];
-  }, [linked, syncs]);
+    const older = (photos: Asset[]) => photos.filter(({ importedAt }) => !times.has(importedAt));
+    return [
+      { title: "Linked in place of copies", photos: syncs ? older(linked) : [] },
+      { title: "Copied in place of links", photos: syncs ? older(copied) : [] },
+    ].filter(({ photos }) => photos.length > 0);
+  }, [linked, copied, syncs]);
   const latest = syncs?.[0];
 
   return (
@@ -93,29 +99,31 @@ export function SourceScreen({ source }: { source: SourceState }) {
                 hasSynced={
                   latest !== undefined ||
                   (source.linked && copies.count > 0) ||
-                  replaced.length > 0 ||
+                  swapped.length > 0 ||
                   skipped > 0
                 }
                 columns={thumbColumns(size.width)}
               />
             )}
-            {size && replaced.length > 0 && (
-              <AddedPhotos
-                title="Linked in place of copies"
-                reviewName={source.name}
-                sourceName={source.name}
-                assets={replaced}
-                columns={thumbColumns(size.width)}
-              />
-            )}
             {size &&
-              byImport.map(([at, brought]) => (
+              swapped.map(({ title, photos }) => (
+                <AddedPhotos
+                  key={title}
+                  title={title}
+                  reviewName={source.name}
+                  sourceName={source.name}
+                  assets={photos}
+                  columns={thumbColumns(size.width)}
+                />
+              ))}
+            {size &&
+              byImport.map(([at, photos]) => (
                 <AddedPhotos
                   key={at}
                   title={addedOn(at)}
                   reviewName={`${source.name}, ${formatDayOfYear(at)}`}
                   sourceName={source.name}
-                  assets={brought}
+                  assets={photos}
                   columns={thumbColumns(size.width)}
                 />
               ))}
