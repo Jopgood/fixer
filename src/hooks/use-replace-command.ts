@@ -10,6 +10,6 @@ export function useReplaceCommand(source: SourceState | undefined) {
   return {
     label: "Replace copies with links…",
     run: () => source && uiStore.actions.askToReplaceCopies(source.id),
-    enabled: copies.replaceable > 0 && !busy,
+    enabled: !!source?.linked && copies.replaceable > 0 && !busy,
   } satisfies Command;
 }

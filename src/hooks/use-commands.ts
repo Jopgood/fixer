@@ -83,6 +83,7 @@ export function useCommands(): CommandGroup[] {
         })),
         selected.addToNew,
         selected.removeFromOpen,
+        selected.copyIntoVault,
         selected.reveal,
         keyed.photo.delete,
       ]
@@ -106,7 +107,7 @@ export function useCommands(): CommandGroup[] {
           { ...openSourceCommands.reveal, label: "Show source in Finder" },
           {
             ...openSourceCommands.remove,
-            label: openSource.linked ? `Disconnect ${openSource.name}…` : `Remove source ${openSource.name}`,
+            label: openSource.linked ? `Disconnect ${openSource.name}…` : `Remove source ${openSource.name}…`,
           },
         ]
       : []),

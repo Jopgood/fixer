@@ -4,6 +4,7 @@ import {
   useIsMutating,
   useMutation,
   useMutationState,
+  useQuery,
   useQueryClient,
   useSuspenseQuery,
   type QueryClient,
@@ -221,6 +222,12 @@ export function fullPreviewQueryOptions(id: number) {
   });
 }
 
+/** Ask for every preview and full-size copy again, once their files have been deleted. */
+export function resetPreviews(queryClient: QueryClient) {
+  void queryClient.resetQueries({ queryKey: ["preview"] });
+  void queryClient.resetQueries({ queryKey: ["full-preview"] });
+}
+
 /** Fetch a linked original its cloud service keeps online, and make its preview. */
 export function useDownloadOriginal() {
   const queryClient = useQueryClient();
@@ -233,4 +240,24 @@ export function useDownloadOriginal() {
       void queryClient.resetQueries({ queryKey: fullPreviewQueryOptions(id).queryKey });
     },
   });
+}
+
+/** Where a photo in the vault was copied from (mirrors `CopiedFrom` in Rust). */
+export type CopiedFrom = {
+  /** The file, or the folder it was imported from if that's all that's known. */
+  path: string;
+  isFile: boolean;
+  /** The source may have been removed since. */
+  sourceId: string | null;
+};
+
+/** Null for a photo no import covers, such as one put in the vault by hand. */
+export function useCopiedFrom(asset: Pick<Asset, "id" | "path" | "link">) {
+  return useQuery({
+    // The path changes when a link becomes a copy.
+    queryKey: ["copied-from", asset.id, asset.path],
+    queryFn: () => invoke<CopiedFrom | null>("get_copied_from", { id: asset.id }),
+    enabled: asset.link === null,
+    meta: { quiet: true },
+  }).data;
 }

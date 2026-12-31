@@ -3,7 +3,7 @@ import { useRef } from "react";
 import { DeletedMonth } from "@/components/sources/deleted-month";
 import { useElementSize } from "@/hooks/use-element-size";
 import type { FolderPhoto } from "@/lib/api/sources";
-import { placeNoun, type PhotoGroup } from "@/lib/folder-photos";
+import type { PhotoGroup } from "@/lib/folder-photos";
 import { thumbColumns } from "@/lib/grid";
 
 export function DeletedMonths({
@@ -25,8 +25,8 @@ export function DeletedMonths({
   return (
     <div ref={ref} className="flex flex-col gap-6.5">
       <p className="max-w-prose text-muted-foreground">
-        Photos in Recently Deleted come back with their tags and rating. Ones deleted for good are copied from
-        the {placeNoun(folder)} again and come back as new.
+        These photos were deleted from this vault before. Ones in Recently Deleted come back with their tags
+        and rating. Ones deleted for good come back as new.
       </p>
       {size &&
         months.map((month) => (

@@ -1,5 +1,4 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Undo2Icon } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 
 import { BrowserTopbar } from "@/components/browser/browser-topbar";
@@ -22,6 +21,7 @@ import {
   wasDeleted,
   type DeletedTab,
 } from "@/lib/folder-photos";
+import { pluralize } from "@/lib/format";
 
 /** What a source still has of the photos deleted here, to bring back the ones wanted. */
 export function DeletedBeforeScreen({
@@ -79,7 +79,7 @@ export function DeletedBeforeScreen({
               {source.name}
             </Link>
           ),
-          page: "Deleted before",
+          page: "Choose photos",
         }}
       >
         {scan && (
@@ -137,8 +137,7 @@ export function DeletedBeforeScreen({
               Clear selection
             </Button>
             <Button size="sm" disabled={busy || !selected.size} onClick={() => void bringBack()}>
-              <Undo2Icon data-icon="inline-start" />
-              Bring back {selected.size > 0 && selected.size.toLocaleString()}
+              {source.linked ? "Link" : "Import"} {selected.size > 0 && pluralize(selected.size, "photo")}
             </Button>
           </footer>
         </>

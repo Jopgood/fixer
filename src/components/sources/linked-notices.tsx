@@ -1,5 +1,6 @@
 import { CloudIcon, FileQuestionIcon, UnplugIcon } from "lucide-react";
 
+import { StillLinked } from "@/components/sources/still-linked";
 import { CopiesNotice } from "@/components/sources/copies-notice";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -10,7 +11,7 @@ import type { SourceState } from "@/lib/api/sources";
 import { formatSize, pluralize } from "@/lib/format";
 import { totalSize, withoutPreview } from "@/lib/originals";
 
-/** What can't be shown or opened of a linked source's photos, and what to do about it. */
+/** What can't be shown or opened of a source's linked photos, and what to do about it. */
 export function LinkedNotices({ source, assets }: { source: SourceState; assets: Asset[] }) {
   const { downloads, start, stop } = useDownloadOriginals();
 
@@ -87,11 +88,13 @@ export function LinkedNotices({ source, assets }: { source: SourceState; assets:
           </Alert>
         )
       )}
-      <CopiesNotice source={source} />
-      {missing > 0 && (
+      {source.linked ? <CopiesNotice source={source} /> : <StillLinked source={source} assets={assets} />}
+      {source.linked && missing > 0 && (
         <Alert>
           <FileQuestionIcon />
-          <AlertTitle>{pluralize(missing, "original")} not found</AlertTitle>
+          <AlertTitle>
+            {pluralize(missing, "original")} {missing === 1 ? "is" : "are"} missing
+          </AlertTitle>
           <AlertDescription>
             Moved, renamed or deleted outside Fixer. Previews, tags and ratings are kept.
           </AlertDescription>

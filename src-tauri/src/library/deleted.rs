@@ -132,12 +132,18 @@ impl Library {
         }
         report.deleted += photos.len();
         if !photos.is_empty() {
+            let hashes: Vec<_> = photos.iter().map(|photo| photo.hash.clone()).collect();
             // The photos have gone whether or not this can be written.
             let deletion = Deletion { deleted_at: deleted_at.to_string(), photos };
             if let Err(e) = history::add_deletion(&self.vault.path, &deletion) {
                 eprintln!("recording a deletion: {e}");
             }
             self.index.remove(&gone)?;
+            for hash in hashes {
+                if self.index.paths_with_hash(&hash)?.is_empty() {
+                    self.cache.remove(&hash);
+                }
+            }
         }
         Ok(())
     }

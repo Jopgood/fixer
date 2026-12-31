@@ -3,6 +3,7 @@ import { RefreshCwIcon } from "lucide-react";
 import { useState } from "react";
 
 import { AutosaveField } from "@/components/autosave-field";
+import { SourceStorage } from "@/components/sources/source-storage";
 import { DateRangeFields } from "@/components/sources/date-range-fields";
 import { Button } from "@/components/ui/button";
 import { Field, FieldContent, FieldDescription, FieldLabel } from "@/components/ui/field";
@@ -11,21 +12,24 @@ import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useImportPhotos } from "@/hooks/use-import-photos";
 import { useSourceCommands } from "@/hooks/use-source-commands";
+import type { Asset } from "@/lib/api/assets";
 import { useUpdateSource, type SourceState, type SourceSync } from "@/lib/api/sources";
-import { homePath, placeNoun } from "@/lib/folder-photos";
-import { formatDayAndTime, formatSize, pluralize } from "@/lib/format";
+import { homePath } from "@/lib/folder-photos";
+import { formatDayAndTime, pluralize } from "@/lib/format";
 import { added, addedVerb } from "@/lib/import-report";
 
 /** A source's rules, and the button that syncs it. */
 export function SourcePanel({
   source,
   syncs,
-  linkedSize,
+  linked,
+  copied,
 }: {
   source: SourceState;
   syncs: SourceSync[];
-  /** What its linked originals add up to, in bytes. */
-  linkedSize: number;
+  linked: Asset[];
+  /** How many of the photos it brought in are in the vault. */
+  copied: number;
 }) {
   const { sync, remove } = useSourceCommands()(source);
   const { syncSource } = useImportPhotos();
@@ -43,14 +47,7 @@ export function SourcePanel({
         />
         <p className="font-mono text-[11px] wrap-anywhere text-muted-foreground">{homePath(source.path)}</p>
       </div>
-      <div className="flex flex-col gap-1">
-        <h2 className="font-semibold">{source.linked ? "Left where they are" : "Copied into your vault"}</h2>
-        <p className="text-muted-foreground">
-          {source.linked
-            ? `${linkedSize > 0 ? `${formatSize(linkedSize)} in this folder. ` : ""}Tags and ratings are saved in your vault. These photos are not backed up by Fixer.`
-            : `Deleting files from this ${placeNoun(source.path)} does not affect your vault.`}
-        </p>
-      </div>
+      <SourceStorage source={source} linked={linked} copied={copied} />
       <DateRangeFields value={source} onSave={save} />
       <Field orientation="horizontal" className="justify-between">
         <span className="text-muted-foreground">Sync</span>
@@ -149,9 +146,9 @@ export function SourcePanel({
           {remove.label}
         </Button>
         <p className="text-muted-foreground">
-          {source.linked
-            ? "Removes these photos from Fixer. Original files are not deleted."
-            : "Imported photos stay in your vault."}
+          {linked.length > 0
+            ? "Hides linked photos. Original files are not deleted."
+            : "Photos in your vault are not removed."}
         </p>
       </div>
     </aside>

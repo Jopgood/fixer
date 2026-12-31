@@ -17,7 +17,7 @@ import { useLastValue } from "@/hooks/use-last-value";
 import { fileName, homePath } from "@/lib/folder-photos";
 import { uiStore, useUi } from "@/stores/ui-store";
 
-/** Asked when adding a folder that could be copied or linked: it can't be changed afterwards. */
+/** Asked when adding a folder that could be copied or linked. */
 export function AddSourceDialog() {
   const request = useUi((s) => s.addSourceRequest);
   const { path, wasLinked } = useLastValue(request) ?? { path: "", wasLinked: false };

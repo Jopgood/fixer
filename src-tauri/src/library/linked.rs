@@ -324,7 +324,7 @@ impl Library {
     }
 
     /// Read an original in full and note what it says in the photo's sidecar.
-    fn read_linked(&self, file: &Path, photo: &Path) -> Result<()> {
+    pub(super) fn read_linked(&self, file: &Path, photo: &Path) -> Result<()> {
         let linked_file = linked_file(file);
         let hash = content_hash::of_file(file)?;
         self.make_preview(file, &hash);
@@ -370,75 +370,6 @@ mod tests {
     use crate::library::test_support::*;
     use crate::library::{ImportOptions, NewReview};
     use crate::vault::recently_deleted::RecentlyDeleted;
-
-    struct Drive {
-        tmp: tempfile::TempDir,
-        library: Library,
-        path: PathBuf,
-        id: String,
-    }
-
-    impl Drive {
-        /// A linked folder of 01.jpg to 03.jpg.
-        fn new() -> Drive {
-            let drive = Drive::unsynced();
-            assert_eq!(drive.sync().imported, 3);
-            drive
-        }
-
-        fn unsynced() -> Drive {
-            let (tmp, library) = new_library();
-            let path = copy_fixture("scans", &tmp.path().join("Drive")).canonicalize().unwrap();
-            // The fixtures are all the same size, so only their times tell them apart.
-            for (name, minutes) in [("01.jpg", 1), ("02.jpg", 2), ("03.jpg", 3)] {
-                let taken =
-                    std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_700_000_000 + minutes * 60);
-                fs::File::options().write(true).open(path.join(name)).unwrap().set_modified(taken).unwrap();
-            }
-            let id = link(&library, &path);
-            Drive { tmp, library, path, id }
-        }
-
-        fn sync(&self) -> ImportReport {
-            let report = self.library.sync_source(&self.id, ImportOptions::default(), |_, _| {}).unwrap();
-            assert_eq!(report.failed, Vec::<String>::new());
-            report
-        }
-
-        fn unplug(&self) {
-            fs::rename(&self.path, self.away()).unwrap();
-        }
-
-        fn plug_in(&self) {
-            fs::rename(self.away(), &self.path).unwrap();
-        }
-
-        fn away(&self) -> PathBuf {
-            self.tmp.path().join("Unplugged")
-        }
-
-        fn photo(&self, name: &str) -> Asset {
-            let photos = self.library.assets().unwrap();
-            photos.into_iter().find(|photo| photo.path.ends_with(name)).unwrap()
-        }
-
-        fn original(&self, name: &str) -> Original {
-            self.photo(name).link.unwrap().original
-        }
-
-        fn edit(&self, name: &str, edit: Edit) {
-            self.library.edit_assets(&[self.photo(name).id], &edit).unwrap();
-        }
-
-        fn source(&self) -> Source {
-            self.library.sources().unwrap().into_iter().next().unwrap().source
-        }
-    }
-
-    fn link(library: &Library, path: &Path) -> String {
-        let source = Source { name: "Drive".into(), path: path.into(), linked: true, ..Default::default() };
-        library.save_source(source).unwrap().source.id
-    }
 
     fn files(dir: &Path) -> Vec<(PathBuf, String)> {
         let mut files: Vec<_> = crate::vault::walk(dir).unwrap();

@@ -13,6 +13,7 @@ pub mod search;
 pub mod sidebar;
 pub mod similar;
 pub mod sources;
+pub mod storage;
 pub mod updates;
 pub mod vault;
 

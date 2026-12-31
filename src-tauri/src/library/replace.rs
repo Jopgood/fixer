@@ -180,13 +180,13 @@ impl Library {
         Ok(None)
     }
 
-    /// Undo a replacement that failed before the copy went. Edits are locked.
-    fn put_back(&self, copy: &Path, anchor: &Path, sidecar: &Sidecar) -> Result<()> {
-        if !sidecar::path_for(copy).exists() {
-            self.move_photo(anchor, copy, Original::Here, None)?;
+    /// Undo a `move_photo` that failed part-way. Edits are locked.
+    pub(super) fn put_back(&self, from: &Path, to: &Path, sidecar: &Sidecar) -> Result<()> {
+        if !sidecar::path_for(from).exists() {
+            self.move_photo(to, from, Original::Here, None)?;
         }
-        sidecar::write(copy, sidecar)?;
-        self.reindex(copy)
+        sidecar::write(from, sidecar)?;
+        self.reindex(from)
     }
 }
 

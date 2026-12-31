@@ -1,33 +1,31 @@
 import { toast } from "sonner";
 
-import { useReplacingSourceId, useStopImport, useSyncingSourceId } from "@/lib/api/library";
+import {
+  useCopyingSourceId,
+  useReplacingSourceId,
+  useStopImport,
+  useSyncingSourceId,
+} from "@/lib/api/library";
 import { useRemoveSource, useSaveSource, type SourceState } from "@/lib/api/sources";
 import { reported } from "@/lib/query-client";
 import { closeWithVault } from "@/lib/vault-toasts";
 
-/** Take a source out of Fixer, stopping its sync or the replacing of its copies first. `erase` is for linked ones. */
+/** Take a source out of Fixer, stopping what's running on it first. */
 export function useTakeOutSource() {
   const removeSource = useRemoveSource();
   const saveSource = useSaveSource();
-  const syncingId = useSyncingSourceId();
-  const replacingId = useReplacingSourceId();
+  const busyIds = [useSyncingSourceId(), useReplacingSourceId(), useCopyingSourceId()];
   const { mutateAsync: stopImport } = useStopImport();
 
-  // `mutate`'s own callbacks are dropped once the menu or dialog this was picked from closes.
-  return (source: SourceState, erase = false) => {
+  // `mutate`'s own callbacks are dropped once the dialog this was picked from closes.
+  return (source: SourceState, forget: boolean) => {
     const undo = { label: "Undo", onClick: () => saveSource.mutate(source) };
-    const isBusy = source.id === syncingId || source.id === replacingId;
-    void (isBusy ? stopImport() : Promise.resolve())
-      .then(() => removeSource.mutateAsync({ id: source.id, erase }))
+    const done = `${source.name} ${source.linked ? "disconnected" : "removed"}`;
+    void (busyIds.includes(source.id) ? stopImport() : Promise.resolve())
+      .then(() => removeSource.mutateAsync({ id: source.id, forget }))
       .then(() => {
-        if (erase) {
-          toast(`${source.name} disconnected`, { description: "Tags and ratings erased." });
-        } else {
-          const [title, description] = source.linked
-            ? [`${source.name} disconnected`, "Tags and ratings saved."]
-            : [`${source.name} removed`, "Imported photos stay in your vault."];
-          closeWithVault(toast(title, { description, action: undo }));
-        }
+        if (forget) toast(`${done} and forgotten`);
+        else closeWithVault(toast(done, { action: undo }));
       })
       .catch(reported);
   };

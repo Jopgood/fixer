@@ -2,10 +2,12 @@
 //! Every change is written to the vault first (a sidecar or a record in `.fixer/`) and
 //! the index follows, so if a write fails the index never claims otherwise.
 
+mod copy_links;
 mod deleted;
 mod edits;
 mod import;
 mod linked;
+mod origin;
 mod replace;
 mod reviews;
 mod rolls;
@@ -13,15 +15,19 @@ mod similar;
 mod smart;
 mod sources;
 mod stop;
+mod storage;
 mod suggest;
 mod sync;
 
+pub use copy_links::{CopyReport, LinkedPhotos, Links};
 pub use deleted::DeleteReport;
 pub use import::{ImportOptions, ImportReport, SETTLES_IN};
+pub use origin::CopiedFrom;
 pub use replace::{Copies, ReplaceReport};
 pub use reviews::{NewReview, OpenReview};
 pub use similar::Similar;
 pub use sources::{FolderScan, NewFolder, SourcePreview, SourceState, Sync};
+pub use storage::Storage;
 pub use suggest::{SuggestEstimate, SuggestReport, suggest};
 pub use sync::SyncReport;
 
@@ -82,6 +88,9 @@ impl Library {
     pub fn open(vault: Vault, dir: &Path) -> Result<Library> {
         let cache = Cache::new(dir);
         cache.clear_folder_thumbs();
+        if let Err(e) = storage::note_vault(dir, &vault) {
+            eprintln!("noting where the vault is: {e}");
+        }
         Ok(Library { index: Index::open(dir)?, cache, dir: dir.to_path_buf(), vault, locks: Locks::of(dir) })
     }
 
@@ -231,6 +240,9 @@ impl Library {
 #[cfg(test)]
 pub(crate) mod test_support {
     use super::*;
+    use crate::vault::edit::Edit;
+    use crate::vault::linked::Original;
+    use crate::vault::source::Source;
     use std::fs;
 
     pub fn fixtures(name: &str) -> PathBuf {
@@ -270,5 +282,75 @@ pub(crate) mod test_support {
     pub fn set_online_only(file: &Path, on: bool) {
         let flag = if on { "nodump" } else { "dump" };
         assert!(std::process::Command::new("chflags").arg(flag).arg(file).status().unwrap().success());
+    }
+
+    /// A folder linked to the vault.
+    pub struct Drive {
+        pub tmp: tempfile::TempDir,
+        pub library: Library,
+        pub path: PathBuf,
+        pub id: String,
+    }
+
+    impl Drive {
+        /// A linked folder of 01.jpg to 03.jpg.
+        pub fn new() -> Drive {
+            let drive = Drive::unsynced();
+            assert_eq!(drive.sync().imported, 3);
+            drive
+        }
+
+        pub fn unsynced() -> Drive {
+            let (tmp, library) = new_library();
+            let path = copy_fixture("scans", &tmp.path().join("Drive")).canonicalize().unwrap();
+            // The fixtures are all the same size, so only their times tell them apart.
+            for (name, minutes) in [("01.jpg", 1), ("02.jpg", 2), ("03.jpg", 3)] {
+                let taken =
+                    std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_700_000_000 + minutes * 60);
+                fs::File::options().write(true).open(path.join(name)).unwrap().set_modified(taken).unwrap();
+            }
+            let id = link(&library, &path);
+            Drive { tmp, library, path, id }
+        }
+
+        pub fn sync(&self) -> ImportReport {
+            let report = self.library.sync_source(&self.id, ImportOptions::default(), |_, _| {}).unwrap();
+            assert_eq!(report.failed, Vec::<String>::new());
+            report
+        }
+
+        pub fn unplug(&self) {
+            fs::rename(&self.path, self.away()).unwrap();
+        }
+
+        pub fn plug_in(&self) {
+            fs::rename(self.away(), &self.path).unwrap();
+        }
+
+        pub fn away(&self) -> PathBuf {
+            self.tmp.path().join("Unplugged")
+        }
+
+        pub fn photo(&self, name: &str) -> Asset {
+            let photos = self.library.assets().unwrap();
+            photos.into_iter().find(|photo| photo.path.ends_with(name)).unwrap()
+        }
+
+        pub fn original(&self, name: &str) -> Original {
+            self.photo(name).link.unwrap().original
+        }
+
+        pub fn edit(&self, name: &str, edit: Edit) {
+            self.library.edit_assets(&[self.photo(name).id], &edit).unwrap();
+        }
+
+        pub fn source(&self) -> Source {
+            self.library.sources().unwrap().into_iter().next().unwrap().source
+        }
+    }
+
+    pub fn link(library: &Library, path: &Path) -> String {
+        let source = Source { name: "Drive".into(), path: path.into(), linked: true, ..Default::default() };
+        library.save_source(source).unwrap().source.id
     }
 }

@@ -4,6 +4,7 @@ import { AutosaveField } from "@/components/autosave-field";
 import { AddDetailMenu } from "@/components/detail/add-detail-menu";
 import { DetailHeading } from "@/components/detail/detail-heading";
 import { OriginalStatus } from "@/components/detail/original-status";
+import { FileFacts } from "@/components/detail/file-facts";
 import { PhotoFacts } from "@/components/detail/photo-facts";
 import { PhotoFields } from "@/components/detail/photo-fields";
 import { PhotoPreview } from "@/components/detail/photo-preview";
@@ -61,6 +62,8 @@ export function PhotoDetail({ asset }: { asset: Asset }) {
       <Separator />
       <PhotoFacts assets={[asset]} isShown={isShown} />
       <AddDetailMenu fields={DETAIL_FIELDS.filter((field) => !isShown(field))} onAdd={add} />
+      <Separator />
+      <FileFacts asset={asset} />
     </>
   );
 }

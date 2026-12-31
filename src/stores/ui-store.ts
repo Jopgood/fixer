@@ -1,5 +1,6 @@
 import { createStore, useSelector } from "@tanstack/react-store";
 
+import type { LinkedPhotos, Links } from "@/lib/api/sources";
 import type { SuggestEstimate } from "@/lib/api/suggestions";
 import type { DetailField } from "@/lib/detail-fields";
 import type { EditedCondition } from "@/lib/filters";
@@ -24,10 +25,12 @@ type UiState = {
   finishReviewRequest: string | null;
   /** The folder waiting for the person to say whether its photos are copied or linked. */
   addSourceRequest: { path: string; wasLinked: boolean } | null;
-  /** The linked source waiting for the person to confirm disconnecting it. */
+  /** The source waiting for the person to confirm taking it out of Fixer. */
   disconnectRequest: string | null;
-  /** The linked source waiting for the person to confirm replacing the vault's copies of its photos. */
+  /** The source waiting for the person to confirm replacing the vault's copies of its photos. */
   replaceCopiesRequest: string | null;
+  /** Linked photos waiting for the person to confirm copying them into the vault. */
+  copyLinksRequest: { photos: LinkedPhotos; links: Links } | null;
   /** The linked photo waiting for the person to confirm deleting its original. */
   deleteOriginalRequest: number | null;
   /**
@@ -60,6 +63,7 @@ const initialUi: UiState = {
   addSourceRequest: null,
   disconnectRequest: null,
   replaceCopiesRequest: null,
+  copyLinksRequest: null,
   deleteOriginalRequest: null,
   focusRequest: null,
   photoMenuRequest: null,
@@ -100,6 +104,9 @@ export const uiStore = createStore(initialUi, ({ setState }) => ({
   dismissDisconnect: () => setState((s) => ({ ...s, disconnectRequest: null })),
   askToReplaceCopies: (sourceId: string) => setState((s) => ({ ...s, replaceCopiesRequest: sourceId })),
   dismissReplaceCopies: () => setState((s) => ({ ...s, replaceCopiesRequest: null })),
+  askToCopyLinks: (copyLinksRequest: NonNullable<UiState["copyLinksRequest"]>) =>
+    setState((s) => ({ ...s, copyLinksRequest })),
+  dismissCopyLinks: () => setState((s) => ({ ...s, copyLinksRequest: null })),
   askToDeleteOriginal: (id: number) => setState((s) => ({ ...s, deleteOriginalRequest: id })),
   dismissDeleteOriginal: () => setState((s) => ({ ...s, deleteOriginalRequest: null })),
   /** For the detail panel's fields, so it opens the panel. */

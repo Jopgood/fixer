@@ -13,6 +13,7 @@ import { useState } from "react";
 import { assetsQueryOptions } from "@/lib/api/assets";
 import type { ImportReport, Progress } from "@/lib/api/library";
 import { reviewsQueryOptions } from "@/lib/api/reviews";
+import { STORAGE } from "@/lib/api/storage";
 import { withEvents } from "@/lib/tauri";
 
 export type LeftOut = { path: string; takenAt: string | null };
@@ -32,7 +33,7 @@ export type Source = {
   review: boolean;
   /** Photos a sync leaves alone. */
   leftOut: LeftOut[];
-  /** Its photos stay in the folder instead of being copied. Can't change once saved. */
+  /** New photos stay in the folder instead of being copied. Changed with `useSetSourceLinked`. */
   linked: boolean;
   /** Set by the backend when a linked source is taken out and its photos' tags are kept. */
   disconnected: boolean;
@@ -42,10 +43,17 @@ export type SourceState = Source & {
   connected: boolean;
   /** It's syncing by itself now. */
   syncing: boolean;
+  /** On a camera's card, whose photos are always copied. */
+  memoryCard: boolean;
 };
 
-/** One time a source brought photos in. */
-export type SourceSync = ImportReport & { importedAt: string };
+/** One time a source brought photos in, or had its links replaced with copies. */
+export type SourceSync = ImportReport & {
+  importedAt: string;
+  /** Where its photos went, relative to the vault. Only this source's photos go there. */
+  folders: string[];
+  replacedLinks: boolean;
+};
 
 /** A photo in a folder outside the vault. */
 export type FolderPhoto = {
@@ -95,7 +103,7 @@ export const syncsQueryOptions = (id: string) =>
     queryFn: () => invoke<SourceSync[]>("list_syncs", { id }),
   });
 
-/** Photos in a linked source's folder that the vault has copies of (mirrors `Copies` in Rust). */
+/** Photos in a source's folder that the vault has copies of (mirrors `Copies` in Rust). */
 export type Copies = {
   count: number;
   /** An online-only original can't be compared with its copy, so its copy can't be replaced. */
@@ -110,12 +118,37 @@ export function useCopies(source: SourceState | undefined): Copies {
   const { data = NO_COPIES } = useQuery({
     queryKey: [...SYNCS, source?.id, "copies"],
     queryFn: () => invoke<Copies>("get_copies", { id: source?.id }),
-    enabled: !!source?.linked && source.connected,
+    enabled: !!source?.connected,
     // Deleting or restoring a copy changes it.
     staleTime: 0,
   });
   return data;
 }
+
+/** Linked photos to copy into the vault: some, or every one a source has. */
+export type LinkedPhotos = { photos: number[] } | { source: string };
+
+/** What copying linked photos would take (mirrors `Links` in Rust). */
+export type Links = {
+  /** How many can be copied now, the online-only ones among them. */
+  count: number;
+  /** Bytes, of all `count`. */
+  size: number;
+  onlineOnly: number;
+  downloadSize: number;
+  /** Their originals are missing or not connected. */
+  unavailable: number;
+  /** Bytes free on the vault's disk. */
+  free: number;
+};
+
+export const linksQueryOptions = (photos: LinkedPhotos) =>
+  queryOptions({
+    queryKey: ["links", photos],
+    queryFn: () => invoke<Links>("get_links", { photos }),
+    staleTime: 0,
+    gcTime: 0,
+  });
 
 /** Read a folder, stopping when `signal` says nobody is waiting for it any more. */
 function readFolder<T>(
@@ -189,7 +222,7 @@ export function useSaveSource() {
   return useMutation({
     scope: SAVE_SOURCE,
     mutationFn: (source: Source) => invoke<SourceState>("save_source", { source }),
-    onSuccess: ({ linked }) => reloadSources(queryClient, linked),
+    onSuccess: () => reloadSources(queryClient, true),
   });
 }
 
@@ -197,6 +230,7 @@ export function useSaveSource() {
 function reloadSources(queryClient: QueryClient, photos: boolean) {
   return Promise.all([
     queryClient.invalidateQueries(sourcesQueryOptions),
+    queryClient.invalidateQueries({ queryKey: STORAGE }),
     photos && queryClient.invalidateQueries({ queryKey: assetsQueryOptions.queryKey }),
     photos && queryClient.invalidateQueries({ queryKey: reviewsQueryOptions.queryKey }),
   ]);
@@ -223,16 +257,38 @@ export function useUpdateSource(id: string) {
   });
 }
 
+/** Copy a source's new photos, or link them. The ones it has brought in stay as they are. */
+export function useSetSourceLinked() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    scope: SAVE_SOURCE,
+    mutationFn: (args: { id: string; linked: boolean }) => invoke<SourceState>("set_source_linked", args),
+    onSuccess: () => reloadSources(queryClient, false),
+  });
+}
+
+/** How many photos from a source's folder were deleted for good, so syncs skip them. */
+export function useDeletionCount(sourceId: string | undefined) {
+  return useQuery({
+    queryKey: [...SYNCS, sourceId, "deletions"],
+    queryFn: () => invoke<number>("count_deletions", { sourceId }),
+    enabled: sourceId !== undefined,
+    // Deleting a photo changes it.
+    staleTime: 0,
+  }).data;
+}
+
 /**
- * Take a source out of Fixer. Photos it copied stay; ones it linked go. `erase` also throws
- * away the linked photos' sidecars.
+ * Take a source out of Fixer. Photos it copied stay; ones it linked go. `forget` also throws
+ * away the linked photos' sidecars, and lets photos deleted from it be imported again.
  */
 export function useRemoveSource() {
   const queryClient = useQueryClient();
 
   return useMutation({
     scope: SAVE_SOURCE,
-    mutationFn: (args: { id: string; erase: boolean }) => invoke<void>("remove_source", args),
+    mutationFn: (args: { id: string; forget: boolean }) => invoke<void>("remove_source", args),
     onSuccess: () => reloadSources(queryClient, true),
   });
 }

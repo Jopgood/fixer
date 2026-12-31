@@ -43,6 +43,7 @@ async function withProgress(
     });
 
   activityStore.actions.setImportProgress(null);
+  activityStore.actions.setSkipped(null);
   show();
   try {
     const report = await start((progress) => {
@@ -60,8 +61,10 @@ async function withProgress(
         action: report.review && { label: "Review", onClick: () => openReview(report.review!) },
       }),
     );
+    return report;
   } catch {
     reported();
+    return null;
   } finally {
     toast.dismiss(IMPORT_TOAST);
     activityStore.actions.setProgress(null);
@@ -98,12 +101,16 @@ export function useImportPhotos() {
         },
         openReview,
       ),
-    syncSource: ({ id, name, linked }: Source, bringBack = false) =>
-      withProgress(
+    syncSource: async ({ id, name, linked }: Source, bringBack = false) => {
+      const report = await withProgress(
         (onProgress) => syncSource.mutateAsync({ id, bringBack, onProgress }),
         stop,
         { title: `Syncing ${name}`, nothingNew: `No new photos in ${name}`, linked },
         openReview,
-      ),
+      );
+      if (report?.deleted && !added(report)) {
+        activityStore.actions.setSkipped({ sourceId: id, count: report.deleted });
+      }
+    },
   };
 }

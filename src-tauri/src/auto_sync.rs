@@ -103,7 +103,7 @@ fn look<R: Runtime>(
         app.emit("sources-changed", ())?;
     }
     let mut changed = 0;
-    for source in sources.values().filter(|source| source.linked) {
+    for source in sources.values() {
         if before.as_ref().is_none_or(|before| !before.contains(&source.id)) {
             changed += library.check_originals(source)?;
         }

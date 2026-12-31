@@ -6,7 +6,7 @@ import type { Asset } from "@/lib/api/assets";
 const MARKS = {
   offline: { Icon: UnplugIcon, label: "Original not connected" },
   onlineOnly: { Icon: CloudIcon, label: "Original is online only" },
-  missing: { Icon: FileQuestionIcon, label: "Original not found" },
+  missing: { Icon: FileQuestionIcon, label: "Original is missing" },
 };
 
 /** On the corner of a photo whose original can't be opened right now. */

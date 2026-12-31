@@ -4,11 +4,13 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 /** Whether a folder's photos are copied into the vault or linked. */
 export function StorageChoice({
   linked,
+  disabled,
   onChange,
   copyNote,
   linkNote,
 }: {
   linked: boolean;
+  disabled?: boolean;
   onChange: (linked: boolean) => void;
   copyNote: string;
   linkNote: string;
@@ -16,6 +18,7 @@ export function StorageChoice({
   return (
     <RadioGroup
       aria-label="Where photos are kept"
+      disabled={disabled}
       value={linked ? "link" : "copy"}
       onValueChange={(value) => onChange(value === "link")}
     >

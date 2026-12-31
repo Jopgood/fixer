@@ -14,6 +14,8 @@ type ActivityState = {
   importProgress: Progress | null;
   /** Online-only originals being downloaded. */
   downloads: Downloads | null;
+  /** Photos the last sync left out because they were deleted before, when it brought in nothing. */
+  skipped: { sourceId: string; count: number } | null;
   /** A sync is reading photos that are new or changed. */
   readingPhotos: boolean;
   /** Photos whose AI answer just came back. */
@@ -24,6 +26,7 @@ const initialActivity: ActivityState = {
   progress: null,
   importProgress: null,
   downloads: null,
+  skipped: null,
   readingPhotos: false,
   arrivingIds: new Set(),
 };
@@ -32,6 +35,7 @@ export const activityStore = createStore(initialActivity, ({ setState }) => ({
   setProgress: (progress: Progress | null) => setState((s) => ({ ...s, progress })),
   setImportProgress: (importProgress: Progress | null) => setState((s) => ({ ...s, importProgress })),
   setDownloads: (downloads: Downloads | null) => setState((s) => ({ ...s, downloads })),
+  setSkipped: (skipped: ActivityState["skipped"]) => setState((s) => ({ ...s, skipped })),
   setReadingPhotos: (readingPhotos: boolean) => setState((s) => ({ ...s, readingPhotos })),
   markArrived: (id: number) => {
     setState((s) => ({ ...s, arrivingIds: new Set(s.arrivingIds).add(id) }));
