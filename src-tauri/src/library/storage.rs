@@ -186,15 +186,14 @@ mod tests {
             .unwrap();
         library.import(&other, &ImportOptions::default(), |_, _| {}).unwrap();
         delete_for_good(library, drive.photo("other.jpg").id);
-        let seen = if cfg!(target_os = "macos") { 1 } else { 0 };
-        assert_eq!(library.deletions_from(&drive.id).unwrap(), seen);
+        assert_eq!(library.deletions_from(&drive.id).unwrap(), 1);
 
         library.remove_source(&drive.id, true).unwrap();
-        assert_eq!(library.storage().unwrap().deletions, 2 - seen, "another folder's stay deleted");
+        assert_eq!(library.storage().unwrap().deletions, 1, "another folder's stay deleted");
         let id = link(library, &drive.path);
         library.set_linked(&id, false).unwrap();
         let again = library.sync_source(&id, ImportOptions::default(), |_, _| {}).unwrap();
-        assert_eq!(again.imported, seen);
+        assert_eq!(again.imported, 1);
 
         library.forget_deletions().unwrap();
         assert_eq!(library.storage().unwrap().deletions, 0);
