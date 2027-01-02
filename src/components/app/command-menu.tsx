@@ -1,5 +1,5 @@
 import { HotkeysProvider, useFormatForDisplay } from "@tanstack/react-hotkeys";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import {
   CommandDialog,
@@ -34,8 +34,13 @@ export function CommandMenu() {
 
 function CommandMenuContent({ initialQuery }: { initialQuery: string }) {
   const groups = useCommands();
-  const [search, setSearch] = useState(initialQuery);
+  const [search, setSearch] = useState("");
   const formatForDisplay = useFormatForDisplay();
+
+  // cmdk highlights the first match only when the search changes after it mounts.
+  useEffect(() => {
+    setSearch(initialQuery);
+  }, [initialQuery]);
 
   const run = (command: Command) => {
     uiStore.actions.closeCommandMenu();

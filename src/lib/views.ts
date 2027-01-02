@@ -3,7 +3,8 @@ import type { Asset, Suggestion } from "@/lib/api/assets";
 export type View =
   | { kind: "all" | "favourites" | "deleted" }
   | { kind: "suggestions"; group: string | null }
-  | { kind: "collection"; collectionId: string };
+  | { kind: "collection"; collectionId: string }
+  | { kind: "saved"; viewId: string };
 
 declare module "@tanstack/react-router" {
   interface StaticDataRouteOption {
@@ -17,8 +18,8 @@ function suggestionKey(s: { kind: string; value: string }) {
   return `${s.kind}:${s.value}`;
 }
 
-/** An import is one folder. */
-const folderOf = (asset: Asset) => asset.path.slice(0, asset.path.lastIndexOf("/"));
+/** An import is one folder. Empty for a photo at the top of the vault. */
+export const folderOf = (asset: Asset) => asset.path.slice(0, Math.max(0, asset.path.lastIndexOf("/")));
 
 /**
  * The photos a view shows, in order, before any filters. Recently Deleted is
@@ -27,6 +28,7 @@ const folderOf = (asset: Asset) => asset.path.slice(0, asset.path.lastIndexOf("/
 export function selectViewAssets(assets: Asset[], view: View): Asset[] {
   switch (view.kind) {
     case "all":
+    case "saved":
     case "deleted":
       return assets;
     case "favourites":

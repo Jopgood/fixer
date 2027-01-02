@@ -8,10 +8,11 @@ import { useBrowseSearch, useUpdateBrowseSearch } from "@/hooks/use-browse-searc
 import { useFilters } from "@/hooks/use-filters";
 import { withEdited } from "@/lib/filters";
 import { SHORTCUTS } from "@/lib/shortcuts";
+import { cn } from "@/lib/utils";
 import { uiStore, useUi } from "@/stores/ui-store";
 
 /** What is narrowing the grid now. A search shows here once its field is put away. */
-export function FilterChips() {
+export function FilterChips({ clearable = true, className }: { clearable?: boolean; className?: string }) {
   const { filter, q } = useBrowseSearch();
   const updateSearch = useUpdateBrowseSearch();
   const { clear } = useFilters();
@@ -24,7 +25,7 @@ export function FilterChips() {
   if (!conditions.length && !keptSearch) return null;
 
   return (
-    <div className="flex items-center gap-4 rounded-lg border bg-muted/30 p-2.5">
+    <div className={cn("flex items-center gap-4 rounded-lg border bg-muted/30 p-2.5", className)}>
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
         {keptSearch && (
           <FilterChip Icon={SearchIcon} label="Search" onRemove={() => void updateSearch({ q: undefined })}>
@@ -39,9 +40,11 @@ export function FilterChips() {
           <ConditionChip key={condition.property} condition={condition} index={index} />
         ))}
       </div>
-      <Button variant="ghost" size="sm" onClick={clear}>
-        Clear
-      </Button>
+      {clearable && (
+        <Button variant="ghost" size="sm" onClick={clear}>
+          Clear
+        </Button>
+      )}
     </div>
   );
 }

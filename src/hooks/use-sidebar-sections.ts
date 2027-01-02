@@ -1,6 +1,7 @@
 import { useLibraryCounts } from "@/hooks/use-library-counts";
 import { useCollections } from "@/lib/api/collections";
 import { useOpenReviews } from "@/lib/api/reviews";
+import { useSavedViews } from "@/lib/api/saved-views";
 import { useChangeSidebarOrder, useSavedSidebarOrder } from "@/lib/api/sidebar";
 import { arrange, moveItem, type SidebarSection } from "@/lib/sidebar-order";
 
@@ -16,6 +17,7 @@ export function useSidebarSections() {
   const saved = useSavedSidebarOrder();
   const change = useChangeSidebarOrder();
   const collections = useCollections();
+  const savedViews = useSavedViews();
   const { waiting } = useLibraryCounts();
   const toReview = useOpenReviews().length;
 
@@ -48,6 +50,7 @@ export function useSidebarSections() {
     views: section("views", [...VIEWS], ({ id }) =>
       id === "suggestions" ? waiting > 0 : id === "review" ? toReview > 0 : true,
     ),
+    savedViews: section("savedViews", savedViews),
     collections: section("collections", collections),
   };
 }

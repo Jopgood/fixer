@@ -1,10 +1,12 @@
 import { useNavigate, useParams } from "@tanstack/react-router";
 
 import { useCollections } from "@/lib/api/collections";
+import { useSavedViews } from "@/lib/api/saved-views";
 import { useSources } from "@/lib/api/sources";
 import type { Command, CommandGroup } from "@/lib/commands";
 import { SHORTCUTS } from "@/lib/shortcuts";
 
+import { useAllPhotos } from "@/hooks/use-all-photos";
 import { useFilters } from "@/hooks/use-filters";
 import { useCloseVault } from "@/hooks/use-close-vault";
 import { useDeletedCommands } from "@/hooks/use-deleted-commands";
@@ -20,6 +22,7 @@ import { useRestart } from "@/hooks/use-restart";
 import { useFinishReview } from "@/hooks/use-finish-review";
 import { useReview } from "@/hooks/use-review";
 import { useReviewCommands } from "@/hooks/use-review-commands";
+import { useSavedViewCommands } from "@/hooks/use-saved-view-commands";
 import { useSimilarCommands } from "@/hooks/use-similar-commands";
 import { useSelectionCommands } from "@/hooks/use-selection-commands";
 import { useSourceCommands } from "@/hooks/use-source-commands";
@@ -34,6 +37,9 @@ export function useCommands(): CommandGroup[] {
   const navigate = useNavigate();
   const collections = useCollections();
   const sources = useSources();
+  const allPhotos = useAllPhotos();
+  const savedViews = useSavedViews();
+  const viewCommands = useSavedViewCommands();
   const sourceCommands = useSourceCommands();
   const { sourceId } = useParams({ strict: false });
   const openSource = sources.find(({ id }) => id === sourceId);
@@ -94,8 +100,19 @@ export function useCommands(): CommandGroup[] {
   const clearFilters: Command = {
     label: "Clear filters",
     run: filters.clear,
-    enabled: view !== null && filters.active,
+    enabled: view !== null && view.kind !== "saved" && filters.active,
   };
+
+  const openView = view?.kind === "saved" ? savedViews.find(({ id }) => id === view.viewId) : undefined;
+  const openViewCommands: Command[] = [
+    viewCommands.saveNew,
+    viewCommands.edit,
+    viewCommands.saveEdit,
+    viewCommands.cancelEdit,
+    ...(openView
+      ? [{ ...viewCommands.of(openView).rename, label: "Rename view…" }, viewCommands.of(openView).delete]
+      : []),
+  ];
 
   const replaceCopies = useReplaceCommand(openSource);
   const openSourceCommands = openSource && sourceCommands(openSource);
@@ -127,11 +144,12 @@ export function useCommands(): CommandGroup[] {
   ];
 
   const goTo: Command[] = [
-    { label: "Go to All photos", run: () => void navigate({ to: "/photos" }) },
+    { label: "Go to All photos", run: allPhotos.open },
     { label: "Go to Favourites", run: () => void navigate({ to: "/favourites" }) },
     { label: "Go to To review", run: () => void navigate({ to: "/review" }) },
     { label: "Open Suggestions", run: () => void navigate({ to: "/suggestions" }) },
     ...sources.map((source) => sourceCommands(source).goTo),
+    ...savedViews.map((saved) => viewCommands.of(saved).goTo),
     ...collections.map(goToCollection),
     { label: "Go to Recently Deleted", run: () => void navigate({ to: "/deleted" }) },
     { label: "Go to Kit", run: () => void navigate({ to: "/kit" }) },
@@ -150,7 +168,7 @@ export function useCommands(): CommandGroup[] {
       ],
     },
     { heading: "Selection", commands: selection },
-    { heading: "View", commands: [...keyed.viewing, clearFilters] },
+    { heading: "View", commands: [...keyed.viewing, clearFilters, ...openViewCommands] },
     { heading: "AI", commands: ai },
     { heading: "Library", commands: library },
     { heading: "Go to", commands: goTo },

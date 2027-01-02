@@ -1,7 +1,9 @@
+import { useSavedViews } from "@/lib/api/saved-views";
 import type { Command } from "@/lib/commands";
 import { conditionLabel } from "@/lib/filters";
 import { pluralize } from "@/lib/format";
 import { QUICK_FILTERS } from "@/lib/quick-filters";
+import { narrowingOf, sameNarrowing } from "@/lib/saved-views";
 
 import { useBrowseSearch } from "@/hooks/use-browse-search";
 import { useEditTargets } from "@/hooks/use-edit-targets";
@@ -11,20 +13,29 @@ import { useViewAssets } from "@/hooks/use-view-assets";
 
 const TITLES = { all: "All photos", favourites: "Favourites", suggestions: "Suggestions" };
 
+const NOT_NARROWED = { quick: undefined, filter: [], q: "" };
+
 /** Reviewing the photos in view, or the ones selected. */
 export function useStartReviewCommands() {
   const { view, visible } = useViewAssets();
-  const { quick, filter, q } = useBrowseSearch();
+  const search = useBrowseSearch();
+  const savedViews = useSavedViews();
   const { many, targets } = useEditTargets();
   const names = useFilterNames();
   const reviewOf = useReviewOf();
+
+  const saved = view?.kind === "saved" ? savedViews.find(({ id }) => id === view.viewId) : undefined;
+  // A saved view's name already says what narrows it.
+  const { quick, filter, q } = saved && sameNarrowing(saved, narrowingOf(search)) ? NOT_NARROWED : search;
 
   const title =
     view === null || view.kind === "deleted"
       ? null
       : view.kind === "collection"
         ? (names.get(view.collectionId) ?? "Collection")
-        : TITLES[view.kind];
+        : view.kind === "saved"
+          ? (saved?.name ?? "View")
+          : TITLES[view.kind];
   const narrowedBy = [
     ...(quick ? [QUICK_FILTERS[quick].label] : []),
     ...filter.map((condition) => {

@@ -13,6 +13,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
+import { useAllPhotos } from "@/hooks/use-all-photos";
 import { useElementSize } from "@/hooks/use-element-size";
 import { useImportPhotos } from "@/hooks/use-import-photos";
 import { useLibraryBusy } from "@/lib/api/library";
@@ -40,6 +41,7 @@ const EVERYTHING: DateRange = { from: "", to: "" };
 export function ImportPicker({ scan }: { scan: FolderScan }) {
   const { path, name, photos, videos, lastImport, wasLinked, memoryCard } = scan;
   const navigate = useNavigate();
+  const allPhotos = useAllPhotos();
   const busy = useLibraryBusy();
   const saveSource = useSaveSource();
   const { importPhotos, linkPhotos } = useImportPhotos();
@@ -223,7 +225,7 @@ export function ImportPicker({ scan }: { scan: FolderScan }) {
             <Checkbox checked={review} onCheckedChange={(checked) => setReview(checked === true)} />
             Review them afterwards
           </Label>
-          <Button variant="outline" size="sm" onClick={() => void navigate({ to: "/photos" })}>
+          <Button variant="outline" size="sm" onClick={allPhotos.open}>
             Cancel
           </Button>
           <Button

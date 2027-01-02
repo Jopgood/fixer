@@ -11,7 +11,7 @@ export function useCurrentView(): View | null {
   const kind = useMatches({
     select: (matches) => matches.findLast((match) => match.staticData.view)?.staticData.view,
   });
-  const { collectionId } = useParams({ strict: false });
+  const { collectionId, viewId } = useParams({ strict: false });
   const { group } = useSearch({ strict: false });
 
   return useMemo((): View | null => {
@@ -20,10 +20,12 @@ export function useCurrentView(): View | null {
         return null;
       case "collection":
         return collectionId ? { kind, collectionId } : null;
+      case "saved":
+        return viewId ? { kind, viewId } : null;
       case "suggestions":
         return { kind, group: group ?? null };
       default:
         return { kind };
     }
-  }, [kind, collectionId, group]);
+  }, [kind, collectionId, viewId, group]);
 }

@@ -13,8 +13,6 @@ export function useResetOnNavigate() {
     selectionStore.actions.clear();
     reviewStore.actions.clear();
     uiStore.actions.setLoupe(false);
-    uiStore.actions.closeSearch();
-    uiStore.actions.setFilterMenuOpen(false);
-    uiStore.actions.editFilter(null);
+    uiStore.actions.closeFilters();
   }, [pathname]);
 }

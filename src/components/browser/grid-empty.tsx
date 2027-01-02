@@ -22,10 +22,10 @@ export type GridEmptyProps = { Icon?: LucideIcon; title?: string; description?: 
  * newly opened vault's first photo is read, it says so instead.
  */
 export function GridEmpty({ Icon = ImagesIcon, title = "No photos here", description }: GridEmptyProps) {
-  const { inView } = useViewAssets();
+  const { view, inView } = useViewAssets();
   const { clear } = useFilters();
   const loading = useLoadingLibrary();
-  const filteredOut = inView.length > 0;
+  const filteredOut = view?.kind !== "saved" && inView.length > 0;
   const MediaIcon = filteredOut ? ListFilterIcon : Icon;
 
   if (loading) {

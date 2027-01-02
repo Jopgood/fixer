@@ -2,14 +2,17 @@ import { z } from "zod";
 
 import type { Asset } from "@/lib/api/assets";
 import { isPartialDate } from "@/lib/dates";
+import { PROPERTY_LABELS } from "@/lib/filter-properties";
 import { formatDate } from "@/lib/format";
 import { isPlace, tagLabel, tagWithAncestors } from "@/lib/tags";
+import { folderOf } from "@/lib/views";
 
 /** What photos can be filtered by, in the order the filter menu lists them. */
 export const FILTER_PROPERTIES = [
   "tag",
   "place",
   "collection",
+  "import",
   "rating",
   "date",
   "stock",
@@ -18,10 +21,16 @@ export const FILTER_PROPERTIES = [
 ] as const;
 export type FilterProperty = (typeof FILTER_PROPERTIES)[number];
 
+const SOURCE = "source:";
+
+/** The value that matches photos with nothing set for a property. */
+export const NONE = "";
+
 /**
  * One filter chip: the property has any of `values`, or none of them with `not`.
  * A rating is a single minimum. A date is any of several partial dates
- * (`2026-08`), or a range of `from:2026-08` and `to:2026-09`.
+ * (`2026-08`), or a range of `from:2026-08` and `to:2026-09`. An import is its
+ * folder in the vault, or `source:` and the id of the source it's linked from.
  */
 const conditionSchema = z.object({
   property: z.enum(FILTER_PROPERTIES),
@@ -61,6 +70,8 @@ function valuesOf(asset: Asset, property: FilterProperty): string[] {
       return asset.tags.filter(isPlace).flatMap((tag) => tagWithAncestors(tag).slice(1));
     case "collection":
       return asset.collections;
+    case "import":
+      return [asset.link ? `${SOURCE}${asset.link.source}` : folderOf(asset)].filter(Boolean);
     case "rating":
       return asset.rating ? [String(asset.rating)] : [];
     default:
@@ -74,7 +85,7 @@ function matchesDate(date: string, values: string[]) {
   const matches = (value: string) => {
     if (value.startsWith("from:")) return onOrAfter(date, value.slice(5));
     if (value.startsWith("to:")) return onOrBefore(date, value.slice(3));
-    return date.startsWith(value);
+    return value === NONE ? !date : date.startsWith(value);
   };
   return values.some(isRange) ? values.every(matches) : values.some(matches);
 }
@@ -82,11 +93,12 @@ function matchesDate(date: string, values: string[]) {
 function matchesCondition(asset: Asset, { property, values, not }: Condition): boolean {
   const has = valuesOf(asset, property);
   const matches =
-    property === "rating"
-      ? asset.rating >= Number(values[0])
-      : property === "date"
-        ? matchesDate(has[0] ?? "", values)
-        : values.some((value) => has.includes(value));
+    property === "date"
+      ? matchesDate(has[0] ?? "", values)
+      : values.some((value) => {
+          if (value === NONE) return has.length === 0;
+          return property === "rating" ? asset.rating >= Number(value) : has.includes(value);
+        });
   return matches !== Boolean(not);
 }
 
@@ -171,10 +183,25 @@ export function filterOptions(
     label: filterValueLabel(property, value, names),
     count: isRange(value) ? countDate(others, value) : (counts.get(value) ?? 0),
   }));
-  return property === "rating" || property === "date"
-    ? options.sort((a, b) => (a.value < b.value ? 1 : -1))
-    : options.sort((a, b) => a.label.localeCompare(b.label));
+  const order = ORDER[property] ?? ((a, b) => a.label.localeCompare(b.label));
+  return options.sort((a, b) => Number(b.value === NONE) - Number(a.value === NONE) || order(a, b));
 }
+
+type Compare = (a: FilterOption, b: FilterOption) => number;
+
+const highestFirst: Compare = (a, b) => (a.value < b.value ? 1 : -1);
+
+/** Properties whose values aren't listed by label. */
+const ORDER: Partial<Record<FilterProperty, Compare>> = {
+  rating: highestFirst,
+  date: highestFirst,
+  // Folders start with their date. Sources are listed after them, by name.
+  import: (a, b) => {
+    const linked = a.value.startsWith(SOURCE);
+    if (linked !== b.value.startsWith(SOURCE)) return linked ? 1 : -1;
+    return linked ? a.label.localeCompare(b.label) : highestFirst(a, b);
+  },
+};
 
 /** A typed date (`2026-08`) as the ends of a range it could be; empty for anything else. */
 export function typedDateOptions(
@@ -209,6 +236,7 @@ function tally(assets: Asset[], property: FilterProperty): Map<string, number> {
 /** The values that would match a photo: a date's year, month and day, and every rating up to its own. */
 function matchedBy(asset: Asset, property: FilterProperty): string[] {
   const values = valuesOf(asset, property);
+  if (values.length === 0) return [NONE];
   if (property === "date") return values.flatMap((date) => [4, 7, 10].map((length) => date.slice(0, length)));
   if (property === "rating") return Array.from({ length: asset.rating }, (_, i) => String(i + 1));
   return values;
@@ -216,7 +244,8 @@ function matchedBy(asset: Asset, property: FilterProperty): string[] {
 
 /** Dates are offered by month, or by year when that is all a photo has. */
 function offeredFor(asset: Asset, property: FilterProperty): string[] {
-  if (property === "date") return valuesOf(asset, property).map((date) => date.slice(0, 7));
+  const values = valuesOf(asset, property);
+  if (property === "date" && values.length) return values.map((date) => date.slice(0, 7));
   return matchedBy(asset, property);
 }
 
@@ -229,12 +258,13 @@ export function offeredProperties(inView: Asset[], filter: Filter): FilterProper
   );
 }
 
-/** How a value reads in the menu. Collections are named by `names`. */
+/** How a value reads in the menu. Collections and linked sources are named by `names`. */
 export function filterValueLabel(
   property: FilterProperty,
   value: string,
   names: ReadonlyMap<string, string>,
 ): string {
+  if (value === NONE) return `No ${PROPERTY_LABELS[property].label.toLowerCase()}`;
   switch (property) {
     case "tag":
       return tagLabel(value);
@@ -248,6 +278,9 @@ export function filterValueLabel(
       return formatDate(value);
     case "collection":
       return names.get(value) ?? "Unknown";
+    case "import":
+      if (value.startsWith(SOURCE)) return names.get(value.slice(SOURCE.length)) ?? "Unknown";
+      return value.slice(value.lastIndexOf("/") + 1);
     default:
       return value;
   }

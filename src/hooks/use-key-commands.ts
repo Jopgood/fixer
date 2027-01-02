@@ -21,6 +21,11 @@ export function useKeyCommands() {
   const details = useDetailPanel();
   const selected = focused !== null;
   const inLibrary = view !== null && view.kind !== "deleted";
+  /** A saved view's filters can only be reached while it is edited. */
+  const withFilters = (open: () => void) => () => {
+    if (view?.kind === "saved") uiStore.actions.editView(uiStore.state.viewDraft ?? {});
+    open();
+  };
   const zoom = useZoomCommands(selected && loupe);
 
   const ratings = RATING_KEYS.map((key, stars): KeyCommand => ({
@@ -89,13 +94,13 @@ export function useKeyCommands() {
     {
       label: "Search…",
       shortcut: SHORTCUTS.search,
-      run: uiStore.actions.openSearch,
+      run: withFilters(uiStore.actions.openSearch),
       enabled: inLibrary,
     },
     {
       label: "Filter…",
       shortcut: SHORTCUTS.filter,
-      run: () => uiStore.actions.setFilterMenuOpen(true),
+      run: withFilters(() => uiStore.actions.setFilterMenuOpen(true)),
       enabled: inLibrary,
     },
     {

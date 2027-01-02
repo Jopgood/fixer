@@ -11,6 +11,8 @@ import {
 } from "@tanstack/react-query";
 import { useMemo } from "react";
 
+import { recentCollectionsStore } from "@/stores/recent-collections-store";
+
 type DateSource = "set" | "exif" | "unknown";
 
 export type ReviewDecision = "kept" | "removed" | "skipped" | "waiting";
@@ -151,7 +153,10 @@ export function useEditAssets() {
     mutationKey: PHOTO_EDITS,
     mutationFn: ({ ids, edit }: { ids: number[]; edit: AssetEdit }) =>
       invoke<Asset[]>("edit_assets", { ids, edit }),
-    onSuccess: (updated) => replaceCachedAssets(queryClient, updated),
+    onSuccess: (updated, { edit }) => {
+      replaceCachedAssets(queryClient, updated);
+      if (edit.kind === "addToCollection") recentCollectionsStore.actions.used(edit.value);
+    },
   });
 }
 

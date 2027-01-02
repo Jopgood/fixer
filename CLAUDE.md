@@ -100,7 +100,7 @@ Fixer Vault/
 │       ├── DSC_4812.ARW
 │       ├── DSC_4812.ARW.xmp
 │       └── …
-└── .fixer/            vault settings, collection and source definitions, records of imports, deletions and reviews
+└── .fixer/            vault settings, collection, saved view and source definitions, records of imports, deletions and reviews
     └── linked/        sidecars of linked photos, by source and path
 ```
 

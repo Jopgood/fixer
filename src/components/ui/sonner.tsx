@@ -1,15 +1,21 @@
 import { CircleCheckIcon, InfoIcon, Loader2Icon, OctagonXIcon, TriangleAlertIcon } from "lucide-react";
+import { useRef } from "react";
 import { Toaster as Sonner, type ToasterProps } from "sonner";
+
+import { useToastSwipe } from "@/hooks/use-toast-swipe";
 
 /**
  * shadcn's Toaster reads the theme from next-themes. Fixer has no theme
  * switcher yet: the theme is the `dark` class on <html>, so read that.
  */
 const Toaster = ({ ...props }: ToasterProps) => {
+  const ref = useRef<HTMLElement>(null);
+  useToastSwipe(ref);
   const theme = document.documentElement.classList.contains("dark") ? "dark" : "light";
 
   return (
     <Sonner
+      ref={ref}
       theme={theme}
       className="toaster group"
       icons={{

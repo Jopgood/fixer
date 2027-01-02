@@ -88,13 +88,13 @@ pub fn keep_version(vault: &Path, file: &Path, version: &Path, changed: SystemTi
     files::write_atomic(&dest, &bytes)
 }
 
-/// A file in `.fixer/` that people's edits change: a roll, a collection, a source, a
-/// review, the kit lists, the sidebar order or when Recently Deleted clears.
+/// A file in `.fixer/` that people's edits change: a roll, a collection, a saved view,
+/// a source, a review, the kit lists, the sidebar order or when Recently Deleted clears.
 pub fn is_editable_record(vault: &Path, path: &Path) -> bool {
     let Ok(relative) = path.strip_prefix(vault.join(FIXER_DIR)) else { return false };
     match relative.parent().and_then(Path::to_str) {
         Some("") => matches!(relative.to_str(), Some("kit.json" | "sidebar.json" | "recently-deleted.json")),
-        Some("rolls" | "collections" | "sources" | "reviews") => files::is_record(path),
+        Some("rolls" | "collections" | "views" | "sources" | "reviews") => files::is_record(path),
         _ => false,
     }
 }
@@ -218,7 +218,12 @@ mod tests {
     fn only_records_people_edit_are_settled() {
         let vault = Path::new("/vault");
         let id = files::new_id();
-        for path in [format!("rolls/{id}.json"), format!("collections/{id}.json"), "kit.json".into()] {
+        for path in [
+            format!("rolls/{id}.json"),
+            format!("collections/{id}.json"),
+            format!("views/{id}.json"),
+            "kit.json".into(),
+        ] {
             assert!(is_editable_record(vault, &vault.join(".fixer").join(&path)), "{path}");
         }
         for path in ["vault.json", "rolls/copy 2.json", "conflicts/.fixer/kit.json"] {

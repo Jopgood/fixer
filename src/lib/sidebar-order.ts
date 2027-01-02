@@ -1,5 +1,5 @@
 /** Ids in each section, top first; empty until reordered (mirrors `sidebar::SidebarOrder`). */
-export type SidebarOrder = { views: string[]; collections: string[] };
+export type SidebarOrder = { views: string[]; savedViews: string[]; collections: string[] };
 
 export type SidebarSection = keyof SidebarOrder;
 
