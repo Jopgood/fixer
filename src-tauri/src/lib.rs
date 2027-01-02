@@ -85,6 +85,7 @@ fn handler<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + Sync
         commands::collections::save_collection,
         commands::saved_views::list_saved_views,
         commands::saved_views::save_view,
+        commands::saved_views::rename_saved_view,
         commands::saved_views::remove_saved_view,
         commands::reviews::list_reviews,
         commands::reviews::start_review,

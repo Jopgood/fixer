@@ -15,6 +15,11 @@ pub async fn save_view(state: State<'_, AppState>, view: SavedView) -> Result<Sa
 }
 
 #[tauri::command]
-pub async fn remove_saved_view(state: State<'_, AppState>, id: String) -> Result<()> {
+pub async fn rename_saved_view(state: State<'_, AppState>, id: String, name: String) -> Result<SavedView> {
+    on_library(&state, move |library| library.rename_saved_view(&id, name)).await
+}
+
+#[tauri::command]
+pub async fn remove_saved_view(state: State<'_, AppState>, id: String) -> Result<SavedView> {
     on_library(&state, move |library| library.remove_saved_view(&id)).await
 }

@@ -198,7 +198,9 @@ fn every_command_answers_the_page() {
     assert_eq!(view["name"], "To sort");
     assert_eq!(view["filter"], filter);
     assert_eq!(page.ok("list_saved_views", json!({})), json!([view]));
-    page.ok("remove_saved_view", json!({ "id": view["id"] }));
+    let view = page.ok("rename_saved_view", json!({ "id": view["id"], "name": "Unsorted" }));
+    assert_eq!((&view["name"], &view["filter"]), (&json!("Unsorted"), &filter));
+    assert_eq!(page.ok("remove_saved_view", json!({ "id": view["id"] })), view);
     assert_eq!(page.ok("list_saved_views", json!({})), json!([]));
 
     let new = json!({ "name": "Press", "startedFrom": "Collections", "backTo": "/photos", "ids": ids });

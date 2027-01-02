@@ -48,8 +48,21 @@ pub fn save(vault: &Path, mut view: SavedView) -> Result<SavedView> {
     Ok(view)
 }
 
-pub fn remove(vault: &Path, id: &str) -> Result<()> {
-    Ok(fs::remove_file(record_path(vault, id)?)?)
+/// Changes only the name: the page may not know every filter in the file.
+pub fn rename(vault: &Path, id: &str, name: String) -> Result<SavedView> {
+    save(vault, SavedView { name, ..load(vault, id)? })
+}
+
+/// Returns what was removed, to save again if the person changes their mind.
+pub fn remove(vault: &Path, id: &str) -> Result<SavedView> {
+    let view = load(vault, id)?;
+    fs::remove_file(record_path(vault, id)?)?;
+    Ok(view)
+}
+
+fn load(vault: &Path, id: &str) -> Result<SavedView> {
+    files::read_json(&record_path(vault, id)?)?
+        .ok_or_else(|| Error::invalid("That view isn't in this vault."))
 }
 
 /// By name.
@@ -75,10 +88,34 @@ mod tests {
         let best = save(vault, named("best")).unwrap();
         assert_eq!(load_all(vault).unwrap(), [best.clone(), to_sort.clone()]);
 
-        remove(vault, &best.id).unwrap();
+        assert_eq!(remove(vault, &best.id).unwrap(), best);
         assert_eq!(load_all(vault).unwrap(), [to_sort]);
         assert!(save(vault, named(" ")).is_err());
         assert!(save(vault, SavedView { id: "../x".into(), ..named("x") }).is_err());
         assert!(remove(vault, "../x").is_err());
+        assert!(remove(vault, &best.id).is_err());
+    }
+
+    #[test]
+    fn renaming_and_restoring_keep_filters_from_another_version() {
+        let dir = tempfile::tempdir().unwrap();
+        let vault = dir.path();
+        let condition = Condition { property: "later".into(), values: vec!["x".into()], not: true };
+        let view = SavedView {
+            name: "Old".into(),
+            quick: Some("later".into()),
+            filter: vec![condition],
+            ..Default::default()
+        };
+        let view = save(vault, view).unwrap();
+
+        let renamed = rename(vault, &view.id, " New ".into()).unwrap();
+        assert_eq!(renamed, SavedView { name: "New".into(), ..view.clone() });
+        assert!(rename(vault, &view.id, " ".into()).is_err());
+
+        let removed = remove(vault, &view.id).unwrap();
+        assert!(rename(vault, &view.id, "Gone".into()).is_err());
+        save(vault, removed).unwrap();
+        assert_eq!(load_all(vault).unwrap(), [renamed]);
     }
 }

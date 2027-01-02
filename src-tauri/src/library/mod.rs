@@ -138,7 +138,12 @@ impl Library {
         saved_view::save(&self.vault.path, view)
     }
 
-    pub fn remove_saved_view(&self, id: &str) -> Result<()> {
+    pub fn rename_saved_view(&self, id: &str, name: String) -> Result<SavedView> {
+        let _editing = self.lock_edits();
+        saved_view::rename(&self.vault.path, id, name)
+    }
+
+    pub fn remove_saved_view(&self, id: &str) -> Result<SavedView> {
         let _editing = self.lock_edits();
         saved_view::remove(&self.vault.path, id)
     }

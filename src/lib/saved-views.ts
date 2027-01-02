@@ -13,7 +13,7 @@ export const savedViewSchema = z.object({
   name: z.string(),
   quick: z.enum(QUICK_FILTER_IDS).nullable().catch(null),
   filter: filterSchema.catch([]),
-  search: z.string(),
+  search: z.string().trim(),
 });
 
 export type SavedView = z.infer<typeof savedViewSchema>;

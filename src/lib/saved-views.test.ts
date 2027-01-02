@@ -53,4 +53,15 @@ describe("saved views", () => {
     };
     expect(savedViewSchema.parse(view)).toEqual({ ...view, quick: null, filter: [] });
   });
+
+  it("matches the URL it opens, however its file was written", () => {
+    const view = savedViewSchema.parse({
+      id: "v1",
+      name: "Sea",
+      quick: null,
+      filter: [{ property: "tag", values: ["Sea"], not: false }],
+      search: " sea ",
+    });
+    expect(sameNarrowing(view, narrowingOf(searchOf(view)))).toBe(true);
+  });
 });

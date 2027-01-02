@@ -122,7 +122,9 @@ export const uiStore = createStore(initialUi, ({ setState }) => ({
   dismissDeleteOriginal: () => setState((s) => ({ ...s, deleteOriginalRequest: null })),
   askToNameView: (view: SavedView) => setState((s) => ({ ...s, nameViewRequest: view })),
   dismissNameView: () => setState((s) => ({ ...s, nameViewRequest: null })),
-  editView: (viewDraft: { name?: string } = {}) => setState((s) => ({ ...s, viewDraft })),
+  /** Carries on with an edit already under way. */
+  editView: () => setState((s) => ({ ...s, viewDraft: s.viewDraft ?? {} })),
+  nameEditedView: (name: string) => setState((s) => ({ ...s, viewDraft: { name } })),
   /** Put away the search field, the filter menu and the saved view being edited. */
   closeFilters: () =>
     setState((s) => ({

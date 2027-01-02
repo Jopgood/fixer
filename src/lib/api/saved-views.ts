@@ -23,12 +23,24 @@ export function useSaveView() {
   });
 }
 
+/** Leaves the view's filters as they are stored, with any this version can't read. */
+export function useRenameView() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    scope: { id: "save-view" },
+    mutationFn: (view: Pick<SavedView, "id" | "name">) => invoke<SavedView>("rename_saved_view", view),
+    onSuccess: () => queryClient.invalidateQueries(savedViewsQueryOptions),
+  });
+}
+
+/** Resolves to the view as it was stored, so that saving it again loses nothing. */
 export function useRemoveSavedView() {
   const queryClient = useQueryClient();
 
   return useMutation({
     scope: { id: "save-view" },
-    mutationFn: (id: string) => invoke<void>("remove_saved_view", { id }),
+    mutationFn: (id: string) => invoke<SavedView>("remove_saved_view", { id }),
     onSuccess: () => queryClient.invalidateQueries(savedViewsQueryOptions),
   });
 }

@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useLastValue } from "@/hooks/use-last-value";
-import { useSaveView } from "@/lib/api/saved-views";
+import { useRenameView, useSaveView } from "@/lib/api/saved-views";
 import { reported } from "@/lib/query-client";
 import { searchOf } from "@/lib/saved-views";
 import { uiStore, useUi } from "@/stores/ui-store";
@@ -22,7 +22,9 @@ import { uiStore, useUi } from "@/stores/ui-store";
 export function NameViewDialog() {
   const request = useUi((s) => s.nameViewRequest);
   const view = useLastValue(request);
-  const { mutateAsync: save, isPending } = useSaveView();
+  const { mutateAsync: save, isPending: saving } = useSaveView();
+  const { mutateAsync: rename, isPending: renaming } = useRenameView();
+  const isPending = saving || renaming;
   const navigate = useNavigate();
   const close = uiStore.actions.dismissNameView;
   const isNew = view?.id === "";
@@ -31,11 +33,14 @@ export function NameViewDialog() {
     e.preventDefault();
     const name = String(new FormData(e.currentTarget).get("name")).trim();
     if (!request || !name || isPending) return;
+    if (!isNew) {
+      await rename({ id: request.id, name });
+      close();
+      return;
+    }
     const saved = await save({ ...request, name });
     close();
-    if (isNew) {
-      await navigate({ to: "/views/$viewId", params: { viewId: saved.id }, search: searchOf(saved) });
-    }
+    await navigate({ to: "/views/$viewId", params: { viewId: saved.id }, search: searchOf(saved) });
   };
 
   return (

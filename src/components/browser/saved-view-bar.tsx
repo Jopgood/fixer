@@ -45,7 +45,7 @@ export function SavedViewBar({ quickFilters }: { quickFilters: readonly QuickFil
             placeholder="Name"
             autoComplete="off"
             value={name}
-            onChange={(e) => uiStore.actions.editView({ name: e.target.value })}
+            onChange={(e) => uiStore.actions.nameEditedView(e.target.value)}
             onKeyDown={(e) => e.key === "Escape" && cancelEdit.run()}
             className="min-w-0 flex-1 font-medium"
           />
@@ -63,7 +63,9 @@ export function SavedViewBar({ quickFilters }: { quickFilters: readonly QuickFil
             <DetailPanelTrigger />
           </div>
           <FilterChips clearable={false} className="border-0 bg-transparent p-0" />
-          {!active && <p className="text-xs text-muted-foreground">A view needs at least one filter.</p>}
+          {!active && !saveEdit.enabled && (
+            <p className="text-xs text-muted-foreground">A view needs at least one filter.</p>
+          )}
         </div>
       </div>
     </div>

@@ -41,6 +41,7 @@ import {
 import { useAllPhotos } from "@/hooks/use-all-photos";
 import { useLibraryCommands } from "@/hooks/use-library-commands";
 import { useLibraryCounts } from "@/hooks/use-library-counts";
+import { useSavedViewCounts } from "@/hooks/use-saved-view-counts";
 import { useSidebarSections } from "@/hooks/use-sidebar-sections";
 import { useSyncingSourceId } from "@/lib/api/library";
 import { useOpenReviews } from "@/lib/api/reviews";
@@ -75,6 +76,7 @@ export function AppSidebar() {
   const { views, savedViews, collections } = useSidebarSections();
   const allPhotos = useAllPhotos();
   const counts = useLibraryCounts();
+  const savedViewCounts = useSavedViewCounts();
   const openReviews = useOpenReviews();
   const sources = useSources();
   const syncingId = useSyncingSourceId();
@@ -164,7 +166,7 @@ export function AppSidebar() {
                 {(view, dragged) => (
                   <SidebarNavItem
                     key={view.id}
-                    count={counts.bySavedView.get(view.id)}
+                    count={savedViewCounts.get(view.id)}
                     dragged={dragged}
                     menu={<SavedViewMenu view={view} />}
                   >

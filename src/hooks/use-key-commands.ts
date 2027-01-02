@@ -23,7 +23,7 @@ export function useKeyCommands() {
   const inLibrary = view !== null && view.kind !== "deleted";
   /** A saved view's filters can only be reached while it is edited. */
   const withFilters = (open: () => void) => () => {
-    if (view?.kind === "saved") uiStore.actions.editView(uiStore.state.viewDraft ?? {});
+    if (view?.kind === "saved") uiStore.actions.editView();
     open();
   };
   const zoom = useZoomCommands(selected && loupe);
