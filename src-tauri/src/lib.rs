@@ -3,7 +3,7 @@
 //! - `commands`: what the page calls, one thin wrapper per command.
 //! - `library`: an open vault with its index; every operation the app performs.
 //! - `vault`: the files in the vault, which are the source of truth: XMP sidecars
-//!   and the records in `.fixer/` (collections, kit, sidebar order).
+//!   and the records in `.fixer/` (collections, saved views, kit, sidebar order).
 //! - `index`: the per-Mac SQLite index and image cache, rebuildable from the vault.
 //! - `media` and `ai`: reading photos through ImageIO, and asking Claude.
 //! - `search`: smart search's model, run on this Mac.
@@ -83,6 +83,10 @@ fn handler<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + Sync
         commands::deleted::save_recently_deleted,
         commands::collections::list_collections,
         commands::collections::save_collection,
+        commands::saved_views::list_saved_views,
+        commands::saved_views::save_view,
+        commands::saved_views::rename_saved_view,
+        commands::saved_views::remove_saved_view,
         commands::reviews::list_reviews,
         commands::reviews::start_review,
         commands::reviews::set_review_finished,

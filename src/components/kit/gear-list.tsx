@@ -15,7 +15,7 @@ const COLUMNS: [string, number][] = [
 ];
 
 export function GearList({ list }: { list: "cameras" | "lenses" }) {
-  const { rows, update, commit, remove, add } = useKitList(list);
+  const { rows, update, remove, add } = useKitList(list);
 
   return (
     <KitSection
@@ -24,13 +24,12 @@ export function GearList({ list }: { list: "cameras" | "lenses" }) {
       onAdd={() => add(EMPTY_GEAR)}
       onRemove={remove}
       rows={rows.map((gear, i) => [
-        <KitTextCell value={gear.maker} onChange={(maker) => update(i, { maker })} onCommit={commit} />,
-        <KitTextCell value={gear.model} onChange={(model) => update(i, { model })} onCommit={commit} />,
+        <KitTextCell value={gear.maker} onSave={(maker) => update(i, { maker })} />,
+        <KitTextCell value={gear.model} onSave={(model) => update(i, { model })} />,
         <KitTextCell
           value={gear.nickname}
           placeholder="optional"
-          onChange={(nickname) => update(i, { nickname })}
-          onCommit={commit}
+          onSave={(nickname) => update(i, { nickname })}
         />,
       ])}
     />

@@ -5,6 +5,7 @@ import { AppRail } from "@/components/app/app-rail";
 import { AppSidebar } from "@/components/app/app-sidebar";
 import { CommandMenu } from "@/components/app/command-menu";
 import { SuggestConfirmDialog } from "@/components/ai/suggest-confirm-dialog";
+import { NameViewDialog } from "@/components/browser/name-view-dialog";
 import { PresentMode } from "@/components/present/present-mode";
 import { FinishReviewDialog } from "@/components/review/finish-review-dialog";
 import { AddSourceDialog } from "@/components/sources/add-source-dialog";
@@ -23,6 +24,7 @@ import { collectionsQueryOptions } from "@/lib/api/collections";
 import { kitQueryOptions } from "@/lib/api/kit";
 import { recentlyDeletedQueryOptions } from "@/lib/api/recently-deleted";
 import { reviewsQueryOptions } from "@/lib/api/reviews";
+import { savedViewsQueryOptions } from "@/lib/api/saved-views";
 import { sidebarOrderQueryOptions } from "@/lib/api/sidebar";
 import { sourcesQueryOptions } from "@/lib/api/sources";
 import { vaultStore } from "@/stores/vault-store";
@@ -38,6 +40,7 @@ export const Route = createFileRoute("/_vault")({
     return Promise.all([
       queryClient.ensureQueryData(assetsQueryOptions),
       queryClient.ensureQueryData(collectionsQueryOptions),
+      queryClient.ensureQueryData(savedViewsQueryOptions),
       queryClient.ensureQueryData(kitQueryOptions),
       queryClient.ensureQueryData(sidebarOrderQueryOptions),
       queryClient.ensureQueryData(recentlyDeletedQueryOptions),
@@ -69,6 +72,7 @@ function VaultLayout() {
       <CommandMenu />
       <SuggestConfirmDialog />
       <FinishReviewDialog />
+      <NameViewDialog />
       <AddSourceDialog />
       <DisconnectDialog />
       <ReplaceCopiesDialog />

@@ -5,7 +5,9 @@ import { revealInFinder, revealInVault } from "@/lib/api/vault";
 import type { Command } from "@/lib/commands";
 import { copyable, linkedSource, originalState } from "@/lib/originals";
 import { reported } from "@/lib/query-client";
+import { recentFirst } from "@/lib/recent-collections";
 import { SHORTCUTS } from "@/lib/shortcuts";
+import { useRecentCollections } from "@/stores/recent-collections-store";
 import { uiStore, useUi } from "@/stores/ui-store";
 
 import { useCopyLinks } from "@/hooks/use-copy-links";
@@ -20,6 +22,7 @@ export function useSelectionCommands() {
   const { view } = useViewAssets();
   const { focused, many, targets, ids } = useEditTargets();
   const collections = useCollections();
+  const recent = useRecentCollections();
   const sources = useSources();
   const { edit } = useSelectionActions();
   const newCollection = useNewCollection();
@@ -41,8 +44,8 @@ export function useSelectionCommands() {
       run: () => uiStore.actions.setLoupe(false),
       enabled: selected && loupe,
     },
-    /** One for each collection that some of them aren't in yet. */
-    addTo: collections
+    /** One for each collection that some of them aren't in yet, the last one added to first. */
+    addTo: recentFirst(collections, recent)
       .filter((collection) => !targets.every((asset) => asset.collections.includes(collection.id)))
       .map((collection) => ({
         name: collection.name,

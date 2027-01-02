@@ -188,6 +188,21 @@ fn every_command_answers_the_page() {
     assert_eq!(saved["name"], "Press");
     assert_eq!(page.ok("list_collections", json!({})), json!([saved]));
 
+    let filter = json!([
+        { "property": "collection", "values": [""] },
+        { "property": "tag", "values": ["dusk"], "not": true },
+    ]);
+    let view = json!({ "id": "", "name": " To sort ", "quick": null, "filter": filter, "search": "" });
+    let view = page.ok("save_view", json!({ "view": view }));
+    assert_eq!(keys(&view), set(&["id", "name", "quick", "filter", "search"]));
+    assert_eq!(view["name"], "To sort");
+    assert_eq!(view["filter"], filter);
+    assert_eq!(page.ok("list_saved_views", json!({})), json!([view]));
+    let view = page.ok("rename_saved_view", json!({ "id": view["id"], "name": "Unsorted" }));
+    assert_eq!((&view["name"], &view["filter"]), (&json!("Unsorted"), &filter));
+    assert_eq!(page.ok("remove_saved_view", json!({ "id": view["id"] })), view);
+    assert_eq!(page.ok("list_saved_views", json!({})), json!([]));
+
     let new = json!({ "name": "Press", "startedFrom": "Collections", "backTo": "/photos", "ids": ids });
     let review = page.ok("start_review", json!({ "review": new }));
     assert_eq!(keys(&review), set(&["id", "name", "startedAt", "startedFrom", "backTo", "ids"]));
@@ -313,12 +328,12 @@ fn every_command_answers_the_page() {
     assert!(own.exists());
 
     let order = page.ok("get_sidebar_order", json!({}));
-    assert_eq!(order, json!({ "views": [], "collections": [] }));
-    let order = json!({ "views": ["film", "all"], "collections": [saved["id"]] });
+    assert_eq!(order, json!({ "views": [], "savedViews": [], "collections": [] }));
+    let order = json!({ "views": ["film", "all"], "savedViews": [], "collections": [saved["id"]] });
     page.ok("save_sidebar_order", json!({ "order": order }));
     assert_eq!(page.ok("get_sidebar_order", json!({})), order);
     // An empty section is how the page resets it.
-    let reset = json!({ "views": [], "collections": [saved["id"]] });
+    let reset = json!({ "views": [], "savedViews": [], "collections": [saved["id"]] });
     page.ok("save_sidebar_order", json!({ "order": reset }));
     assert_eq!(page.ok("get_sidebar_order", json!({})), reset);
     page.ok("tap_trackpad", json!({}));

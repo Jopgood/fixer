@@ -71,6 +71,17 @@ describe("applyFilter", () => {
     expect(matching("rating", ["3"])).toEqual([1]);
   });
 
+  it("matches photos with nothing set, alone or beside other values", () => {
+    expect(matching("tag", [""])).toEqual([2, 3]);
+    expect(matching("tag", [""], true)).toEqual([1]);
+    expect(matching("rating", [""])).toEqual([2, 3]);
+    expect(matching("date", [""])).toEqual([]);
+    expect(matching("stock", ["", "Kodak Portra 400"])).toEqual([1, 2, 3]);
+    expect(ids(applyFilter([makeAsset({ id: 4 })], [{ property: "date", values: ["", "2026"] }]))).toEqual([
+      4,
+    ]);
+  });
+
   it("needs every condition to match", () => {
     const filter: Condition[] = [
       { property: "stock", values: ["Kodak Portra 400"] },
@@ -145,10 +156,17 @@ describe("filterOptions", () => {
       { value: "2025-12", label: "Dec 2025", count: 1 },
     ]);
     expect(filterOptions(all, all, [], "place", names).map((o) => o.value)).toEqual([
+      "",
       "Places|US",
       "Places|US|Boston",
     ]);
-    expect(filterOptions(all, all, [], "rating", names).map((o) => o.value)).toEqual(["4", "3", "2", "1"]);
+    expect(filterOptions(all, all, [], "rating", names).map((o) => o.value)).toEqual([
+      "",
+      "4",
+      "3",
+      "2",
+      "1",
+    ]);
   });
 
   it("counts alongside the other filters, not its own", () => {
@@ -171,7 +189,7 @@ describe("filterOptions", () => {
       ["zz", "Alpha"],
     ]);
     const options = filterOptions(photos, photos, [], "collection", called);
-    expect(options.map((o) => o.label)).toEqual(["Alpha", "beach", "Zulu"]);
+    expect(options.map((o) => o.label)).toEqual(["No collection", "Alpha", "beach", "Zulu"]);
   });
 
   it("counts for a year every photo that choosing it shows", () => {
@@ -185,6 +203,36 @@ describe("filterOptions", () => {
       ["2026", 3],
       ["2025-01", 1],
     ]);
+  });
+
+  it("offers photos with nothing set first, when only some have nothing", () => {
+    const options = filterOptions(all, all, [], "stock", names);
+    expect(options[0]).toEqual({ value: "", label: "No film stock", count: 1 });
+    const bare = [makeAsset({ id: 5 }), makeAsset({ id: 6 })];
+    expect(filterOptions(bare, bare, [], "stock", names)).toEqual([]);
+  });
+
+  it("lists imports newest first, then linked sources by name", () => {
+    const linkedFrom = (source: string) => ({ source, path: "a.jpg", original: "here" as const, size: 1 });
+    const photos = [
+      makeAsset({ id: 1, path: ".fixer/linked/s1/a.jpg", link: linkedFrom("s1") }),
+      makeAsset({ id: 2, path: ".fixer/linked/s2/b/a.jpg", link: linkedFrom("s2") }),
+      makeAsset({ id: 3, path: "2025/2025-02-01 Snow/a.jpg" }),
+      makeAsset({ id: 4, path: "2026/2026-10-19 Film/a.jpg" }),
+    ];
+    const called = new Map([
+      ["s1", "Old scans"],
+      ["s2", "Archive"],
+    ]);
+    const options = filterOptions(photos, photos, [], "import", called);
+    expect(options.map((o) => o.label)).toEqual([
+      "2026-10-19 Film",
+      "2025-02-01 Snow",
+      "Archive",
+      "Old scans",
+    ]);
+    expect(ids(applyFilter(photos, [{ property: "import", values: ["source:s2"] }]))).toEqual([2]);
+    expect(ids(applyFilter(photos, [{ property: "import", values: ["2026/2026-10-19 Film"] }]))).toEqual([4]);
   });
 
   it("leaves out a value every photo shares", () => {

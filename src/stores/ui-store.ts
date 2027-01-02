@@ -2,8 +2,10 @@ import { createStore, useSelector } from "@tanstack/react-store";
 
 import type { LinkedPhotos, Links } from "@/lib/api/sources";
 import type { SuggestEstimate } from "@/lib/api/suggestions";
+import type { BrowseSearch } from "@/lib/browse-search";
 import type { DetailField } from "@/lib/detail-fields";
 import type { EditedCondition } from "@/lib/filters";
+import type { SavedView } from "@/lib/saved-views";
 import { FIT, zoomBy, type Zoom } from "@/lib/zoom";
 
 /** Fields a shortcut or command can send the cursor to. */
@@ -33,6 +35,12 @@ type UiState = {
   copyLinksRequest: { photos: LinkedPhotos; links: Links } | null;
   /** The linked photo waiting for the person to confirm deleting its original. */
   deleteOriginalRequest: number | null;
+  /** The view waiting for the person to name it: a new one has no id yet. */
+  nameViewRequest: SavedView | null;
+  /** The open saved view is being edited. Its filters are in the URL; `name` is set once it is typed in. */
+  viewDraft: { name?: string } | null;
+  /** All photos' filters and search as last left, to go back to. */
+  allPhotosSearch: BrowseSearch;
   /**
    * A field to focus as soon as it is on screen. A request rather than a
    * call, because the field may not exist yet (a new collection's name).
@@ -65,6 +73,9 @@ const initialUi: UiState = {
   replaceCopiesRequest: null,
   copyLinksRequest: null,
   deleteOriginalRequest: null,
+  nameViewRequest: null,
+  viewDraft: null,
+  allPhotosSearch: {},
   focusRequest: null,
   photoMenuRequest: null,
   searchOpen: false,
@@ -109,6 +120,21 @@ export const uiStore = createStore(initialUi, ({ setState }) => ({
   dismissCopyLinks: () => setState((s) => ({ ...s, copyLinksRequest: null })),
   askToDeleteOriginal: (id: number) => setState((s) => ({ ...s, deleteOriginalRequest: id })),
   dismissDeleteOriginal: () => setState((s) => ({ ...s, deleteOriginalRequest: null })),
+  askToNameView: (view: SavedView) => setState((s) => ({ ...s, nameViewRequest: view })),
+  dismissNameView: () => setState((s) => ({ ...s, nameViewRequest: null })),
+  /** Carries on with an edit already under way. */
+  editView: () => setState((s) => ({ ...s, viewDraft: s.viewDraft ?? {} })),
+  nameEditedView: (name: string) => setState((s) => ({ ...s, viewDraft: { name } })),
+  /** Put away the search field, the filter menu and the saved view being edited. */
+  closeFilters: () =>
+    setState((s) => ({
+      ...s,
+      viewDraft: null,
+      searchOpen: false,
+      filterMenuOpen: false,
+      editedFilter: null,
+    })),
+  rememberAllPhotos: (allPhotosSearch: BrowseSearch) => setState((s) => ({ ...s, allPhotosSearch })),
   /** For the detail panel's fields, so it opens the panel. */
   requestFocus: (target: Exclude<FocusTarget, "search" | "source-name">) =>
     setState((s) => ({ ...s, focusRequest: target, detailOpen: true })),

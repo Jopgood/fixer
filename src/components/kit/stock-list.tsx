@@ -13,8 +13,11 @@ const COLUMNS: [string, number][] = [
 
 const KIND_OPTIONS = STOCK_KINDS.map((kind) => ({ value: kind, label: kind }));
 
+/** Blank when the stock has none, which is saved as 0. */
+const isoText = (iso: number) => (iso ? String(iso) : "");
+
 export function StockList() {
-  const { rows, update, commit, remove, add } = useKitList("stocks");
+  const { rows, update, remove, add } = useKitList("stocks");
 
   return (
     <KitSection
@@ -24,23 +27,20 @@ export function StockList() {
       onAdd={() => add(EMPTY_STOCK)}
       onRemove={remove}
       rows={rows.map((stock, i) => [
-        <KitTextCell value={stock.maker} onChange={(maker) => update(i, { maker })} onCommit={commit} />,
-        <KitTextCell value={stock.name} onChange={(name) => update(i, { name })} onCommit={commit} />,
+        <KitTextCell value={stock.maker} onSave={(maker) => update(i, { maker })} />,
+        <KitTextCell value={stock.name} onSave={(name) => update(i, { name })} />,
         <OptionSelect
           value={stock.kind}
           options={KIND_OPTIONS}
           emptyLabel="—"
-          onValueChange={(kind) => {
-            update(i, { kind });
-            commit();
-          }}
+          onValueChange={(kind) => update(i, { kind })}
           className="h-7 w-full bg-background"
         />,
         <KitTextCell
           mono
-          value={stock.iso ? String(stock.iso) : ""}
-          onChange={(iso) => update(i, { iso: parseInt(iso) || 0 })}
-          onCommit={commit}
+          value={isoText(stock.iso)}
+          format={(typed) => isoText(parseInt(typed))}
+          onSave={(iso) => update(i, { iso: Number(iso) })}
         />,
       ])}
     />

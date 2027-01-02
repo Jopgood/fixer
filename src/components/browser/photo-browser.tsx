@@ -6,6 +6,7 @@ import { FilterBar } from "@/components/browser/filter-bar";
 import type { GridEmptyProps } from "@/components/browser/grid-empty";
 import { Loupe } from "@/components/browser/loupe";
 import { PhotoGrid } from "@/components/browser/photo-grid";
+import { SavedViewBar } from "@/components/browser/saved-view-bar";
 import { SmartSearchBanner } from "@/components/browser/smart-search-banner";
 import { SuggestBanner } from "@/components/browser/suggest-banner";
 import { StartReviewButton } from "@/components/review/start-review-button";
@@ -87,7 +88,11 @@ export function PhotoBrowser({
       <BrowserTopbar crumbs={crumbs}>
         {view?.kind !== "deleted" && <StartReviewButton command={startReview.inView} />}
       </BrowserTopbar>
-      <FilterBar quickFilters={quickFilters} />
+      {view?.kind === "saved" ? (
+        <SavedViewBar quickFilters={quickFilters} />
+      ) : (
+        <FilterBar quickFilters={quickFilters} />
+      )}
       {/* Clip rather than hide: focusing a field while the panel slides in would scroll a hidden overflow. */}
       <div className="relative flex min-h-0 flex-1 overflow-clip">
         <div className="flex min-w-0 flex-1 flex-col">

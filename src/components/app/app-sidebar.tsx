@@ -5,6 +5,7 @@ import {
   FolderIcon,
   HeartIcon,
   ImagesIcon,
+  ListFilterIcon,
   PackageIcon,
   PlusIcon,
   SlidersHorizontalIcon,
@@ -18,6 +19,7 @@ import { SidebarSortableMenu } from "@/components/app/sidebar-sortable-menu";
 import { CollectionMenu } from "@/components/menu/collection-menu";
 import { CommandContextMenu } from "@/components/menu/command-context-menu";
 import { MenuCommands } from "@/components/menu/menu-commands";
+import { SavedViewMenu } from "@/components/menu/saved-view-menu";
 import { SourceMenu } from "@/components/menu/source-menu";
 import { SourceIcon } from "@/components/sources/source-icon";
 import { ConnectedDot } from "@/components/sources/connected-dot";
@@ -36,13 +38,16 @@ import {
   SidebarHeader,
   SidebarMenu,
 } from "@/components/ui/sidebar";
+import { useAllPhotos } from "@/hooks/use-all-photos";
 import { useLibraryCommands } from "@/hooks/use-library-commands";
 import { useLibraryCounts } from "@/hooks/use-library-counts";
+import { useSavedViewCounts } from "@/hooks/use-saved-view-counts";
 import { useSidebarSections } from "@/hooks/use-sidebar-sections";
 import { useSyncingSourceId } from "@/lib/api/library";
 import { useOpenReviews } from "@/lib/api/reviews";
 import { useSources } from "@/lib/api/sources";
 import type { Command } from "@/lib/commands";
+import { searchOf } from "@/lib/saved-views";
 import { SHORTCUTS } from "@/lib/shortcuts";
 import { cn } from "@/lib/utils";
 import { uiStore } from "@/stores/ui-store";
@@ -68,8 +73,10 @@ const resetOrder = ({ reordered, reset }: { reordered: boolean; reset: () => voi
 
 export function AppSidebar() {
   const vault = useSelector(vaultStore, (s) => s.vault);
-  const { views, collections } = useSidebarSections();
+  const { views, savedViews, collections } = useSidebarSections();
+  const allPhotos = useAllPhotos();
   const counts = useLibraryCounts();
+  const savedViewCounts = useSavedViewCounts();
   const openReviews = useOpenReviews();
   const sources = useSources();
   const syncingId = useSyncingSourceId();
@@ -111,7 +118,7 @@ export function AppSidebar() {
                     dragged={dragged}
                     menu={views.reordered && <MenuCommands sections={[[resetOrder(views)]]} />}
                   >
-                    <Link to={to}>
+                    <Link to={to} search={id === "all" ? allPhotos.search : {}}>
                       <Icon className={iconClass} />
                       <span>{name}</span>
                     </Link>
@@ -148,6 +155,36 @@ export function AppSidebar() {
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
+
+        {savedViews.items.length > 0 && (
+          <SidebarGroup>
+            <CommandContextMenu content={<MenuCommands sections={[[resetOrder(savedViews)]]} />}>
+              <SidebarGroupLabel className="h-7 font-normal text-muted-foreground">Views</SidebarGroupLabel>
+            </CommandContextMenu>
+            <SidebarGroupContent>
+              <SidebarSortableMenu items={savedViews.items} onMove={savedViews.move}>
+                {(view, dragged) => (
+                  <SidebarNavItem
+                    key={view.id}
+                    count={savedViewCounts.get(view.id)}
+                    dragged={dragged}
+                    menu={<SavedViewMenu view={view} />}
+                  >
+                    <Link
+                      to="/views/$viewId"
+                      params={{ viewId: view.id }}
+                      search={searchOf(view)}
+                      activeOptions={{ includeSearch: false }}
+                    >
+                      <ListFilterIcon />
+                      <span>{view.name}</span>
+                    </Link>
+                  </SidebarNavItem>
+                )}
+              </SidebarSortableMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        )}
 
         <SidebarGroup>
           <CommandContextMenu

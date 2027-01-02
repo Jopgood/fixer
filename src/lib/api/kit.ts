@@ -16,13 +16,18 @@ export function useKit() {
   return useSuspenseQuery(kitQueryOptions).data;
 }
 
-/** Saves the whole kit. The cache changes at once, so typing never lags. */
+/** Saves the whole kit. The cache changes at once, so the next save builds on this one. */
 export function useSaveKit() {
   const queryClient = useQueryClient();
 
   return useMutation({
+    scope: { id: "save-kit" },
     mutationFn: (kit: Kit) => invoke<void>("save_kit", { kit }),
-    onMutate: (kit) => queryClient.setQueryData(kitQueryOptions.queryKey, kit),
+    onMutate: (kit) => {
+      // A reload already under way would put the kit back to how it was.
+      void queryClient.cancelQueries(kitQueryOptions);
+      queryClient.setQueryData(kitQueryOptions.queryKey, kit);
+    },
     onError: () => queryClient.invalidateQueries(kitQueryOptions),
   });
 }

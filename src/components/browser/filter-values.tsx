@@ -49,7 +49,8 @@ export function FilterValues({ property, focused, onBack }: FilterValuesProps) {
           return (
             <CommandItem
               key={value}
-              value={value}
+              // Never empty, as "No tag" is: cmdk can't highlight an item without a value.
+              value={`${property}:${value}`}
               aria-checked={checked}
               onSelect={() => toggle(property, value)}
               className="text-xs"

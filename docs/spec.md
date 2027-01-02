@@ -65,7 +65,7 @@ Fixer Vault/                       local disk, external drive or iCloud Drive
 │       ├── DSC_4812.ARW           original filename, never changed
 │       ├── DSC_4812.ARW.xmp       tags, rating, favourite, display name, shoot
 │       └── …
-└── .fixer/                        vault settings, collections, sources, records of imports, deletions and reviews
+└── .fixer/                        vault settings, collections, saved views, sources, records of imports, deletions and reviews
     └── linked/                    sidecars of linked photos, by source and path
 ```
 
@@ -172,7 +172,8 @@ The core loop is import a folder, describe it once, then go through its photos w
 **Grid and loupe**
 
 - Virtualised grid for thousands of thumbnails, with a filter bar
-- Filter bar: quick filters that suit the view (Favourites, Untagged, Film…), then a filter menu (⇧F) for tag, place, collection, rating, shot date, film stock, camera and lens. Each filter is a chip reading “is”, “is any of” or “is not”, and only values that would narrow the view are offered. Search takes the bar's place on Cmd+F
+- Filter bar: quick filters that suit the view (Favourites, Untagged, Film…), then a filter menu (⇧F) for tag, place, collection, import, rating, shot date, film stock, camera and lens. Each filter is a chip reading “is”, “is any of” or “is not”, and only values that would narrow the view are offered. Where a photo can have nothing set, the first value is “No tag”, “No collection” and so on. All photos keeps its filters while you look elsewhere; choosing it again clears them. Search takes the bar's place on Cmd+F
+- Saved views: filters and a search saved under a name, listed in the sidebar with a count. A saved view shows only its photos; **Edit view** brings up its name and filters, to save or cancel
 - Settings show what Fixer keeps for the vault on this Mac (cached pictures, tags of disconnected folders, remembered deletions) and clear each one
 - The detail panel says whether a photo is in the vault or linked, which source it came from, its original’s path and when it was imported
 - The detail panel on the right can be hidden (Cmd+I, or the button beside the filter button) to give the photos its room. Fixer remembers the choice, and asking to rename or tag a photo brings the panel back

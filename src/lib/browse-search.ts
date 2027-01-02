@@ -4,8 +4,8 @@ import { filterSchema } from "@/lib/filters";
 import { QUICK_FILTER_IDS } from "@/lib/quick-filters";
 
 /**
- * Search params shared by every grid view. They live in the URL so that
- * leaving a view resets them and Back restores them.
+ * Search params shared by every grid view. They live in the URL so that each
+ * view has its own and Back restores them.
  */
 export const browseSearchSchema = z.object({
   /** The quick filter that is on; absent for All. */

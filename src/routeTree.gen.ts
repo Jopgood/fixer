@@ -22,6 +22,7 @@ import { Route as VaultBrowseSuggestionsRouteImport } from './routes/_vault/_bro
 import { Route as VaultReviewIndexRouteImport } from './routes/_vault/review.index'
 import { Route as VaultReviewReviewIdRouteImport } from './routes/_vault/review.$reviewId'
 import { Route as VaultBrowseCollectionsCollectionIdRouteImport } from './routes/_vault/_browse/collections.$collectionId'
+import { Route as VaultBrowseViewsViewIdRouteImport } from './routes/_vault/_browse/views.$viewId'
 import { Route as VaultSourcesSourceIdIndexRouteImport } from './routes/_vault/sources.$sourceId.index'
 import { Route as VaultSourcesSourceIdDeletedRouteImport } from './routes/_vault/sources.$sourceId.deleted'
 
@@ -89,6 +90,11 @@ const VaultBrowseCollectionsCollectionIdRoute =
     path: '/collections/$collectionId',
     getParentRoute: () => VaultBrowseRoute,
   } as any)
+const VaultBrowseViewsViewIdRoute = VaultBrowseViewsViewIdRouteImport.update({
+  id: '/views/$viewId',
+  path: '/views/$viewId',
+  getParentRoute: () => VaultBrowseRoute,
+} as any)
 const VaultSourcesSourceIdIndexRoute =
   VaultSourcesSourceIdIndexRouteImport.update({
     id: '/sources/$sourceId/',
@@ -114,6 +120,7 @@ export interface FileRoutesByFullPath {
   '/review/$reviewId': typeof VaultReviewReviewIdRoute
   '/review/': typeof VaultReviewIndexRoute
   '/collections/$collectionId': typeof VaultBrowseCollectionsCollectionIdRoute
+  '/views/$viewId': typeof VaultBrowseViewsViewIdRoute
   '/sources/$sourceId/deleted': typeof VaultSourcesSourceIdDeletedRoute
   '/sources/$sourceId/': typeof VaultSourcesSourceIdIndexRoute
 }
@@ -129,6 +136,7 @@ export interface FileRoutesByTo {
   '/review/$reviewId': typeof VaultReviewReviewIdRoute
   '/review': typeof VaultReviewIndexRoute
   '/collections/$collectionId': typeof VaultBrowseCollectionsCollectionIdRoute
+  '/views/$viewId': typeof VaultBrowseViewsViewIdRoute
   '/sources/$sourceId/deleted': typeof VaultSourcesSourceIdDeletedRoute
   '/sources/$sourceId': typeof VaultSourcesSourceIdIndexRoute
 }
@@ -147,6 +155,7 @@ export interface FileRoutesById {
   '/_vault/review/$reviewId': typeof VaultReviewReviewIdRoute
   '/_vault/review/': typeof VaultReviewIndexRoute
   '/_vault/_browse/collections/$collectionId': typeof VaultBrowseCollectionsCollectionIdRoute
+  '/_vault/_browse/views/$viewId': typeof VaultBrowseViewsViewIdRoute
   '/_vault/sources/$sourceId/deleted': typeof VaultSourcesSourceIdDeletedRoute
   '/_vault/sources/$sourceId/': typeof VaultSourcesSourceIdIndexRoute
 }
@@ -164,6 +173,7 @@ export interface FileRouteTypes {
     | '/review/$reviewId'
     | '/review/'
     | '/collections/$collectionId'
+    | '/views/$viewId'
     | '/sources/$sourceId/deleted'
     | '/sources/$sourceId/'
   fileRoutesByTo: FileRoutesByTo
@@ -179,6 +189,7 @@ export interface FileRouteTypes {
     | '/review/$reviewId'
     | '/review'
     | '/collections/$collectionId'
+    | '/views/$viewId'
     | '/sources/$sourceId/deleted'
     | '/sources/$sourceId'
   id:
@@ -196,6 +207,7 @@ export interface FileRouteTypes {
     | '/_vault/review/$reviewId'
     | '/_vault/review/'
     | '/_vault/_browse/collections/$collectionId'
+    | '/_vault/_browse/views/$viewId'
     | '/_vault/sources/$sourceId/deleted'
     | '/_vault/sources/$sourceId/'
   fileRoutesById: FileRoutesById
@@ -298,6 +310,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VaultBrowseCollectionsCollectionIdRouteImport
       parentRoute: typeof VaultBrowseRoute
     }
+    '/_vault/_browse/views/$viewId': {
+      id: '/_vault/_browse/views/$viewId'
+      path: '/views/$viewId'
+      fullPath: '/views/$viewId'
+      preLoaderRoute: typeof VaultBrowseViewsViewIdRouteImport
+      parentRoute: typeof VaultBrowseRoute
+    }
     '/_vault/sources/$sourceId/': {
       id: '/_vault/sources/$sourceId/'
       path: '/sources/$sourceId'
@@ -320,6 +339,7 @@ interface VaultBrowseRouteChildren {
   VaultBrowsePhotosRoute: typeof VaultBrowsePhotosRoute
   VaultBrowseSuggestionsRoute: typeof VaultBrowseSuggestionsRoute
   VaultBrowseCollectionsCollectionIdRoute: typeof VaultBrowseCollectionsCollectionIdRoute
+  VaultBrowseViewsViewIdRoute: typeof VaultBrowseViewsViewIdRoute
 }
 
 const VaultBrowseRouteChildren: VaultBrowseRouteChildren = {
@@ -328,6 +348,7 @@ const VaultBrowseRouteChildren: VaultBrowseRouteChildren = {
   VaultBrowseSuggestionsRoute: VaultBrowseSuggestionsRoute,
   VaultBrowseCollectionsCollectionIdRoute:
     VaultBrowseCollectionsCollectionIdRoute,
+  VaultBrowseViewsViewIdRoute: VaultBrowseViewsViewIdRoute,
 }
 
 const VaultBrowseRouteWithChildren = VaultBrowseRoute._addFileChildren(

@@ -129,7 +129,7 @@ impl Library {
         let root = &self.vault.path;
         let mut files = walk(root)?;
         let fixer = root.join(FIXER_DIR);
-        let kinds = ["rolls", "collections", "sources", "reviews"].map(|kind| fixer.join(kind));
+        let kinds = conflict::RECORD_DIRS.map(|kind| fixer.join(kind));
         for dir in std::iter::once(fixer).chain(kinds) {
             // A vault without any of a kind has no folder for it.
             files.extend(std::fs::read_dir(dir).into_iter().flatten().flatten().map(|entry| entry.path()));

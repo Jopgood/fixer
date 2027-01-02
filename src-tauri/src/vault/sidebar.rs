@@ -6,11 +6,12 @@ use crate::vault::{FIXER_DIR, files};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
-/// Ids, top first. One may name a collection whose file hasn't synced yet.
+/// Ids, top first. One may name a collection or saved view whose file hasn't synced yet.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
 #[serde(rename_all = "camelCase", default)]
 pub struct SidebarOrder {
     pub views: Vec<String>,
+    pub saved_views: Vec<String>,
     pub collections: Vec<String>,
 }
 

@@ -1,4 +1,5 @@
-import { createFileRoute, Navigate, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Navigate } from "@tanstack/react-router";
+import { useAllPhotos } from "@/hooks/use-all-photos";
 import { z } from "zod";
 
 import { BrowserTopbar } from "@/components/browser/browser-topbar";
@@ -15,7 +16,7 @@ export const Route = createFileRoute("/_vault/import")({
 
 function ImportPage() {
   const { path } = Route.useSearch();
-  const navigate = useNavigate();
+  const allPhotos = useAllPhotos();
   const { data: scan, progress, error } = useFolderScan(path, !!path);
   const folder = scan?.path ?? path;
   const source = useSources().find((source) => source.path === folder);
@@ -30,12 +31,7 @@ function ImportPage() {
       {scan ? (
         <ImportPicker key={scan.path} scan={scan} />
       ) : (
-        <FolderScanning
-          path={path}
-          progress={progress}
-          error={error}
-          onCancel={() => void navigate({ to: "/photos" })}
-        />
+        <FolderScanning path={path} progress={progress} error={error} onCancel={allPhotos.open} />
       )}
     </div>
   );

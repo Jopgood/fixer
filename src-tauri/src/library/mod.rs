@@ -37,6 +37,7 @@ use crate::index::{Asset, Cache, Index, IndexRow};
 use crate::media;
 use crate::vault::collection::{self, Collection};
 use crate::vault::kit::{self, Kit};
+use crate::vault::saved_view::{self, SavedView};
 use crate::vault::sidebar::{self, SidebarOrder};
 use crate::vault::sidecar::{self, Sidecar};
 use crate::vault::{self, Vault, relative_path};
@@ -126,6 +127,25 @@ impl Library {
     pub fn save_collection(&self, collection: Collection) -> Result<Collection> {
         let _editing = self.lock_edits();
         collection::save(&self.vault.path, collection)
+    }
+
+    pub fn saved_views(&self) -> Result<Vec<SavedView>> {
+        saved_view::load_all(&self.vault.path)
+    }
+
+    pub fn save_view(&self, view: SavedView) -> Result<SavedView> {
+        let _editing = self.lock_edits();
+        saved_view::save(&self.vault.path, view)
+    }
+
+    pub fn rename_saved_view(&self, id: &str, name: String) -> Result<SavedView> {
+        let _editing = self.lock_edits();
+        saved_view::rename(&self.vault.path, id, name)
+    }
+
+    pub fn remove_saved_view(&self, id: &str) -> Result<SavedView> {
+        let _editing = self.lock_edits();
+        saved_view::remove(&self.vault.path, id)
     }
 
     pub fn kit(&self) -> Result<Kit> {

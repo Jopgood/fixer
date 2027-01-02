@@ -10,16 +10,20 @@ import {
 import { uiStore } from "@/stores/ui-store";
 
 import { useBrowseSearch, useUpdateBrowseSearch } from "@/hooks/use-browse-search";
+import { useCurrentView } from "@/hooks/use-current-view";
 
 /** The filter chips and what can be done to them. */
 export function useFilters() {
   const { quick, filter, q } = useBrowseSearch();
   const updateSearch = useUpdateBrowseSearch();
-  const change = (apply: (filter: Filter) => Filter) =>
+  const inSavedView = useCurrentView()?.kind === "saved";
+  const change = (apply: (filter: Filter) => Filter) => {
+    if (inSavedView) uiStore.actions.editView();
     void updateSearch(({ filter: prev = [] }) => {
       const next = apply(prev);
       return { filter: next.length ? next : undefined };
     });
+  };
 
   return {
     filter,
