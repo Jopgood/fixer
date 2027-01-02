@@ -11,16 +11,19 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
+/// Folders in `.fixer/` with one `<id>.json` for each record people edit.
+pub const RECORD_DIRS: [&str; 5] = ["rolls", "collections", "views", "sources", "reviews"];
+
 #[derive(Deserialize)]
 struct Record {
     id: String,
 }
 
-/// Settle conflict copies of roll, collection, source and review records: the one changed last
-/// becomes `<id>.json`. Returns how many were settled.
+/// Settle conflict copies of the records in `RECORD_DIRS`: the one changed last becomes
+/// `<id>.json`. Returns how many were settled.
 pub fn settle_records(vault: &Path) -> Result<usize> {
     let mut settled = 0;
-    for kind in ["rolls", "collections", "sources", "reviews"] {
+    for kind in RECORD_DIRS {
         let dir = vault.join(FIXER_DIR).join(kind);
         let Ok(entries) = fs::read_dir(&dir) else { continue };
         for entry in entries {
@@ -88,13 +91,13 @@ pub fn keep_version(vault: &Path, file: &Path, version: &Path, changed: SystemTi
     files::write_atomic(&dest, &bytes)
 }
 
-/// A file in `.fixer/` that people's edits change: a roll, a collection, a saved view,
-/// a source, a review, the kit lists, the sidebar order or when Recently Deleted clears.
+/// A file in `.fixer/` that people's edits change: one in `RECORD_DIRS`, the kit lists, the
+/// sidebar order or when Recently Deleted clears.
 pub fn is_editable_record(vault: &Path, path: &Path) -> bool {
     let Ok(relative) = path.strip_prefix(vault.join(FIXER_DIR)) else { return false };
     match relative.parent().and_then(Path::to_str) {
         Some("") => matches!(relative.to_str(), Some("kit.json" | "sidebar.json" | "recently-deleted.json")),
-        Some("rolls" | "collections" | "views" | "sources" | "reviews") => files::is_record(path),
+        Some(dir) if RECORD_DIRS.contains(&dir) => files::is_record(path),
         _ => false,
     }
 }
@@ -157,6 +160,22 @@ mod tests {
         .unwrap();
         assert_eq!(kept.name, "Tour");
         assert_eq!(settle_records(vault).unwrap(), 0);
+    }
+
+    #[test]
+    fn copies_of_every_kind_of_record_are_settled() {
+        let tmp = tempfile::tempdir().unwrap();
+        let vault = tmp.path();
+        let id = files::new_id();
+        for kind in RECORD_DIRS {
+            let copy = vault.join(FIXER_DIR).join(kind).join(format!("{id} 2.json"));
+            files::write_json(&copy, &serde_json::json!({ "id": id })).unwrap();
+        }
+
+        assert_eq!(settle_records(vault).unwrap(), RECORD_DIRS.len());
+        for kind in RECORD_DIRS {
+            assert!(vault.join(FIXER_DIR).join(kind).join(format!("{id}.json")).exists(), "{kind}");
+        }
     }
 
     #[test]
